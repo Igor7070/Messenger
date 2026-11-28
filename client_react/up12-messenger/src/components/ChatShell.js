@@ -6,6 +6,7 @@ import Calls from './Calls';
 import UserProfile from './UserProfile';
 import IncomingCallNotification from './IncomingCallNotification';
 import VoiceCall from './VoiceCall';
+import VideoCall from './VideoCall';
 import GroupCallActivity from './GroupCallActivity';
 import { useCallWebSocket } from '../context/CallWebSocketContext';
 import '../styles/tokens.css';
@@ -126,6 +127,18 @@ const ChatShell = () => {
           onClose={() => {
             closeCall();
             if (location.pathname.startsWith('/group-call')) navigate('/', { replace: true });
+          }}
+        />
+      )}
+      {activeCall && activeCall.type === 'video' && (
+        <VideoCall
+          key={activeCall.roomId}
+          call={activeCall}
+          minimized={callMinimized}
+          onMinimize={() => setCallMinimized(!callMinimized)}
+          onClose={() => {
+            closeCall();
+            if (location.pathname.startsWith('/video-call')) navigate('/', { replace: true });
           }}
         />
       )}

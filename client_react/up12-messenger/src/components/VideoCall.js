@@ -45,18 +45,22 @@ const securityExplanation = (state) => {
   }
 };
 
-const VideoCall = ({ recipientId }) => {
+const VideoCall = ({ recipientId, call = {}, minimized = false, onMinimize, onClose }) => {
   const navigate = useNavigate();
   const notify = useNotification();
-  const { roomId } = useParams();
+  const params = useParams();
   const location = useLocation();
-  const { incomingCall, isCaller, currentUserId, callerName, recipientName } = location.state || {
-    incomingCall: null,
-    isCaller: false,
-    currentUserId: null,
-    callerName: '',
-    recipientName: '',
-  };
+  /* Окно видеозвонка живёт в каркасе и получает всё свойствами — как
+     голосовое. Прежде это была отдельная страница: под окном пустота,
+     списка чатов не видно, и уйти в другую переписку, не оборвав
+     разговор, было нельзя. Переход по ссылке остался запасным путём. */
+  const fromRoute = location.state || {};
+  const roomId = call.roomId || params.roomId;
+  const incomingCall = call.incomingCall !== undefined ? call.incomingCall : (fromRoute.incomingCall || null);
+  const isCaller = call.isCaller !== undefined ? call.isCaller : Boolean(fromRoute.isCaller);
+  const currentUserId = call.currentUserId || fromRoute.currentUserId || null;
+  const callerName = call.callerName || fromRoute.callerName || '';
+  const recipientName = call.recipientName || fromRoute.recipientName || '';
   const localVideoRef = useRef(null);
   const remoteVideoRef = useRef(null);
   const peerConnectionRef = useRef(null);
@@ -683,7 +687,7 @@ const VideoCall = ({ recipientId }) => {
     hasNotifiedEndCall.current = false;
     hasNotifiedRejectCall.current = false;
 
-    navigate('/');
+    if (onClose) onClose(); else navigate('/');
   };
 
   // Функция для переключения ориентации
@@ -777,7 +781,7 @@ const VideoCall = ({ recipientId }) => {
   const время = `${Math.floor(callDuration / 60).toString().padStart(2, '0')}:${(callDuration % 60).toString().padStart(2, '0')}`;
 
   return (
-    <div className="voice-call-window is-video">
+    <div className={`voice-call-window is-video${minimized ? ' is-minimized' : ''}`}>
       <div className="voice-call-bar">
         <button
           type="button"
@@ -792,6 +796,11 @@ const VideoCall = ({ recipientId }) => {
           {!isWaiting && <span className="voice-call-bar-time">{' · '}{время}</span>}
         </span>
         <span className="voice-call-bar-buttons">
+          {onMinimize && (
+            <button type="button" className="voice-call-bar-button" onClick={onMinimize} title="Minimise">
+              &#8211;
+            </button>
+          )}
           <button type="button" className="voice-call-bar-button is-close" onClick={endCall} title="End the call">
             &#10005;
           </button>

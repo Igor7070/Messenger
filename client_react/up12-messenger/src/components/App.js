@@ -177,9 +177,11 @@ const AppContent = () => {
                 {/* Звонок рисуется поверх каркаса, а путь лишь заводит его */}
                 <Route path="/voice-call/:roomId" element={<CallOpener type="voice" />} />
                 <Route path="/group-call" element={<CallOpener type="group" />} />
+                {/* Видеозвонок — там же, внутри каркаса: прежде он был
+                    отдельной страницей, и под окном зияла пустота */}
+                <Route path="/video-call/:roomId" element={<CallOpener type="video" />} />
               </Route>
 
-              <Route path="/video-call/:roomId" element={<RequireAuth><VideoCall /></RequireAuth>} />
               {/* Прежний отдельный список личных чатов больше не нужен:
                   все разговоры живут в колонке слева */}
               <Route path="/user/:userId/personal-chats" element={<Navigate to="/" replace />} />
