@@ -855,8 +855,20 @@ public class VoiceCallActivity extends AppCompatActivity {
                     break;
 
                 case "answer":
-                    showStatus(R.string.call_connecting);
-                    if (isCaller && peerConnection != null) {
+                    /* «Connecting…» показываем только пока разговор не начался.
+                       Включение камеры посреди разговора затевает новый обмен
+                       предложениями, и ответ на него возвращал эту надпись
+                       навсегда: время шло, звук был, а в строке висело
+                       «соединяемся». */
+                    if (!callConnected) showStatus(R.string.call_connecting);
+                    /* Ответ принимаем всегда, когда сами ждём его, а не
+                       только будучи звонящим. Камеру включал тот, кому
+                       звонили: он слал новое предложение, ответ приходил —
+                       и выбрасывался, потому что «я не звонящий». Оттого
+                       картинка с его камеры до собеседника не доезжала. */
+                    boolean ждёмОтвет = peerConnection != null
+                            && peerConnection.signalingState() == PeerConnection.SignalingState.HAVE_LOCAL_OFFER;
+                    if (ждёмОтвет) {
                         String sdp = signal.getString("sdp");
                         if (checkSignature(sdp, signal)) return;
                         peerConnection.setRemoteDescription(new SdpObserver() {
