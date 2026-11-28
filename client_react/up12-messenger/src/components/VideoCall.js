@@ -772,6 +772,13 @@ const VideoCall = ({ recipientId, call = {}, minimized = false, onMinimize, onCl
     return false;
   };
 
+  /* Пока разговор свёрнут, страница отодвигается вниз под полоску —
+     тем же способом, что и в голосовом. */
+  useEffect(() => {
+    document.body.classList.toggle('has-call-strip', Boolean(minimized));
+    return () => document.body.classList.remove('has-call-strip');
+  }, [minimized]);
+
   const partnerName = partner
     ? (partner.displayName || partner.username)
     : (isCaller ? recipientName : callerName);
@@ -780,7 +787,28 @@ const VideoCall = ({ recipientId, call = {}, minimized = false, onMinimize, onCl
     [(partnerName || '?').split('').reduce((сумма, буква) => сумма + буква.charCodeAt(0), 0) % 7];
   const время = `${Math.floor(callDuration / 60).toString().padStart(2, '0')}:${(callDuration % 60).toString().padStart(2, '0')}`;
 
+  /* Свёрнутый разговор — полоской сверху, как у голосового: окно
+     прячется, но разговор идёт, и вернуться к нему можно нажатием.
+     Прежде видеозвонок при сворачивании исчезал совсем, и подобраться
+     к нему было нечем. */
+  const полоска = minimized && (
+    <div className="voice-call-strip" onClick={onMinimize} role="presentation">
+      <span className="voice-call-strip-dot" />
+      <strong>{partnerName}</strong>
+      <span className="voice-call-strip-time">{время}</span>
+      <button
+        type="button"
+        className="voice-call-strip-end"
+        onClick={(событие) => { событие.stopPropagation(); endCall(); }}
+      >
+        End call
+      </button>
+    </div>
+  );
+
   return (
+    <>
+    {полоска}
     <div className={`voice-call-window is-video${minimized ? ' is-minimized' : ''}`}>
       <div className="voice-call-bar">
         <button
@@ -894,6 +922,7 @@ const VideoCall = ({ recipientId, call = {}, minimized = false, onMinimize, onCl
         </button>
       </div>
     </div>
+    </>
   );
 };
 

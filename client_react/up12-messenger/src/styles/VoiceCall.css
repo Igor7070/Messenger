@@ -458,6 +458,9 @@
 
 /* Пока разговор свёрнут, приложение сдвинуто на высоту полоски */
 body.has-call-strip #root > .app { padding-top: 42px; }
+/* У каркаса переписки отступы сняты насовсем (`padding: 0 !important`),
+   и полоска свёрнутого разговора ложилась поверх заголовка списка. */
+body.has-call-strip #root > .app.app-messenger { padding-top: 42px !important; }
 body.has-call-strip #root > .app > * { max-height: calc(100vh - 42px); }
 
 
