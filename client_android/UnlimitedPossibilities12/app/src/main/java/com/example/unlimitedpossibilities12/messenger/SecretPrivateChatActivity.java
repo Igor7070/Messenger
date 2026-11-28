@@ -2629,6 +2629,10 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
                     while (и.hasNext()) {
                         if (-и.next().getId() == номер) и.remove();
                     }
+                    /* И запомненную копию — иначе при возвращении в
+                       переписку она показывала убранную карточку, пока
+                       не придёт ответ сервера. */
+                    запомнитьКарточки();
                     подмешатьЗвонки(лентаСообщений);
                 });
             }
@@ -2650,12 +2654,16 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
         public void onReceive(android.content.Context где, android.content.Intent весть) {
             long номер = весть.getLongExtra("callId", 0);
             if (номер <= 0) return;
+            УбранныеЗвонки.запомнить(номер);
             java.util.Iterator<Message> и = карточкиЗвонков.iterator();
             boolean убрали = false;
             while (и.hasNext()) {
                 if (-и.next().getId() == номер) { и.remove(); убрали = true; }
             }
-            if (убрали) подмешатьЗвонки(лентаСообщений);
+            if (убрали) {
+                запомнитьКарточки();
+                подмешатьЗвонки(лентаСообщений);
+            }
         }
     };
 
@@ -2873,9 +2881,9 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
                     карточка.setTimestamp(з.getTimestamp());
                     собранные.add(карточка);
                 }
-                int свежих = Math.max(0, собранные.size() - 30);
-                java.util.List<Message> свежиеКарточки =
-                        new java.util.ArrayList<>(собранные.subList(свежих, собранные.size()));
+                /* Все карточки этой пары: прежде брали последние
+                   тридцать, и убранные сменялись отрезанными раньше. */
+                java.util.List<Message> свежиеКарточки = new java.util.ArrayList<>(собранные);
                 if (темЖеСамым(свежиеКарточки)) return;   // ничего не изменилось — не трогаем ленту
                 карточкиЗвонков.clear();
                 карточкиЗвонков.addAll(свежиеКарточки);
