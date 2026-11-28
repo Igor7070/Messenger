@@ -65,11 +65,73 @@ const VideoCall = ({ recipientId }) => {
   const [isWaiting, setIsWaiting] = useState(false);
   const [callDuration, setCallDuration] = useState(0);
   const [videoOrientation, setVideoOrientation] = useState('horizontal'); // 'horizontal' или 'vertical'
+  /* Окно видеозвонка собрано тем же языком, что и голосовое: шапка с
+     именем, временем и замком, картинка во всё окно, своя — уголком,
+     внизу круглые кнопки. Прежде здесь была коробка посреди страницы
+     с надписью «Video call with …» и двумя кнопками: «переключить на
+     вертикаль» и «положить трубку» — ни микрофона, ни камеры. */
+  const localStreamRef = useRef(null);
+  const [muted, setMuted] = useState(false);
+  /* Своя картинка появляется, когда камера и правда открылась: на
+     машине без камеры в углу висел пустой прямоугольник. */
+  const [isCameraOn, setIsCameraOn] = useState(false);
+  /* Пока кадров нет — показываем снимок и «No video»: иначе чёрный
+     прямоугольник и не понять, то ли связь, то ли камера выключена. */
+  const [partnerCameraOn, setPartnerCameraOn] = useState(false);
+  const [partner, setPartner] = useState(null);
+  const [remoteAspect, setRemoteAspect] = useState(null);
+  const [stageSize, setStageSize] = useState(null);
   const ringtoneRef = useRef(new Audio('https://igor7070.github.io/Messenger/incoming_dial_tone.mp3'));
   const hasNotifiedEndCall = useRef(false); // Флаг для предотвращения дублирования тостов в endCall
   const hasNotifiedAcceptCall = useRef(false); // Флаг для предотвращения дублирования тостов acceptCall
   const hasNotifiedRejectCall = useRef(false); // Флаг для предотвращения дублирования тостов rejectCall
   const hasSavedCall = useRef(false); // NEW: Флаг для предотвращения двойного сохранения звонка
+
+  // Номер собеседника вынимаем из названия комнаты: room-<звонящий>-<кому>
+  const партнёрИзКомнаты = (() => {
+    const части = String(roomId || '').split('-');
+    const пара = части.slice(1).filter((часть) => /^[0-9]+$/.test(часть));
+    return пара.find((id) => String(id) !== String(currentUserId)) || null;
+  })();
+
+  useEffect(() => {
+    if (!партнёрИзКомнаты) return undefined;
+    let жив = true;
+    (async () => {
+      try {
+        const ответ = await fetch(`https://unlimitedpossibilities12.org/api/users/${партнёрИзКомнаты}`);
+        if (ответ.ok && жив) setPartner(await ответ.json());
+      } catch (ошибка) {
+        console.warn('Не вышло узнать собеседника:', ошибка);
+      }
+    })();
+    return () => { жив = false; };
+  }, [партнёрИзКомнаты]);
+
+  /* Размер картинки считаем сами: форму даёт кадр, пределы — окно.
+     Так же сделано в голосовом звонке, иначе вертикальный кадр с
+     телефона ложится между чёрных полей. */
+  useEffect(() => {
+    if (!remoteAspect) { setStageSize(null); return undefined; }
+    const [ш, в] = remoteAspect.split('/').map((часть) => Number(часть.trim()));
+    const форма = ш / в;
+    const посчитать = () => {
+      const свободно = {
+        ширина: Math.min(760, Math.max(300, window.innerWidth - 420)),
+        высота: Math.min(640, Math.max(240, window.innerHeight - 230)),
+      };
+      let ширина = свободно.ширина;
+      let высота = ширина / форма;
+      if (высота > свободно.высота) {
+        высота = свободно.высота;
+        ширина = высота * форма;
+      }
+      setStageSize({ width: Math.round(ширина), height: Math.round(высота) });
+    };
+    посчитать();
+    window.addEventListener('resize', посчитать);
+    return () => window.removeEventListener('resize', посчитать);
+  }, [remoteAspect]);
 
   useEffect(() => {
     if (isCaller) {
@@ -178,6 +240,8 @@ const VideoCall = ({ recipientId }) => {
         console.log('Audio stream obtained successfully.');
       }
 
+      localStreamRef.current = stream;
+      setIsCameraOn(stream.getVideoTracks().length > 0);
       if (localVideoRef.current) {
         localVideoRef.current.srcObject = stream;
       }
@@ -277,6 +341,8 @@ const VideoCall = ({ recipientId }) => {
         console.log('Local audio stream obtained.');
       }
 
+      localStreamRef.current = stream;
+      setIsCameraOn(stream.getVideoTracks().length > 0);
       if (localVideoRef.current) {
         localVideoRef.current.srcObject = stream;
       }
@@ -363,6 +429,30 @@ const VideoCall = ({ recipientId }) => {
     }
   };
 
+  /** Выключить и включить свой микрофон. */
+  const toggleMute = () => {
+    const поток = localStreamRef.current;
+    if (!поток) return;
+    const станет = !muted;
+    поток.getAudioTracks().forEach((дорожка) => { дорожка.enabled = !станет; });
+    setMuted(станет);
+  };
+
+  /** Выключить и включить свою камеру — не прерывая разговор. */
+  const toggleCamera = () => {
+    const поток = localStreamRef.current;
+    if (!поток) return;
+    const дорожки = поток.getVideoTracks();
+    if (!дорожки.length) {
+      notify('No camera on this computer');
+      return;
+    }
+    const станет = !isCameraOn;
+    дорожки.forEach((дорожка) => { дорожка.enabled = станет; });
+    setIsCameraOn(станет);
+    sendSignal({ from: currentUserId, signal: { type: станет ? 'cameraOn' : 'cameraOff' } });
+  };
+
   const handleSignal = async (signalMessage) => {
     console.log('Received signal message:', JSON.stringify(signalMessage, null, 2));
 
@@ -375,6 +465,11 @@ const VideoCall = ({ recipientId }) => {
     console.log('Processing signal type:', type);
 
     try {
+      if (type === 'cameraOn' || type === 'cameraOff') {
+        // Собеседник включил или выключил камеру — показываем снимок
+        setPartnerCameraOn(type === 'cameraOn');
+        return;
+      }
       if (type === 'offer') {
         console.log('Handling offer...');
         if (peerConnectionRef.current && !isCaller) {
@@ -673,49 +768,120 @@ const VideoCall = ({ recipientId }) => {
     return false;
   };
 
+  const partnerName = partner
+    ? (partner.displayName || partner.username)
+    : (isCaller ? recipientName : callerName);
+  const letter = (partnerName || '?').trim().charAt(0).toUpperCase();
+  const letterColor = ['#F87171', '#FB923C', '#FBBF24', '#34D399', '#38BDF8', '#A78BFA', '#F472B6']
+    [(partnerName || '?').split('').reduce((сумма, буква) => сумма + буква.charCodeAt(0), 0) % 7];
+  const время = `${Math.floor(callDuration / 60).toString().padStart(2, '0')}:${(callDuration % 60).toString().padStart(2, '0')}`;
+
   return (
-    <div className="video-call-container">
-      <div className="video-call-header">
-        <h2 className="video-call-title">
-          Video call with {isCaller ? recipientName : callerName}
-        </h2>
-        <div className="call-duration">
-          {Math.floor(callDuration / 60).toString().padStart(2, '0')}:
-          {(callDuration % 60).toString().padStart(2, '0')}
-        </div>
+    <div className="voice-call-window is-video">
+      <div className="voice-call-bar">
         <button
           type="button"
-          className={`call-security call-security-${callSecurity}`}
+          className={`voice-call-bar-code call-security-${callSecurity}`}
           onClick={toggleFingerprint}
+          title="Show the code to read aloud"
         >
-          <span className="call-security-lock">&#128274;</span>
-          {securityLabel(callSecurity)}
+          &#128274;
         </button>
+        <span className="voice-call-bar-title">
+          {partnerName}
+          {!isWaiting && <span className="voice-call-bar-time">{' · '}{время}</span>}
+        </span>
+        <span className="voice-call-bar-buttons">
+          <button type="button" className="voice-call-bar-button is-close" onClick={endCall} title="End the call">
+            &#10005;
+          </button>
+        </span>
       </div>
-      {showFingerprint && (
-        <div className="call-fingerprint">
-          <p>{securityExplanation(callSecurity)}</p>
-          <div className="call-fingerprint-code">
-            {fingerprintCode || 'The code appears once both sides have exchanged keys.'}
+
+      <div className="voice-call-stage" style={stageSize || undefined}>
+        <video
+          ref={remoteVideoRef}
+          autoPlay
+          playsInline
+          className="voice-call-stage-video"
+          onLoadedMetadata={(e) => {
+            setRemoteAspect(`${e.target.videoWidth} / ${e.target.videoHeight}`);
+            if (e.target.videoWidth > 0) setPartnerCameraOn(true);
+          }}
+          onResize={(e) => {
+            setRemoteAspect(`${e.target.videoWidth} / ${e.target.videoHeight}`);
+            setPartnerCameraOn(e.target.videoWidth > 0);
+          }}
+        />
+        {!partnerCameraOn && (
+          /* У собеседника камера выключена — снимок, имя и короткая
+             строка состояния, как на телефоне */
+          <div className="voice-call-stage-off">
+            {partner && partner.avatar
+              ? <img src={`https://unlimitedpossibilities12.org${partner.avatar}`} alt="" />
+              : <span style={{ background: letterColor }}>{letter}</span>}
+            <small>{partnerName}</small>
+            <em>{isWaiting ? 'Calling…' : 'No video'}</em>
           </div>
-          {fingerprintDigits && <div className="call-fingerprint-digits">{fingerprintDigits}</div>}
-          {fingerprintCode && (
-            <button type="button" className="call-fingerprint-confirm" onClick={confirmCodes}>
-              The codes match
-            </button>
-          )}
+        )}
+        <video
+          ref={localVideoRef}
+          autoPlay
+          playsInline
+          muted
+          className={`voice-call-self${isCameraOn ? '' : ' is-off'}`}
+        />
+      </div>
+
+      {showFingerprint && (
+        <div className="call-fingerprint-backdrop" onClick={toggleFingerprint} role="presentation">
+          <div className="call-fingerprint" onClick={(событие) => событие.stopPropagation()}>
+            <p>{securityExplanation(callSecurity)}</p>
+            <div className="call-fingerprint-code">
+              {fingerprintCode || 'The code appears once both sides have exchanged keys.'}
+            </div>
+            {fingerprintDigits && <div className="call-fingerprint-digits">{fingerprintDigits}</div>}
+            {fingerprintCode && (
+              <button type="button" className="call-fingerprint-confirm" onClick={confirmCodes}>
+                The codes match
+              </button>
+            )}
+          </div>
         </div>
       )}
-      <div className={`video-container ${videoOrientation}`}>
-        <video ref={remoteVideoRef} className="remote-video" autoPlay playsInline />
-        <video ref={localVideoRef} className="local-video" autoPlay playsInline muted />
-      </div>
-      <div className="video-controls">
-        <button className="orientation-toggle-button" onClick={toggleVideoOrientation}>
-          {videoOrientation === 'horizontal' ? 'Switch to Vertical' : 'Switch to Horizontal'}
+
+      <div className="voice-call-controls">
+        <button
+          type="button"
+          className={`voice-call-round${isCameraOn ? '' : ' is-on'}`}
+          onClick={toggleCamera}
+          title={isCameraOn ? 'Turn the camera off' : 'Turn the camera on'}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 7h9a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z" />
+            <path d="M15 11.5 21 8v8l-6-3.5Z" />
+            {!isCameraOn && <path d="M4 3 L20 21" fill="none" strokeWidth="2" strokeLinecap="round" />}
+          </svg>
+          <small>{isCameraOn ? 'Video off' : 'Video'}</small>
         </button>
-        <button className="end-call-button-video" onClick={endCall}>
-          End Call
+        <button
+          type="button"
+          className={`voice-call-round${muted ? ' is-on' : ''}`}
+          onClick={toggleMute}
+          title={muted ? 'Turn the microphone back on' : 'Turn the microphone off'}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3Z" />
+            <path d="M18 11a6 6 0 0 1-12 0M12 17v4M9 21h6" fill="none" strokeWidth="2" strokeLinecap="round" />
+            {muted && <path d="M4 3 L20 21" fill="none" strokeWidth="2" strokeLinecap="round" />}
+          </svg>
+          <small>{muted ? 'Unmute' : 'Mute'}</small>
+        </button>
+        <button type="button" className="voice-call-round is-end" onClick={endCall} title="End the call">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 9c-2.6 0-5.1.5-7.3 1.5-.8.4-1.3 1.2-1.2 2.1l.2 1.8c.1.9.9 1.5 1.8 1.4l2.6-.4c.8-.1 1.4-.8 1.5-1.6l.2-1.4c1.4-.3 2.8-.3 4.2 0l.2 1.4c.1.8.7 1.5 1.5 1.6l2.6.4c.9.1 1.7-.5 1.8-1.4l.2-1.8c.1-.9-.4-1.7-1.2-2.1C17.1 9.5 14.6 9 12 9Z" />
+          </svg>
+          <small>End</small>
         </button>
       </div>
     </div>
