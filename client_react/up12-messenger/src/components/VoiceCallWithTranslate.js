@@ -15,17 +15,56 @@ import '../styles/VoiceCallWithTranslate.css';
 
 Chart.register(...registerables);
 
-const VoiceCallWithTranslate = ({ recipientId }) => {
+// Подпись под замком и пояснение к коду — те же слова, что на остальных
+// экранах звонка
+const securityLabel = (состояние) => {
+  switch (состояние) {
+    case CallSecurity.CONFIRMED: return 'Encrypted · confirmed by you';
+    case CallSecurity.VERIFIED: return 'Encrypted · verified';
+    case CallSecurity.NEW_DEVICE: return 'Encrypted · new device';
+    case CallSecurity.CHANGED: return 'The key of a known device has changed';
+    case CallSecurity.FAILED: return 'Could not verify the other side';
+    case CallSecurity.ENCRYPTED: return 'Encrypted';
+    default: return 'Checking the connection…';
+  }
+};
+
+const securityExplanation = (состояние) => {
+  switch (состояние) {
+    case CallSecurity.CHANGED:
+      return 'This device called you before with a different key. That happens after a reinstall — but it is also how an impostor looks. Read the code aloud before trusting it.';
+    case CallSecurity.CONFIRMED:
+      return 'You have confirmed this device by code. If its key ever changes, you will be warned.';
+    case CallSecurity.NEW_DEVICE:
+      return 'You have not spoken to this device before. Read the code aloud: if both sides see the same code, nobody is in the middle.';
+    case CallSecurity.ENCRYPTED:
+      return 'The other side did not sign the connection, so we could not confirm who answered. The call is still encrypted.';
+    default:
+      return 'Voice in this call is encrypted between the devices; the server only passes the connection details.';
+  }
+};
+
+const VoiceCallWithTranslate = ({ recipientId, call = {}, minimized = false, onMinimize, onClose }) => {
   const notify = useNotification();
-  const { roomId } = useParams();
+  const params = useParams();
   const location = useLocation();
-  const { incomingCall, isCaller, currentUserId, callerName, recipientName } = location.state || {
-    incomingCall: null,
-    isCaller: false,
-    currentUserId: null,
-    callerName: '',
-    recipientName: '',
-  };
+  /* Окно разговора с переводом живёт в каркасе и получает всё
+     свойствами — как голосовое и видео. Переход по ссылке остался
+     запасным путём. */
+  const fromRoute = location.state || {};
+  const roomId = call.roomId || params.roomId;
+  const incomingCall = call.incomingCall !== undefined ? call.incomingCall : (fromRoute.incomingCall || null);
+  const isCaller = call.isCaller !== undefined ? call.isCaller : Boolean(fromRoute.isCaller);
+  const currentUserId = call.currentUserId || fromRoute.currentUserId || null;
+  const callerName = call.callerName || fromRoute.callerName || '';
+  const recipientName = call.recipientName || fromRoute.recipientName || '';
+  const localStreamRef = useRef(null);
+  const [muted, setMuted] = useState(false);
+  const [partner, setPartner] = useState(null);
+  const [showFingerprint, setShowFingerprint] = useState(false);
+  const [fingerprintCode, setFingerprintCode] = useState(null);
+  const [fingerprintDigits, setFingerprintDigits] = useState(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const localAudioRef = useRef(null);
   const remoteAudioRef = useRef(null);
   const peerConnectionRef = useRef(null);
@@ -913,6 +952,7 @@ const VoiceCallWithTranslate = ({ recipientId }) => {
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      localStreamRef.current = stream;
       localAudioRef.current.srcObject = stream;
       console.log('Audio stream obtained successfully.');
 
@@ -981,6 +1021,7 @@ const VoiceCallWithTranslate = ({ recipientId }) => {
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      localStreamRef.current = stream;
       localAudioRef.current.srcObject = stream;
 
       const iceServers = [
@@ -1246,7 +1287,7 @@ const VoiceCallWithTranslate = ({ recipientId }) => {
     hasNotifiedEndCall.current = false;
     hasNotifiedRejectCall.current = false;
 
-    navigate('/');
+    if (onClose) onClose(); else navigate('/');
   };
 
   // Таймер продолжительности звонка
@@ -1258,163 +1299,286 @@ const VoiceCallWithTranslate = ({ recipientId }) => {
     return () => clearInterval(timer);
   }, []);
 
+  // Собеседник: снимок и выбранное имя — как на остальных экранах звонка
+  const партнёрИзКомнаты = (() => {
+    const части = String(roomId || '').split('-');
+    const пара = части.slice(1).filter((часть) => /^[0-9]+$/.test(часть));
+    return пара.find((id) => String(id) !== String(currentUserId)) || null;
+  })();
+
+  useEffect(() => {
+    if (!партнёрИзКомнаты) return undefined;
+    let жив = true;
+    (async () => {
+      try {
+        const ответ = await fetch(`https://unlimitedpossibilities12.org/api/users/${партнёрИзКомнаты}`);
+        if (ответ.ok && жив) setPartner(await ответ.json());
+      } catch (ошибка) {
+        console.warn('Не вышло узнать собеседника:', ошибка);
+      }
+    })();
+    return () => { жив = false; };
+  }, [партнёрИзКомнаты]);
+
+  useEffect(() => {
+    document.body.classList.toggle('has-call-strip', Boolean(minimized));
+    return () => document.body.classList.remove('has-call-strip');
+  }, [minimized]);
+
+  /** Выключить и включить свой микрофон. */
+  const toggleMute = () => {
+    const поток = localStreamRef.current;
+    if (!поток) return;
+    const станет = !muted;
+    поток.getAudioTracks().forEach((дорожка) => { дорожка.enabled = !станет; });
+    setMuted(станет);
+  };
+
+  // Код сверки: считается не сразу, показываем, когда готов
+  const toggleFingerprint = async () => {
+    setShowFingerprint((показан) => !показан);
+    if (!fingerprintCode && callGuardRef.current) {
+      setFingerprintCode(await callGuardRef.current.fingerprint());
+      setFingerprintDigits(await callGuardRef.current.fingerprintDigits());
+    }
+  };
+
+  const confirmCodes = () => {
+    const страж = callGuardRef.current;
+    if (!страж) return;
+    if (страж.state() === CallSecurity.CHANGED) страж.acceptChangedKey();
+    страж.confirmByCode();
+    setCallSecurity(страж.state());
+    setShowFingerprint(false);
+  };
+
+  const partnerName = partner
+    ? (partner.displayName || partner.username)
+    : (isCaller ? recipientName : callerName);
+  const letter = (partnerName || '?').trim().charAt(0).toUpperCase();
+  const letterColor = ['#F87171', '#FB923C', '#FBBF24', '#34D399', '#38BDF8', '#A78BFA', '#F472B6']
+    [(partnerName || '?').split('').reduce((сумма, буква) => сумма + буква.charCodeAt(0), 0) % 7];
+  // «Transcription: Waiting…» — слова старого экрана; пока своей речи нет,
+  // показываем то же спокойное «Listening…», что и у собеседника
+  const речьСвоя = (transcription || '').replace(/^Transcription:\s*/, '').replace(/^Waiting\.{0,3}$/i, '').trim();
+  const время = `${Math.floor(callDuration / 60).toString().padStart(2, '0')}:${(callDuration % 60).toString().padStart(2, '0')}`;
+
+  /* Свёрнутый разговор — полоской сверху, как у остальных звонков. */
+  const полоска = minimized && (
+    <div className="voice-call-strip" onClick={onMinimize} role="presentation">
+      <span className="voice-call-strip-dot" />
+      <strong>{partnerName}</strong>
+      <span className="voice-call-strip-time">{время}</span>
+      <button
+        type="button"
+        className="voice-call-strip-end"
+        onClick={(событие) => { событие.stopPropagation(); endCall(); }}
+      >
+        End call
+      </button>
+    </div>
+  );
+
   return (
-    <div className="voice-call-container">
-      <div className="voice-call-header">
-        <h2 className="voice-call-title">
-          Voice communication with {isCaller ? recipientName : callerName}
-        </h2>
-        <div className="call-duration">
-          {Math.floor(callDuration / 60).toString().padStart(2, '0')}:
-          {(callDuration % 60).toString().padStart(2, '0')}
+    <>
+    {полоска}
+    <div className={`voice-call-window is-translate${minimized ? ' is-minimized' : ''}`}>
+      <div className="voice-call-bar">
+        <button
+          type="button"
+          className={`voice-call-bar-code call-security-${callSecurity}`}
+          onClick={toggleFingerprint}
+          title="Show the code to read aloud"
+        >
+          &#128274;
+        </button>
+        <span className="voice-call-bar-title">{partnerName}</span>
+        <span className="voice-call-bar-buttons">
+          {onMinimize && (
+            <button type="button" className="voice-call-bar-button" onClick={onMinimize} title="Minimise">
+              &#8211;
+            </button>
+          )}
+          <button type="button" className="voice-call-bar-button is-close" onClick={endCall} title="End the call">
+            &#10005;
+          </button>
+        </span>
+      </div>
+
+      <div className="voice-call-person is-tight">
+        <div className="voice-call-avatar" style={{ background: partner && partner.avatar ? 'none' : letterColor }}>
+          {partner && partner.avatar
+            ? <img src={`https://unlimitedpossibilities12.org${partner.avatar}`} alt="" />
+            : <span>{letter}</span>}
+        </div>
+        <h2 className="voice-call-name">{partnerName}</h2>
+        <p className="voice-call-state">Translated call</p>
+        <div className="call-duration">{время}</div>
+        <button
+          type="button"
+          className={`call-security call-security-${callSecurity}`}
+          onClick={toggleFingerprint}
+        >
+          <span className="call-security-lock">&#128274;</span>
+          {securityLabel(callSecurity)}
+        </button>
+      </div>
+
+      {/* Речь сторон — двумя карточками, как на телефоне */}
+      <div className="translate-call-speech">
+        <div className="translate-call-card">
+          <h3>The other side</h3>
+          <div className="translate-call-text" ref={friendTranscriptionRef}>
+            {friendError && <p>Error: {friendError}</p>}
+            {!friendError && friendLines.length === 0 && <p className="is-waiting">Listening…</p>}
+            {friendLines.map((строка, i) => (
+              <p key={i}>
+                {строка.text}
+                {строка.original && строка.original !== строка.text && (
+                  <span className="transcription-original">{строка.original}</span>
+                )}
+              </p>
+            ))}
+          </div>
+        </div>
+        <div className="translate-call-card">
+          <h3>You</h3>
+          <div className="translate-call-text" ref={transcriptionRef}>
+            <p className={речьСвоя ? '' : 'is-waiting'}>{речьСвоя || 'Listening…'}</p>
+          </div>
         </div>
       </div>
+
       <div className="audio-container">
         <audio ref={localAudioRef} autoPlay muted />
         <audio ref={remoteAudioRef} autoPlay />
         <audio ref={ttsAudioRef} />
       </div>
-      <div className="chart-container-voice-translate">
-        <Line
-          data={chartData}
-          options={{
-            responsive: true,
-            maintainAspectRatio: false,
-            scales: {
-              x: {
-                title: { display: true, text: 'Time' },
-              },
-              y: {
-                title: { display: true, text: 'Activity Level' },
-              },
-            },
-          }}
-        />
-      </div>
-      <div className="transcription-container">
-        <h3 className="transcription-label">Your Voice</h3>
-        <div className="transcription-scroll" ref={transcriptionRef}>
-          <p className="transcription-text">{transcription}</p>
-        </div>
-      </div>
-      <div className="transcription-container">
-        <h3 className="transcription-label">Friend's Voice</h3>
-        <div className="transcription-scroll" ref={friendTranscriptionRef}>
-          {friendError && <p className="transcription-text">Error: {friendError}</p>}
-          {!friendError && friendLines.length === 0 && (
-            <p className="transcription-text">Friend's Transcription: Waiting...</p>
-          )}
-          {friendLines.map((line, i) => (
-            <p className="transcription-text" key={i}>
-              {line.text}
-              {line.original && line.original !== line.text && (
-                <span className="transcription-original">{line.original}</span>
-              )}
-            </p>
-          ))}
-        </div>
-      </div>
-      
-      <div className="voice-call-translation-container">
-        <div className="voice-call-translation-controls">
-          <button
-            className="voice-call-translation-button"
-            onClick={() => {
-              const newValue = !isTranslationEnabled;
-              console.log('Toggling translation:', { newValue, currentLanguage: selectedLanguage });
-              setIsTranslationEnabled(newValue);
-              localStorage.setItem(`translation_enabled_${roomId}`, JSON.stringify(newValue));
-              if (newValue) {
-                const newLang = languageDropdownRef.current?.value || 'auto';
-                console.log('Setting language:', newLang);
-                setSelectedLanguage(newLang);
-                localStorage.setItem(`translation_language_${roomId}`, newLang);
-                if (languageDropdownRef.current) {
-                  languageDropdownRef.current.value = newLang;
-                  console.log('Synced dropdown value:', newLang);
-                }
-              } else {
-                console.log('Disabling translation, resetting to auto');
-                setSelectedLanguage('auto');
-                localStorage.setItem(`translation_language_${roomId}`, 'auto');
-                setFriendLines([]);
-                if (languageDropdownRef.current) {
-                  languageDropdownRef.current.value = 'auto';
-                  console.log('Synced dropdown value to auto');
-                }
-              }
-            }}
-            style={{ backgroundColor: isTranslationEnabled ? '#42a5f5' : '#B0BEC5' }}
-          >
-            {isTranslationEnabled ? 'Translation ON' : 'Translation OFF'}
-          </button>
-          {/* Список задаёт СВОЙ язык: на нём распознаётся своя речь и на него
-              переводится речь собеседника — иначе выбирают язык собеседника
-              и распознавание слышит чужой язык */}
-          <span
-            className="voice-call-language-hint"
-            title="You speak this language, and you hear others translated into it"
-            style={{ display: isTranslationEnabled ? 'inline' : 'none', marginLeft: '10px', fontSize: '13px' }}
-          >
-            My language:
-          </span>
-          <select
-            ref={languageDropdownRef}
-            className="voice-call-language-dropdown"
-            style={{ display: isTranslationEnabled ? 'inline-block' : 'none', marginLeft: '10px' }}
-            value={selectedLanguage}
-            onChange={(e) => {
-              const newLang = e.target.value;
-              console.log('Language changed:', { newLang, isTranslationEnabled });
-              setSelectedLanguage(newLang);
-              localStorage.setItem(`translation_language_${roomId}`, newLang);
-              console.log('Updated selectedLanguage:', newLang);
-            }}
-          >
-            {languages.map((lang) => (
-              <option key={lang.code} value={lang.code}>
-                {lang.emoji} {lang.name}
-              </option>
-            ))}
-          </select>
-          <div className="voice-call-tts-controls" style={{ display: isTranslationEnabled ? 'inline-block' : 'none', marginLeft: '10px' }}>
-            <input
-              type="checkbox"
-              id="tts-enabled"
-              checked={ttsEnabled}
-              onChange={(e) => {
-                const newValue = e.target.checked;
-                console.log('Toggling TTS:', newValue);
-                setTtsEnabled(newValue);
-              }}
-            />
-            <label htmlFor="tts-enabled">Speak aloud</label>
-          </div>
-          <div
-            className="voice-call-tts-controls"
-            style={{ display: isTranslationEnabled ? 'inline-block' : 'none', marginLeft: '10px' }}
-          >
-            <input
-              type="checkbox"
-              id="on-device-translate"
-              checked={onDeviceMode}
-              onChange={(e) => toggleOnDeviceMode(e.target.checked)}
-            />
-            <label
-              htmlFor="on-device-translate"
-              title="Translation and speech happen in your browser. Your own speech is still recognised on the server."
-            >
-              On-device translation (free)
-              {modelProgress !== null ? ` — loading ${modelProgress}%` : ''}
-            </label>
-          </div>
-        </div>
-      </div>
 
-      <button className="end-call-button-voice" onClick={endCall}>
-        End Call
-      </button>
+      {showFingerprint && (
+        <div className="call-fingerprint-backdrop" onClick={toggleFingerprint} role="presentation">
+          <div className="call-fingerprint" onClick={(событие) => событие.stopPropagation()}>
+            <p>{securityExplanation(callSecurity)}</p>
+            <div className="call-fingerprint-code">
+              {fingerprintCode || 'The code appears once both sides have exchanged keys.'}
+            </div>
+            {fingerprintDigits && <div className="call-fingerprint-digits">{fingerprintDigits}</div>}
+            {fingerprintCode && (
+              <button type="button" className="call-fingerprint-confirm" onClick={confirmCodes}>
+                The codes match
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Настройки перевода прячем за кнопкой: прежде язык, озвучка и
+          перевод на устройстве висели на виду и занимали треть экрана */}
+      {settingsOpen && (
+        <div className="call-fingerprint-backdrop" onClick={() => setSettingsOpen(false)} role="presentation">
+          <div className="translate-call-settings" onClick={(событие) => событие.stopPropagation()}>
+            <h3>Translation</h3>
+            <label className="translate-call-switch">
+              <input
+                type="checkbox"
+                checked={isTranslationEnabled}
+                onChange={(событие) => {
+                  const включено = событие.target.checked;
+                  setIsTranslationEnabled(включено);
+                  localStorage.setItem(`translation_enabled_${roomId}`, JSON.stringify(включено));
+                  if (!включено) {
+                    setSelectedLanguage('auto');
+                    localStorage.setItem(`translation_language_${roomId}`, 'auto');
+                    setFriendLines([]);
+                  }
+                }}
+              />
+              <span>Translate this call</span>
+            </label>
+
+            <label className="translate-call-field">
+              <span title="You speak this language, and you hear others translated into it">My language</span>
+              <select
+                ref={languageDropdownRef}
+                value={selectedLanguage}
+                disabled={!isTranslationEnabled}
+                onChange={(событие) => {
+                  const язык = событие.target.value;
+                  setSelectedLanguage(язык);
+                  localStorage.setItem(`translation_language_${roomId}`, язык);
+                }}
+              >
+                {languages.map((язык) => (
+                  <option key={язык.code} value={язык.code}>{язык.emoji} {язык.name}</option>
+                ))}
+              </select>
+            </label>
+
+            <label className="translate-call-switch">
+              <input
+                type="checkbox"
+                checked={ttsEnabled}
+                disabled={!isTranslationEnabled}
+                onChange={(событие) => setTtsEnabled(событие.target.checked)}
+              />
+              <span>Speak aloud</span>
+            </label>
+
+            <label className="translate-call-switch">
+              <input
+                type="checkbox"
+                checked={onDeviceMode}
+                disabled={!isTranslationEnabled}
+                onChange={(событие) => toggleOnDeviceMode(событие.target.checked)}
+              />
+              <span title="Translation and speech happen in your browser">
+                On-device translation (free)
+                {modelProgress !== null ? ` — loading ${modelProgress}%` : ''}
+              </span>
+            </label>
+
+            <button type="button" className="translate-call-settings-close" onClick={() => setSettingsOpen(false)}>
+              Done
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="voice-call-controls">
+        <button
+          type="button"
+          className={`voice-call-round${muted ? ' is-on' : ''}`}
+          onClick={toggleMute}
+          title={muted ? 'Turn the microphone back on' : 'Turn the microphone off'}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3Z" />
+            <path d="M18 11a6 6 0 0 1-12 0M12 17v4M9 21h6" fill="none" strokeWidth="2" strokeLinecap="round" />
+            {muted && <path d="M4 3 L20 21" fill="none" strokeWidth="2" strokeLinecap="round" />}
+          </svg>
+          <small>{muted ? 'Unmute' : 'Mute'}</small>
+        </button>
+        <button
+          type="button"
+          className={`voice-call-round${isTranslationEnabled ? ' is-on' : ''}`}
+          onClick={() => setSettingsOpen(true)}
+          title="Translation settings"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" fill="none" strokeWidth="2" />
+            <path d="M3 12h18M12 3c2.5 2.6 2.5 15.4 0 18M12 3c-2.5 2.6-2.5 15.4 0 18" fill="none" strokeWidth="1.6" />
+          </svg>
+          <small>Translation</small>
+        </button>
+        <button type="button" className="voice-call-round is-end" onClick={endCall} title="End the call">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 9c-2.6 0-5.1.5-7.3 1.5-.8.4-1.3 1.2-1.2 2.1l.2 1.8c.1.9.9 1.5 1.8 1.4l2.6-.4c.8-.1 1.4-.8 1.5-1.6l.2-1.4c1.4-.3 2.8-.3 4.2 0l.2 1.4c.1.8.7 1.5 1.5 1.6l2.6.4c.9.1 1.7-.5 1.8-1.4l.2-1.8c.1-.9-.4-1.7-1.2-2.1C17.1 9.5 14.6 9 12 9Z" />
+          </svg>
+          <small>End</small>
+        </button>
+      </div>
     </div>
+    </>
   );
 };
 

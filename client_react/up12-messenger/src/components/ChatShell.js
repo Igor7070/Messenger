@@ -7,6 +7,7 @@ import UserProfile from './UserProfile';
 import IncomingCallNotification from './IncomingCallNotification';
 import VoiceCall from './VoiceCall';
 import VideoCall from './VideoCall';
+import VoiceCallWithTranslate from './VoiceCallWithTranslate';
 import GroupCallActivity from './GroupCallActivity';
 import { useCallWebSocket } from '../context/CallWebSocketContext';
 import '../styles/tokens.css';
@@ -139,6 +140,18 @@ const ChatShell = () => {
           onClose={() => {
             closeCall();
             if (location.pathname.startsWith('/video-call')) navigate('/', { replace: true });
+          }}
+        />
+      )}
+      {activeCall && activeCall.type === 'translate' && (
+        <VoiceCallWithTranslate
+          key={activeCall.roomId}
+          call={activeCall}
+          minimized={callMinimized}
+          onMinimize={() => setCallMinimized(!callMinimized)}
+          onClose={() => {
+            closeCall();
+            if (location.pathname.startsWith('/voice-call-translate')) navigate('/', { replace: true });
           }}
         />
       )}

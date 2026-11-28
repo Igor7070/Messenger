@@ -180,12 +180,13 @@ const AppContent = () => {
                 {/* Видеозвонок — там же, внутри каркаса: прежде он был
                     отдельной страницей, и под окном зияла пустота */}
                 <Route path="/video-call/:roomId" element={<CallOpener type="video" />} />
+                <Route path="/voice-call-translate/:roomId" element={<CallOpener type="translate" />} />
               </Route>
 
               {/* Прежний отдельный список личных чатов больше не нужен:
                   все разговоры живут в колонке слева */}
               <Route path="/user/:userId/personal-chats" element={<Navigate to="/" replace />} />
-              <Route path="/voice-call-translate/:roomId" element={<RequireAuth><VoiceCallWithTranslate /></RequireAuth>} />
+              
 
               {/* Неизвестный адрес — старая закладка, опечатка в ссылке —
                   прежде оставлял чёрный экран без единой подсказки.
