@@ -2624,6 +2624,7 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
                     return;
                 }
                 runOnUiThread(() -> {
+                    УбранныеЗвонки.запомнить(номер);
                     java.util.Iterator<Message> и = карточкиЗвонков.iterator();
                     while (и.hasNext()) {
                         if (-и.next().getId() == номер) и.remove();
@@ -2831,6 +2832,12 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
                 int отсюда = Math.max(0, все.size() - 200);
                 for (int i = отсюда; i < все.size(); i++) {
                     com.example.unlimitedpossibilities12.api.Call з = все.get(i);
+                    /* Эту карточку человек только что убрал — не показываем, даже
+
+                       если сервер пока отдаёт её: иначе при возвращении в переписку
+
+                       убранные звонки мелькали и пропадали снова. */
+                    if (УбранныеЗвонки.убран(з.getId())) continue;
                     if (з.getCallType() != null && з.getCallType().equals("group")) continue;
                     String от = String.valueOf(з.getCaller());
                     String кому = з.getReceiver() == null ? "" : String.valueOf(з.getReceiver());

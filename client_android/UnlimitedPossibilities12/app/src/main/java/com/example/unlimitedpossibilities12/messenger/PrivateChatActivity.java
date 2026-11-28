@@ -2090,6 +2090,7 @@ public class PrivateChatActivity extends AppCompatActivity implements MessageAda
                     return;
                 }
                 runOnUiThread(() -> {
+                    УбранныеЗвонки.запомнить(номер);
                     java.util.Iterator<Message> и = карточкиЗвонков.iterator();
                     while (и.hasNext()) {
                         if (-и.next().getId() == номер) и.remove();
@@ -2294,6 +2295,12 @@ public class PrivateChatActivity extends AppCompatActivity implements MessageAda
                    что удаление не удержалось. */
                 for (int i = 0; i < все.size(); i++) {
                     com.example.unlimitedpossibilities12.api.Call з = все.get(i);
+                    /* Эту карточку человек только что убрал — не показываем, даже
+
+                       если сервер пока отдаёт её: иначе при возвращении в переписку
+
+                       убранные звонки мелькали и пропадали снова. */
+                    if (УбранныеЗвонки.убран(з.getId())) continue;
                     if ("group".equals(з.getCallType())) continue;
                     String от = String.valueOf(з.getCaller());
                     String кому = з.getReceiver() == null ? "" : String.valueOf(з.getReceiver());
