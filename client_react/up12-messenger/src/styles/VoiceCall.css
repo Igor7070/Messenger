@@ -947,3 +947,10 @@ body.has-call-strip #root > .app > * { max-height: calc(100vh - 42px); }
     font-size: 14px;
     cursor: pointer;
 }
+
+/* Экран собеседника показываем целиком: кадр с камеры можно обрезать по
+   краям, а слова на чужом экране — нельзя */
+.voice-call-stage-video.is-screen {
+    object-fit: contain;
+    background: #04070f;
+}

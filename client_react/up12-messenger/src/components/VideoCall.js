@@ -82,6 +82,11 @@ const VideoCall = ({ recipientId, call = {}, minimized = false, onMinimize, onCl
   /* Пока кадров нет — показываем снимок и «No video»: иначе чёрный
      прямоугольник и не понять, то ли связь, то ли камера выключена. */
   const [partnerCameraOn, setPartnerCameraOn] = useState(false);
+  const [isScreenOn, setIsScreenOn] = useState(false);
+  // Экран собеседника показываем целиком: обрезать слова по краям нельзя
+  const [partnerScreenOn, setPartnerScreenOn] = useState(false);
+  const screenStreamRef = useRef(null);
+  const screenSenderRef = useRef(null);
   const [partner, setPartner] = useState(null);
   const [remoteAspect, setRemoteAspect] = useState(null);
   const [stageSize, setStageSize] = useState(null);
@@ -433,6 +438,63 @@ const VideoCall = ({ recipientId, call = {}, minimized = false, onMinimize, onCl
     }
   };
 
+  /** Прекратить показ экрана и вернуть на место свою камеру. */
+  const остановитьПоказ = async (молча = false) => {
+    const поток = localStreamRef.current;
+    if (screenStreamRef.current) {
+      screenStreamRef.current.getTracks().forEach((д) => д.stop());
+      screenStreamRef.current = null;
+    }
+    const своя = поток ? поток.getVideoTracks()[0] : null;
+    if (screenSenderRef.current) {
+      try { await screenSenderRef.current.replaceTrack(своя || null); } catch (ошибка) { /* место уже пусто */ }
+    }
+    if (localVideoRef.current) localVideoRef.current.srcObject = поток || null;
+    setIsScreenOn(false);
+    if (!молча) {
+      sendSignal({ from: currentUserId, signal: { type: 'screenOff' } });
+      if (своя && своя.enabled) sendSignal({ from: currentUserId, signal: { type: 'cameraOn' } });
+    }
+  };
+
+  /**
+   * Показать собеседнику свой экран.
+   *
+   * Дорожка идёт тем же местом, что и камера: пока показываем экран,
+   * камеру не шлём — так понятнее обоим и не нужно второе место.
+   */
+  const toggleScreen = async () => {
+    const pc = peerConnectionRef.current;
+    if (!pc) return;
+    if (isScreenOn) { await остановитьПоказ(); return; }
+    try {
+      const экран = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      screenStreamRef.current = экран;
+      const дорожка = экран.getVideoTracks()[0];
+      // «Прекратить доступ» браузер показывает сам — слушаем и его
+      дорожка.onended = () => { остановитьПоказ(); };
+      const место = pc.getSenders().find((о) => о.track && о.track.kind === 'video')
+        || pc.getSenders().find((о) => !о.track);
+      if (место) {
+        screenSenderRef.current = место;
+        await место.replaceTrack(дорожка);
+      } else {
+        screenSenderRef.current = pc.addTrack(дорожка, экран);
+      }
+      if (localVideoRef.current) {
+        localVideoRef.current.srcObject = экран;
+        localVideoRef.current.play().catch(() => {});
+      }
+      setIsScreenOn(true);
+      sendSignal({ from: currentUserId, signal: { type: 'screenOn' } });
+    } catch (ошибка) {
+      if (ошибка && ошибка.name === 'NotAllowedError') return;
+      console.error('Показать экран не вышло:', ошибка);
+      notify('Could not share the screen.');
+      setIsScreenOn(false);
+    }
+  };
+
   /** Выключить и включить свой микрофон. */
   const toggleMute = () => {
     const поток = localStreamRef.current;
@@ -469,8 +531,15 @@ const VideoCall = ({ recipientId, call = {}, minimized = false, onMinimize, onCl
     console.log('Processing signal type:', type);
 
     try {
+      if (type === 'screenOn' || type === 'screenOff') {
+        // Экран собеседника приходит той же дорожкой, что и камера
+        setPartnerScreenOn(type === 'screenOn');
+        if (type === 'screenOn') setPartnerCameraOn(true);
+        return;
+      }
       if (type === 'cameraOn' || type === 'cameraOff') {
         // Собеседник включил или выключил камеру — показываем снимок
+        setPartnerScreenOn(false);
         setPartnerCameraOn(type === 'cameraOn');
         return;
       }
@@ -840,7 +909,7 @@ const VideoCall = ({ recipientId, call = {}, minimized = false, onMinimize, onCl
           ref={remoteVideoRef}
           autoPlay
           playsInline
-          className="voice-call-stage-video"
+          className={`voice-call-stage-video${partnerScreenOn ? ' is-screen' : ''}`}
           onLoadedMetadata={(e) => {
             setRemoteAspect(`${e.target.videoWidth} / ${e.target.videoHeight}`);
             if (e.target.videoWidth > 0) setPartnerCameraOn(true);
@@ -900,6 +969,20 @@ const VideoCall = ({ recipientId, call = {}, minimized = false, onMinimize, onCl
             {!isCameraOn && <path d="M4 3 L20 21" fill="none" strokeWidth="2" strokeLinecap="round" />}
           </svg>
           <small>{isCameraOn ? 'Video off' : 'Video'}</small>
+        </button>
+        <button
+          type="button"
+          className={`voice-call-round${isScreenOn ? ' is-on' : ''}`}
+          onClick={toggleScreen}
+          title={isScreenOn ? 'Stop sharing the screen' : 'Share your screen'}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 5h18a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z" fill="none" strokeWidth="2" />
+            <path d="M8 21h8M12 17v4" fill="none" strokeWidth="2" strokeLinecap="round" />
+            {!isScreenOn && <path d="M12 8v5M12 8l-2.5 2.5M12 8l2.5 2.5" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />}
+            {isScreenOn && <path d="M9 11h6" fill="none" strokeWidth="2" strokeLinecap="round" />}
+          </svg>
+          <small>{isScreenOn ? 'Stop' : 'Screen'}</small>
         </button>
         <button
           type="button"

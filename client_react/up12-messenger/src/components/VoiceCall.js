@@ -98,6 +98,9 @@ const VoiceCall = ({ recipientId, call = {}, minimized = false, onMinimize, onCl
    */
   const [isCameraOn, setIsCameraOn] = useState(false);
   const [partnerCameraOn, setPartnerCameraOn] = useState(false);
+  const [isScreenOn, setIsScreenOn] = useState(false);
+  // Экран собеседника показываем целиком: обрезать слова по краям нельзя
+  const [partnerScreenOn, setPartnerScreenOn] = useState(false);
   // Какой формы приходит картинка: плитка подстраивается под неё, иначе
   // вертикальный кадр с телефона ложится в коробку между чёрных полей
   const [remoteAspect, setRemoteAspect] = useState(null);
@@ -155,6 +158,10 @@ const VoiceCall = ({ recipientId, call = {}, minimized = false, onMinimize, onCl
   const remoteVideoRef = useRef(null);
   const videoSenderRef = useRef(null);
   const cameraStreamRef = useRef(null);
+  /* Показ своего экрана. Дорожка идёт тем же местом, что и камера:
+     экран и камера по очереди, а не вместе — так понятнее и собеседнику,
+     и нам, и не нужно второе место под картинку. */
+  const screenStreamRef = useRef(null);
   const makingOffer = useRef(false);
 
   // Номер собеседника вынимаем из названия комнаты: room-<звонящий>-<кому>
@@ -194,11 +201,71 @@ const VoiceCall = ({ recipientId, call = {}, minimized = false, onMinimize, onCl
    * другая на своё. Так это уже случилось на телефоне, чинить пришлось
    * тем же способом.
    */
+  /** Прекратить показ экрана и вернуть место под картинку как было. */
+  const остановитьПоказ = async (молча = false) => {
+    if (screenStreamRef.current) {
+      screenStreamRef.current.getTracks().forEach((д) => д.stop());
+      screenStreamRef.current = null;
+    }
+    if (videoSenderRef.current) {
+      try { await videoSenderRef.current.replaceTrack(null); } catch (ошибка) { /* место уже пусто */ }
+    }
+    if (localVideoRef.current) localVideoRef.current.srcObject = null;
+    setIsScreenOn(false);
+    if (!молча) sendSignal({ from: currentUserId, signal: { type: 'screenOff' } });
+  };
+
+  /**
+   * Показать собеседнику свой экран.
+   *
+   * Прежде показать было нечем: включить можно было только камеру, а
+   * чтобы показать окно или вкладку, люди пересылали снимки экрана.
+   */
+  const toggleScreen = async () => {
+    const pc = peerConnectionRef.current;
+    if (!pc) return;
+    if (isScreenOn) { await остановитьПоказ(); return; }
+    try {
+      const поток = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      // Камера и экран занимают одно место: включаем экран — камера гаснет
+      if (cameraStreamRef.current) {
+        cameraStreamRef.current.getTracks().forEach((д) => д.stop());
+        cameraStreamRef.current = null;
+        setIsCameraOn(false);
+      }
+      screenStreamRef.current = поток;
+      const дорожка = поток.getVideoTracks()[0];
+      // «Прекратить доступ» браузер показывает сам — слушаем и его
+      дорожка.onended = () => { остановитьПоказ(); };
+      const местоЕсть = Boolean(videoSenderRef.current);
+      if (местоЕсть) {
+        await videoSenderRef.current.replaceTrack(дорожка);
+      } else {
+        videoSenderRef.current = pc.addTrack(дорожка, поток);
+      }
+      if (localVideoRef.current) {
+        localVideoRef.current.srcObject = поток;
+        localVideoRef.current.play().catch(() => {});
+      }
+      setIsScreenOn(true);
+      sendSignal({ from: currentUserId, signal: { type: 'screenOn' } });
+      if (!местоЕсть) await предложитьСвязьЗаново(pc);
+    } catch (ошибка) {
+      // Отказ в окне выбора — обычное дело, ругаться незачем
+      if (ошибка && ошибка.name === 'NotAllowedError') return;
+      console.error('Показать экран не вышло:', ошибка);
+      notify('Could not share the screen.', { toastId: `screen-${roomId}` });
+      setIsScreenOn(false);
+    }
+  };
+
   const toggleCamera = async () => {
     const pc = peerConnectionRef.current;
     if (!pc) return;
     try {
       if (!isCameraOn) {
+        // Экран и камера по очереди: включили камеру — показ прекращается
+        if (isScreenOn) await остановитьПоказ();
         const поток = await navigator.mediaDevices.getUserMedia({ video: true });
         cameraStreamRef.current = поток;
         const дорожка = поток.getVideoTracks()[0];
@@ -764,9 +831,19 @@ const VoiceCall = ({ recipientId, call = {}, minimized = false, onMinimize, onCl
           return;
         }
 
-        if (signalMessage.signal.type === 'cameraOn') {
+        if (signalMessage.signal.type === 'screenOn') {
+          // Экран собеседника приходит той же дорожкой, что и камера
+          setPartnerScreenOn(true);
+          setPartnerCameraOn(true);
+        } else if (signalMessage.signal.type === 'screenOff') {
+          setPartnerScreenOn(false);
+          setPartnerCameraOn(false);
+          if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
+        } else if (signalMessage.signal.type === 'cameraOn') {
+          setPartnerScreenOn(false);
           setPartnerCameraOn(true);
         } else if (signalMessage.signal.type === 'cameraOff') {
+          setPartnerScreenOn(false);
           setPartnerCameraOn(false);
           if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
         } else if (signalMessage.signal.type === 'offer') {
@@ -1219,7 +1296,7 @@ const VoiceCall = ({ recipientId, call = {}, minimized = false, onMinimize, onCl
             ref={remoteVideoRef}
             autoPlay
             playsInline
-            className="voice-call-stage-video"
+            className={`voice-call-stage-video${partnerScreenOn ? ' is-screen' : ''}`}
             onLoadedMetadata={(e) => setRemoteAspect(`${e.target.videoWidth} / ${e.target.videoHeight}`)}
             onResize={(e) => setRemoteAspect(`${e.target.videoWidth} / ${e.target.videoHeight}`)}
           />
@@ -1341,6 +1418,20 @@ const VoiceCall = ({ recipientId, call = {}, minimized = false, onMinimize, onCl
             <path d="M15 11.5 21 8v8l-6-3.5Z" />
           </svg>
           <small>{isCameraOn ? 'Video off' : 'Video'}</small>
+        </button>
+        <button
+          type="button"
+          className={`voice-call-round${isScreenOn ? ' is-on' : ''}`}
+          onClick={toggleScreen}
+          title={isScreenOn ? 'Stop sharing the screen' : 'Share your screen'}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 5h18a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z" fill="none" strokeWidth="2" />
+            <path d="M8 21h8M12 17v4" fill="none" strokeWidth="2" strokeLinecap="round" />
+            {!isScreenOn && <path d="M12 8v5M12 8l-2.5 2.5M12 8l2.5 2.5" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />}
+            {isScreenOn && <path d="M9 11h6" fill="none" strokeWidth="2" strokeLinecap="round" />}
+          </svg>
+          <small>{isScreenOn ? 'Stop' : 'Screen'}</small>
         </button>
         <button
           type="button"
