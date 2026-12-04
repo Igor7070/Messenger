@@ -533,7 +533,11 @@ public class VoiceCallActivity extends AppCompatActivity {
             isScreenOn = true;
             sendSignal(createSignalJson("screenOn", null));
             runOnUiThread(() -> {
-                if (localVideoView != null) screenTrack.addSink(localVideoView);
+                if (localVideoView != null) {
+                    // Экран без зеркала: иначе буквы идут задом наперёд
+                    localVideoView.setMirror(false);
+                    screenTrack.addSink(localVideoView);
+                }
                 обновитьВидКнопкиЭкрана();
                 обновитьВидКартинки();
             });
@@ -552,6 +556,11 @@ public class VoiceCallActivity extends AppCompatActivity {
     /** Прекратить показ и убрать дорожку из разговора. */
     private void прекратитьПоказЭкрана() {
         try {
+            // Снимаем дорожку со своей картинки до того, как уничтожим:
+            // иначе окошко остаётся мёртвым и камера в нём не появляется
+            if (screenTrack != null && localVideoView != null) {
+                try { screenTrack.removeSink(localVideoView); } catch (Exception уже) { }
+            }
             if (screenSender != null && peerConnection != null) {
                 peerConnection.removeTrack(screenSender);
                 screenSender = null;
@@ -573,6 +582,7 @@ public class VoiceCallActivity extends AppCompatActivity {
         if (шёл) {
             sendSignal(createSignalJson("screenOff", null));
             runOnUiThread(() -> {
+                if (localVideoView != null) localVideoView.setMirror(true);
                 обновитьВидКнопкиЭкрана();
                 обновитьВидКартинки();
             });

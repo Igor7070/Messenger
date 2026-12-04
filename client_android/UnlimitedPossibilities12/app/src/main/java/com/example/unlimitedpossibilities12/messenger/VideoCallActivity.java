@@ -1658,8 +1658,15 @@ public class VideoCallActivity extends AppCompatActivity {
             isScreenOn = true;
             sendSignal(createSignalJson("screenOn", null));
             runOnUiThread(() -> {
-                if (localVideoTrack != null) localVideoTrack.removeSink(localVideoView);
-                screenTrack.addSink(localVideoView);
+                if (localVideoTrack != null && localVideoView != null) {
+                    try { localVideoTrack.removeSink(localVideoView); } catch (Exception уже) { }
+                }
+                if (localVideoView != null) {
+                    // Своё окошко зеркалит картинку — это верно для камеры,
+                    // но на экране от этого буквы идут задом наперёд
+                    localVideoView.setMirror(false);
+                    screenTrack.addSink(localVideoView);
+                }
                 обновитьВидКнопкиЭкрана();
                 showControls();
             });
@@ -1676,6 +1683,13 @@ public class VideoCallActivity extends AppCompatActivity {
 
     private void прекратитьПоказЭкрана() {
         try {
+            /* Сперва снимаем дорожку экрана со своей картинки: уничтожать
+               её, пока она висит стоком, нельзя — после этого окошко
+               оставалось мёртвым, и камера в нём больше не показывалась,
+               сколько её ни выключай и ни включай. */
+            if (screenTrack != null && localVideoView != null) {
+                try { screenTrack.removeSink(localVideoView); } catch (Exception уже) { }
+            }
             if (местоКартинки != null && localVideoTrack != null) {
                 // Возвращаем на место камеру — разговор не прерывается
                 местоКартинки.setTrack(localVideoTrack, false);
@@ -1698,7 +1712,12 @@ public class VideoCallActivity extends AppCompatActivity {
             sendSignal(createSignalJson("screenOff", null));
             if (!cameraOff) sendSignal(createSignalJson("cameraOn", null));
             runOnUiThread(() -> {
-                if (localVideoTrack != null) localVideoTrack.addSink(localVideoView);
+                if (localVideoTrack != null && localVideoView != null) {
+                    // Возвращаем свою камеру в окошко и её зеркало
+                    try { localVideoTrack.removeSink(localVideoView); } catch (Exception уже) { }
+                    localVideoView.setMirror(frontCamera);
+                    localVideoTrack.addSink(localVideoView);
+                }
                 обновитьВидКнопкиЭкрана();
                 showControls();
             });
