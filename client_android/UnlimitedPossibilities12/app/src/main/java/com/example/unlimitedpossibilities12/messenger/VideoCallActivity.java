@@ -298,7 +298,18 @@ public class VideoCallActivity extends AppCompatActivity {
 
         eglBase = EglBase.create();
         localVideoView.init(eglBase.getEglBaseContext(), null);
-        remoteVideoView.init(eglBase.getEglBaseContext(), null);
+        remoteVideoView.init(eglBase.getEglBaseContext(), new org.webrtc.RendererCommon.RendererEvents() {
+            @Override
+            public void onFirstFrameRendered() { }
+
+            @Override
+            public void onFrameResolutionChanged(int ширинаКадра, int высотаКадра, int поворот) {
+                // Как показывать чужую картинку, решаем по самому кадру:
+                // широкий экран компьютера вписываем целиком, кадр с
+                // камеры по-прежнему заполняет окно
+                runOnUiThread(() -> подобратьВидКадра(ширинаКадра, высотаКадра, поворот));
+            }
+        });
         localVideoView.setZOrderMediaOverlay(true);
         remoteVideoView.setZOrderMediaOverlay(false);
 
@@ -1504,6 +1515,41 @@ public class VideoCallActivity extends AppCompatActivity {
     }
 
     /** Есть ли что показывать на большом экране, и что писать, если нет. */
+    /** Вписывать кадр целиком или заполнять им окно — по форме кадра. */
+    private void подобратьВидКадра(int ширинаКадра, int высотаКадра, int поворот) {
+        if (remoteVideoView == null || ширинаКадра <= 0 || высотаКадра <= 0) return;
+        boolean лежит = (поворот % 180) != 0;
+        float формаКадра = лежит ? (float) высотаКадра / ширинаКадра : (float) ширинаКадра / высотаКадра;
+        int ш = remoteVideoView.getWidth(), в = remoteVideoView.getHeight();
+        if (ш <= 0 || в <= 0) return;
+        float формаОкна = (float) ш / в;
+        float расхождение = Math.max(формаКадра / формаОкна, формаОкна / формаКадра);
+        boolean вписывать = расхождение > 1.25f;
+        remoteVideoView.setScalingType(вписывать
+                ? org.webrtc.RendererCommon.ScalingType.SCALE_ASPECT_FIT
+                : org.webrtc.RendererCommon.ScalingType.SCALE_ASPECT_FILL);
+        /* Одного вида растягивания мало: при включённом железном
+           растяжителе окно всё равно заполняется кадром, и бока срезает.
+           Поэтому самой вьюхе задаём форму кадра — тогда она сама
+           становится полосой по центру, а картинка видна целиком. */
+        android.view.ViewGroup.LayoutParams общие = remoteVideoView.getLayoutParams();
+        if (общие instanceof androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) {
+            androidx.constraintlayout.widget.ConstraintLayout.LayoutParams правила =
+                    (androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) общие;
+            String форма = вписывать
+                    ? (лежит ? высотаКадра + ":" + ширинаКадра : ширинаКадра + ":" + высотаКадра)
+                    : null;
+            if ((правила.dimensionRatio == null && форма != null)
+                    || (правила.dimensionRatio != null && !правила.dimensionRatio.equals(форма))) {
+                правила.dimensionRatio = форма;
+                remoteVideoView.setLayoutParams(правила);
+            }
+        }
+        remoteVideoView.setEnableHardwareScaler(!вписывать);
+        Log.d(TAG, "Кадр " + ширинаКадра + "x" + высотаКадра + ", расхождение " + расхождение
+                + " — " + (расхождение > 1.25f ? "вписываем целиком" : "заполняем окно"));
+    }
+
     private void updateRemoteVideoState() {
         boolean bigScreenHasVideo = swapped ? !cameraOff : remoteVideoLive;
         noVideoOverlay.setVisibility(bigScreenHasVideo ? View.GONE : View.VISIBLE);
