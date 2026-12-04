@@ -113,6 +113,8 @@
     <!-- Экран видеозвонка -->
     <string name="call_add">Add</string>
     <string name="call_camera">Camera</string>
+    <string name="call_screen">Screen</string>
+    <string name="call_screen_stop">Stop</string>
     <string name="call_switch_camera">Flip</string>
     <string name="call_camera_off">Camera is off</string>
     <string name="call_no_video">No video</string>

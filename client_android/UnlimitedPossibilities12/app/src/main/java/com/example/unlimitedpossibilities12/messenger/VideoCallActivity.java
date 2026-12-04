@@ -122,6 +122,9 @@ public class VideoCallActivity extends AppCompatActivity {
     private View callControls;
     private ImageView muteButton;
     private ImageView cameraButton;
+    // Показ своего экрана: дорожка подменяет камеру в том же месте
+    private ImageView screenButton;
+    private android.widget.TextView screenLabel;
     private ImageView switchCameraButton;
     private ImageView speakerButton;
     private View minimizeButton;
@@ -223,6 +226,9 @@ public class VideoCallActivity extends AppCompatActivity {
 
         muteButton.setOnClickListener(v -> toggleMic());
         cameraButton.setOnClickListener(v -> toggleCamera());
+        screenButton = findViewById(R.id.screen_button);
+        screenLabel = findViewById(R.id.screen_label);
+        if (screenButton != null) screenButton.setOnClickListener(v -> toggleScreen());
         switchCameraButton.setOnClickListener(v -> flipCamera());
         speakerButton.setOnClickListener(v -> toggleSpeaker());
         minimizeButton.setOnClickListener(v -> onBackPressed());
@@ -1494,6 +1500,138 @@ public class VideoCallActivity extends AppCompatActivity {
     }
 
     /** Камера. Собеседник видит вместо картинки наш снимок — как и мы в ответ. */
+    /* ───── Показ своего экрана ─────
+       Съёмку Android разрешает после согласия в системном окне и только
+       пока работает служба переднего плана вида «mediaProjection».
+       Дорожку кладём в то же место, где шла камера, — тогда и
+       договариваться заново не нужно. */
+    private static final int СОГЛАСИЕ_НА_ЭКРАН = 4412;
+    private boolean isScreenOn = false;
+    private org.webrtc.VideoCapturer screenCapturer;
+    private org.webrtc.VideoSource screenSource;
+    private org.webrtc.SurfaceTextureHelper screenHelper;
+    private org.webrtc.VideoTrack screenTrack;
+    private org.webrtc.RtpSender местоКартинки;
+
+    private void toggleScreen() {
+        if (peerConnection == null) return;
+        if (isScreenOn) { new Thread(this::прекратитьПоказЭкрана).start(); return; }
+        android.media.projection.MediaProjectionManager управляющий =
+                (android.media.projection.MediaProjectionManager)
+                        getSystemService(android.content.Context.MEDIA_PROJECTION_SERVICE);
+        if (управляющий == null) {
+            Toast.makeText(this, "Screen sharing is not available", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        startActivityForResult(управляющий.createScreenCaptureIntent(), СОГЛАСИЕ_НА_ЭКРАН);
+    }
+
+    @Override
+    protected void onActivityResult(int запрос, int итог, android.content.Intent данные) {
+        super.onActivityResult(запрос, итог, данные);
+        if (запрос != СОГЛАСИЕ_НА_ЭКРАН) return;
+        if (итог != RESULT_OK || данные == null) {
+            Log.d(TAG, "Показ экрана отклонён");
+            return;
+        }
+        com.example.unlimitedpossibilities12.messenger.notife.ScreenShareService.начать(this);
+        new Thread(() -> начатьПоказЭкрана(данные)).start();
+    }
+
+    private void начатьПоказЭкрана(android.content.Intent согласие) {
+        try {
+            android.util.DisplayMetrics размеры = new android.util.DisplayMetrics();
+            getWindowManager().getDefaultDisplay().getRealMetrics(размеры);
+            int ширина = Math.max(480, размеры.widthPixels / 2);
+            int высота = Math.max(640, размеры.heightPixels / 2);
+
+            screenCapturer = new org.webrtc.ScreenCapturerAndroid(согласие,
+                    new android.media.projection.MediaProjection.Callback() {
+                        @Override
+                        public void onStop() {
+                            Log.d(TAG, "Показ экрана прекращён системой");
+                            new Thread(VideoCallActivity.this::прекратитьПоказЭкрана).start();
+                        }
+                    });
+            screenSource = peerConnectionFactory.createVideoSource(true);
+            screenHelper = org.webrtc.SurfaceTextureHelper.create(
+                    "ScreenCaptureThread", eglBase.getEglBaseContext());
+            screenCapturer.initialize(screenHelper, this, screenSource.getCapturerObserver());
+            screenCapturer.startCapture(ширина, высота, 15);
+            screenTrack = peerConnectionFactory.createVideoTrack("screen0", screenSource);
+            screenTrack.setEnabled(true);
+
+            // Кладём дорожку в то же место, где шла камера
+            местоКартинки = null;
+            for (org.webrtc.RtpSender место : peerConnection.getSenders()) {
+                if (место.track() != null && "video".equals(место.track().kind())) {
+                    местоКартинки = место;
+                    break;
+                }
+            }
+            if (местоКартинки != null) {
+                местоКартинки.setTrack(screenTrack, false);
+            } else {
+                местоКартинки = peerConnection.addTrack(screenTrack, Arrays.asList("stream0"));
+            }
+            isScreenOn = true;
+            sendSignal(createSignalJson("screenOn", null));
+            runOnUiThread(() -> {
+                if (localVideoTrack != null) localVideoTrack.removeSink(localVideoView);
+                screenTrack.addSink(localVideoView);
+                обновитьВидКнопкиЭкрана();
+                showControls();
+            });
+        } catch (Exception e) {
+            Log.e(TAG, "Показать экран не вышло: " + e.getMessage());
+            isScreenOn = false;
+            com.example.unlimitedpossibilities12.messenger.notife.ScreenShareService.закончить(this);
+            runOnUiThread(() -> {
+                Toast.makeText(this, "Could not share the screen", Toast.LENGTH_SHORT).show();
+                обновитьВидКнопкиЭкрана();
+            });
+        }
+    }
+
+    private void прекратитьПоказЭкрана() {
+        try {
+            if (местоКартинки != null && localVideoTrack != null) {
+                // Возвращаем на место камеру — разговор не прерывается
+                местоКартинки.setTrack(localVideoTrack, false);
+            }
+            if (screenCapturer != null) {
+                try { screenCapturer.stopCapture(); } catch (InterruptedException ignored) { }
+                screenCapturer.dispose();
+                screenCapturer = null;
+            }
+            if (screenTrack != null) { screenTrack.dispose(); screenTrack = null; }
+            if (screenSource != null) { screenSource.dispose(); screenSource = null; }
+            if (screenHelper != null) { screenHelper.dispose(); screenHelper = null; }
+        } catch (Exception e) {
+            Log.w(TAG, "Показ гасился с заминкой: " + e.getMessage());
+        }
+        boolean шёл = isScreenOn;
+        isScreenOn = false;
+        com.example.unlimitedpossibilities12.messenger.notife.ScreenShareService.закончить(this);
+        if (шёл) {
+            sendSignal(createSignalJson("screenOff", null));
+            if (!cameraOff) sendSignal(createSignalJson("cameraOn", null));
+            runOnUiThread(() -> {
+                if (localVideoTrack != null) localVideoTrack.addSink(localVideoView);
+                обновитьВидКнопкиЭкрана();
+                showControls();
+            });
+        }
+    }
+
+    private void обновитьВидКнопкиЭкрана() {
+        if (screenButton == null) return;
+        paintButton(screenButton, isScreenOn);
+        if (screenLabel != null) {
+            screenLabel.setText(isScreenOn ? R.string.call_screen_stop : R.string.call_screen);
+        }
+    }
+
     private void toggleCamera() {
         cameraOff = !cameraOff;
         if (localVideoTrack != null) localVideoTrack.setEnabled(!cameraOff);

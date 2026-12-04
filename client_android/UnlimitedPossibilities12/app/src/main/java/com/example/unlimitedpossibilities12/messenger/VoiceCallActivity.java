@@ -109,6 +109,9 @@ public class VoiceCallActivity extends AppCompatActivity {
     private String userName;
     private boolean terminationInitiator = false;
     private android.widget.ImageView endCallButton, muteButton, speakerButton, minimizeButton;
+    // Кнопка показа своего экрана и подпись под нею
+    private android.widget.ImageView screenButton;
+    private android.widget.TextView screenLabel;
     private android.widget.ImageView callAvatarImage;
     private TextView callAvatarText, callStatus, muteLabel, speakerLabel;
     /** Микрофон выключен — звонок идёт, но нас не слышно. */
@@ -227,6 +230,9 @@ public class VoiceCallActivity extends AppCompatActivity {
 
         muteButton.setOnClickListener(v -> toggleMic());
         speakerButton.setOnClickListener(v -> toggleSpeaker());
+        screenButton = findViewById(R.id.screen_button);
+        screenLabel = findViewById(R.id.screen_label);
+        if (screenButton != null) screenButton.setOnClickListener(v -> toggleScreen());
         findViewById(R.id.camera_button).setOnClickListener(v -> toggleCamera());
         findViewById(R.id.add_button).setOnClickListener(v -> позватьТретьего());
         minimizeButton.setOnClickListener(v -> minimizeCall());
@@ -374,6 +380,141 @@ public class VoiceCallActivity extends AppCompatActivity {
     }
 
     /** Открыть камеру и добавить её дорожку к разговору. */
+    /* ───── Показ своего экрана ─────
+       Съёмку экрана Android разрешает только после согласия в системном
+       окне и только пока работает служба переднего плана вида
+       «mediaProjection». Дорожка идёт тем же местом, что и камера: экран
+       и камера по очереди — так понятнее обоим. */
+    private static final int СОГЛАСИЕ_НА_ЭКРАН = 4411;
+    private boolean isScreenOn = false;
+    private org.webrtc.VideoCapturer screenCapturer;
+    private org.webrtc.VideoSource screenSource;
+    private org.webrtc.SurfaceTextureHelper screenHelper;
+    private org.webrtc.VideoTrack screenTrack;
+    private org.webrtc.RtpSender screenSender;
+
+    /** Нажали «Screen»: спрашиваем согласие или прекращаем показ. */
+    private void toggleScreen() {
+        if (peerConnection == null) return;
+        if (isScreenOn) {
+            new Thread(this::прекратитьПоказЭкрана).start();
+            return;
+        }
+        android.media.projection.MediaProjectionManager управляющий =
+                (android.media.projection.MediaProjectionManager)
+                        getSystemService(android.content.Context.MEDIA_PROJECTION_SERVICE);
+        if (управляющий == null) {
+            Toast.makeText(this, "Screen sharing is not available", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        startActivityForResult(управляющий.createScreenCaptureIntent(), СОГЛАСИЕ_НА_ЭКРАН);
+    }
+
+    @Override
+    protected void onActivityResult(int запрос, int итог, android.content.Intent данные) {
+        super.onActivityResult(запрос, итог, данные);
+        if (запрос != СОГЛАСИЕ_НА_ЭКРАН) return;
+        if (итог != RESULT_OK || данные == null) {
+            Log.d(TAG, "Показ экрана отклонён");
+            return;
+        }
+        // Служба должна работать до начала съёмки — таково правило Android 14
+        com.example.unlimitedpossibilities12.messenger.notife.ScreenShareService.начать(this);
+        new Thread(() -> начатьПоказЭкрана(данные)).start();
+    }
+
+    /** Открыть съёмку экрана и отдать её дорожку разговору. */
+    private void начатьПоказЭкрана(android.content.Intent согласие) {
+        try {
+            // Камера и экран занимают одно место: показ гасит камеру
+            if (isCameraOn) выключитьКамеру();
+
+            android.util.DisplayMetrics размеры = new android.util.DisplayMetrics();
+            getWindowManager().getDefaultDisplay().getRealMetrics(размеры);
+            // Шлём половину от настоящего размера: целого экрана телефона
+            // хватает с избытком, а канал и батарею бережём
+            int ширина = Math.max(480, размеры.widthPixels / 2);
+            int высота = Math.max(640, размеры.heightPixels / 2);
+
+            screenCapturer = new org.webrtc.ScreenCapturerAndroid(согласие,
+                    new android.media.projection.MediaProjection.Callback() {
+                        @Override
+                        public void onStop() {
+                            // Человек прекратил показ системной кнопкой
+                            Log.d(TAG, "Показ экрана прекращён системой");
+                            new Thread(VoiceCallActivity.this::прекратитьПоказЭкрана).start();
+                        }
+                    });
+            screenSource = peerConnectionFactory.createVideoSource(true);
+            screenHelper = org.webrtc.SurfaceTextureHelper.create(
+                    "ScreenCaptureThread", eglBase.getEglBaseContext());
+            screenCapturer.initialize(screenHelper, this, screenSource.getCapturerObserver());
+            screenCapturer.startCapture(ширина, высота, 15);
+            screenTrack = peerConnectionFactory.createVideoTrack("screen0", screenSource);
+            screenTrack.setEnabled(true);
+            screenSender = peerConnection.addTrack(screenTrack, Arrays.asList("stream0"));
+            isScreenOn = true;
+            sendSignal(createSignalJson("screenOn", null));
+            runOnUiThread(() -> {
+                screenTrack.addSink(localVideoView);
+                обновитьВидКнопкиЭкрана();
+                обновитьВидКартинки();
+            });
+            предложитьСвязьЗаново();
+        } catch (Exception e) {
+            Log.e(TAG, "Показать экран не вышло: " + e.getMessage());
+            isScreenOn = false;
+            com.example.unlimitedpossibilities12.messenger.notife.ScreenShareService.закончить(this);
+            runOnUiThread(() -> {
+                Toast.makeText(this, "Could not share the screen", Toast.LENGTH_SHORT).show();
+                обновитьВидКнопкиЭкрана();
+            });
+        }
+    }
+
+    /** Прекратить показ и убрать дорожку из разговора. */
+    private void прекратитьПоказЭкрана() {
+        try {
+            if (screenSender != null && peerConnection != null) {
+                peerConnection.removeTrack(screenSender);
+                screenSender = null;
+            }
+            if (screenCapturer != null) {
+                try { screenCapturer.stopCapture(); } catch (InterruptedException ignored) { }
+                screenCapturer.dispose();
+                screenCapturer = null;
+            }
+            if (screenTrack != null) { screenTrack.dispose(); screenTrack = null; }
+            if (screenSource != null) { screenSource.dispose(); screenSource = null; }
+            if (screenHelper != null) { screenHelper.dispose(); screenHelper = null; }
+        } catch (Exception e) {
+            Log.w(TAG, "Показ гасился с заминкой: " + e.getMessage());
+        }
+        boolean шёл = isScreenOn;
+        isScreenOn = false;
+        com.example.unlimitedpossibilities12.messenger.notife.ScreenShareService.закончить(this);
+        if (шёл) {
+            sendSignal(createSignalJson("screenOff", null));
+            runOnUiThread(() -> {
+                обновитьВидКнопкиЭкрана();
+                обновитьВидКартинки();
+            });
+            предложитьСвязьЗаново();
+        }
+    }
+
+    /** Кнопка показа: светлая, пока идёт показ. */
+    private void обновитьВидКнопкиЭкрана() {
+        if (screenButton == null) return;
+        screenButton.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                isScreenOn ? 0xFFE2E8F0 : 0xFF1E293B));
+        screenButton.setImageTintList(android.content.res.ColorStateList.valueOf(
+                isScreenOn ? 0xFF0F172A : 0xFFE2E8F0));
+        if (screenLabel != null) {
+            screenLabel.setText(isScreenOn ? R.string.call_screen_stop : R.string.call_screen);
+        }
+    }
+
     private void включитьКамеру() {
         try {
             org.webrtc.CameraEnumerator перечень = org.webrtc.Camera2Enumerator.isSupported(this)
@@ -1363,6 +1504,8 @@ public class VoiceCallActivity extends AppCompatActivity {
     }
 
     private void endCall() {
+
+        if (isScreenOn) прекратитьПоказЭкрана();
         if (isCallEnded) {
             Log.d(TAG, "Call already ended, skipping...");
             return;
