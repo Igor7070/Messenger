@@ -28,7 +28,24 @@ public final class ЩипокПоВидео {
     /** Повесить щипок на вьюху с чужой картинкой. */
     @SuppressLint("ClickableViewAccessibility")
     public static void повесить(final View вьюха) {
+        повесить(вьюха, null);
+    }
+
+    /**
+     * То же, но с делом на простое касание.
+     *
+     * Касание приходится забирать себе целиком: если на первое касание
+     * ответить «не моё», остальные события до картинки не дойдут и щипок
+     * не начнётся вовсе. Поэтому берём жест на себя, а простое касание
+     * (без движения и без щипка) передаём тому, кто его ждёт — в
+     * видеозвонке по нему показываются и прячутся панели.
+     */
+    @SuppressLint("ClickableViewAccessibility")
+    public static void повесить(final View вьюха, final Runnable наКасание) {
         if (вьюха == null) return;
+        final long[] началоКасания = {0L};
+        final float[] точкаКасания = {0f, 0f};
+        final boolean[] двигали = {false};
         final float[] увеличение = {1f};
         final float[] сдвиг = {0f, 0f};
         final float[] палец = {0f, 0f};
@@ -66,9 +83,18 @@ public final class ЩипокПоВидео {
                 case MotionEvent.ACTION_DOWN:
                     палец[0] = событие.getRawX();
                     палец[1] = событие.getRawY();
-                    break;
+                    точкаКасания[0] = событие.getRawX();
+                    точкаКасания[1] = событие.getRawY();
+                    началоКасания[0] = System.currentTimeMillis();
+                    двигали[0] = false;
+                    // Берём жест себе: иначе продолжения не увидим
+                    return true;
 
                 case MotionEvent.ACTION_MOVE:
+                    if (Math.hypot(событие.getRawX() - точкаКасания[0],
+                            событие.getRawY() - точкаКасания[1]) > 20) {
+                        двигали[0] = true;
+                    }
                     // Одним пальцем водим картинку, но только когда она увеличена
                     if (!щипок[0] && увеличение[0] > 1f && событие.getPointerCount() == 1) {
                         сдвиг[0] += событие.getRawX() - палец[0];
@@ -82,7 +108,8 @@ public final class ЩипокПоВидео {
 
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
-                    if (увеличение[0] > 1f) {
+                    boolean приближали = увеличение[0] > 1f;
+                    if (приближали) {
                         // Отпустили — картинка возвращается на место
                         увеличение[0] = 1f;
                         сдвиг[0] = 0f;
@@ -90,16 +117,16 @@ public final class ЩипокПоВидео {
                         вьюха.animate().scaleX(1f).scaleY(1f)
                                 .translationX(0f).translationY(0f)
                                 .setDuration(180).start();
-                        return true;
                     }
-                    break;
+                    boolean простоеКасание = !приближали && !двигали[0]
+                            && System.currentTimeMillis() - началоКасания[0] < 300;
+                    if (простоеКасание && наКасание != null) наКасание.run();
+                    return true;
 
                 default:
                     break;
             }
-            // Пока не приближаем — не мешаем касанию делать своё дело
-            // (в видеозвонке по нему показываются и прячутся панели)
-            return щипок[0] || увеличение[0] > 1f;
+            return true;
         });
     }
 

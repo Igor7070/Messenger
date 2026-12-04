@@ -314,7 +314,7 @@ public class VideoCallActivity extends AppCompatActivity {
         remoteVideoView.setZOrderMediaOverlay(false);
         // Чужую картинку можно приблизить щипком — мелкий текст на чужом
         // экране иначе не прочесть
-        ЩипокПоВидео.повесить(remoteVideoView);
+        ЩипокПоВидео.повесить(remoteVideoView, this::toggleControls);
 
         Intent serviceIntent = new Intent(this, CallService.class);
         bindService(serviceIntent, connection, Context.BIND_AUTO_CREATE);
