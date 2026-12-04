@@ -967,3 +967,24 @@ body.has-call-strip #root > .app > * { max-height: calc(100vh - 42px); }
     object-fit: contain;
     background: #04070f;
 }
+
+/* Кнопки под картинкой: ряд живёт по её ширине, а кнопки сами
+   ужимаются, чтобы от краёв остался воздух. Прежде было два зла на
+   выбор: или крайние кнопки упирались в края окна, или ряд раздвигал
+   окно шире картинки и та стояла поджатой. */
+.voice-call-window:has(.voice-call-stage) .voice-call-controls {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0 14px;
+    gap: 10px;
+    justify-content: space-between;
+}
+
+.voice-call-window:has(.voice-call-stage) .voice-call-round {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 62px;
+    width: auto;
+    height: auto;
+    aspect-ratio: 1 / 1;
+}
