@@ -1535,7 +1535,15 @@ public class VideoCallActivity extends AppCompatActivity {
             return;
         }
         com.example.unlimitedpossibilities12.messenger.notife.ScreenShareService.начать(this);
-        new Thread(() -> начатьПоказЭкрана(данные)).start();
+        new Thread(() -> {
+            // Ждём, пока служба встанет на ноги: снимать экран до этого
+            // система не даёт — «требуется служба вида mediaProjection»
+            for (int шаг = 0; шаг < 40
+                    && !com.example.unlimitedpossibilities12.messenger.notife.ScreenShareService.готова; шаг++) {
+                try { Thread.sleep(50); } catch (InterruptedException прервали) { break; }
+            }
+            начатьПоказЭкрана(данные);
+        }).start();
     }
 
     private void начатьПоказЭкрана(android.content.Intent согласие) {

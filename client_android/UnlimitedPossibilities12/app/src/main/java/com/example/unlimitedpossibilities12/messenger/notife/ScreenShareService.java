@@ -42,10 +42,28 @@ public class ScreenShareService extends Service {
         где.stopService(new Intent(где, ScreenShareService.class));
     }
 
+    /** Поднят ли уже передний план: до этого снимать экран нельзя. */
+    public static volatile boolean готова = false;
+
     @Override
     public int onStartCommand(Intent наказ, int флаги, int номер) {
-        startForeground(НОМЕР, строкаВШторке());
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            // Вид объявляем и здесь, не только в манифесте: без него
+            // система отвечает «media projections require a foreground
+            // service of type mediaProjection»
+            startForeground(НОМЕР, строкаВШторке(),
+                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
+        } else {
+            startForeground(НОМЕР, строкаВШторке());
+        }
+        готова = true;
         return START_NOT_STICKY;
+    }
+
+    @Override
+    public void onDestroy() {
+        готова = false;
+        super.onDestroy();
     }
 
     private Notification строкаВШторке() {

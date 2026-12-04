@@ -420,12 +420,29 @@ public class VoiceCallActivity extends AppCompatActivity {
         }
         // Служба должна работать до начала съёмки — таково правило Android 14
         com.example.unlimitedpossibilities12.messenger.notife.ScreenShareService.начать(this);
-        new Thread(() -> начатьПоказЭкрана(данные)).start();
+        new Thread(() -> {
+            // Ждём, пока служба встанет на ноги: снимать экран до этого
+            // система не даёт — «требуется служба вида mediaProjection»
+            for (int шаг = 0; шаг < 40
+                    && !com.example.unlimitedpossibilities12.messenger.notife.ScreenShareService.готова; шаг++) {
+                try { Thread.sleep(50); } catch (InterruptedException прервали) { break; }
+            }
+            начатьПоказЭкрана(данные);
+        }).start();
     }
 
     /** Открыть съёмку экрана и отдать её дорожку разговору. */
     private void начатьПоказЭкрана(android.content.Intent согласие) {
         try {
+            /* Вьюхи под картинку заводим заранее: у камеры это делается
+               до запуска, а показ экрана падал на пустом стоке —
+               «The VideoSink is not allowed to be null». */
+            final java.util.concurrent.CountDownLatch готово = new java.util.concurrent.CountDownLatch(1);
+            runOnUiThread(() -> {
+                подготовитьЭкраны();
+                готово.countDown();
+            });
+            готово.await(2, java.util.concurrent.TimeUnit.SECONDS);
             // Камера и экран занимают одно место: показ гасит камеру
             if (isCameraOn) выключитьКамеру();
 
@@ -456,7 +473,7 @@ public class VoiceCallActivity extends AppCompatActivity {
             isScreenOn = true;
             sendSignal(createSignalJson("screenOn", null));
             runOnUiThread(() -> {
-                screenTrack.addSink(localVideoView);
+                if (localVideoView != null) screenTrack.addSink(localVideoView);
                 обновитьВидКнопкиЭкрана();
                 обновитьВидКартинки();
             });

@@ -142,6 +142,7 @@
         <activity
             android:name=".messenger.VoiceCallActivity"
             android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
             android:taskAffinity="org.unlimitedpossibilities12.messenger.call" />
         <activity android:name=".messenger.PrivateChatActivity" />
         <activity android:name=".messenger.GroupChatsActivity" />

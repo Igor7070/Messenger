@@ -162,6 +162,10 @@ const VoiceCall = ({ recipientId, call = {}, minimized = false, onMinimize, onCl
      экран и камера по очереди, а не вместе — так понятнее и собеседнику,
      и нам, и не нужно второе место под картинку. */
   const screenStreamRef = useRef(null);
+  /* Поток собеседника держим под рукой: при смене камеры на экран
+     новая дорожка приходит тем же местом, второго ontrack не бывает, и
+     видео-область оставалась пустой. */
+  const remoteStreamRef = useRef(null);
   const makingOffer = useRef(false);
 
   // Номер собеседника вынимаем из названия комнаты: room-<звонящий>-<кому>
@@ -201,6 +205,17 @@ const VoiceCall = ({ recipientId, call = {}, minimized = false, onMinimize, onCl
    * другая на своё. Так это уже случилось на телефоне, чинить пришлось
    * тем же способом.
    */
+  /** Вернуть картинку собеседника в окно: поток у нас уже есть. */
+  const вернутьКартинку = () => {
+    setTimeout(() => {
+      if (remoteVideoRef.current && remoteStreamRef.current
+          && remoteVideoRef.current.srcObject !== remoteStreamRef.current) {
+        remoteVideoRef.current.srcObject = remoteStreamRef.current;
+        remoteVideoRef.current.play().catch(() => {});
+      }
+    }, 100);
+  };
+
   /** Прекратить показ экрана и вернуть место под картинку как было. */
   const остановитьПоказ = async (молча = false) => {
     if (screenStreamRef.current) {
@@ -601,7 +616,8 @@ const VoiceCall = ({ recipientId, call = {}, minimized = false, onMinimize, onCl
           console.log('Stream active:', stream.active);
           console.log('Track enabled:', event.track.enabled);
           if (event.track.kind === 'video') {
-            // Собеседник включил камеру посреди разговора
+            // Собеседник включил камеру или показ экрана посреди разговора
+            remoteStreamRef.current = stream;
             if (remoteVideoRef.current) {
               remoteVideoRef.current.srcObject = stream;
               remoteVideoRef.current.play().catch(() => {});
@@ -703,7 +719,8 @@ const VoiceCall = ({ recipientId, call = {}, minimized = false, onMinimize, onCl
           console.log('Stream active:', stream.active);
           console.log('Track enabled:', event.track.enabled);
           if (event.track.kind === 'video') {
-            // Собеседник включил камеру посреди разговора
+            // Собеседник включил камеру или показ экрана посреди разговора
+            remoteStreamRef.current = stream;
             if (remoteVideoRef.current) {
               remoteVideoRef.current.srcObject = stream;
               remoteVideoRef.current.play().catch(() => {});
@@ -835,6 +852,7 @@ const VoiceCall = ({ recipientId, call = {}, minimized = false, onMinimize, onCl
           // Экран собеседника приходит той же дорожкой, что и камера
           setPartnerScreenOn(true);
           setPartnerCameraOn(true);
+          вернутьКартинку();
         } else if (signalMessage.signal.type === 'screenOff') {
           setPartnerScreenOn(false);
           setPartnerCameraOn(false);
@@ -842,6 +860,7 @@ const VoiceCall = ({ recipientId, call = {}, minimized = false, onMinimize, onCl
         } else if (signalMessage.signal.type === 'cameraOn') {
           setPartnerScreenOn(false);
           setPartnerCameraOn(true);
+          вернутьКартинку();
         } else if (signalMessage.signal.type === 'cameraOff') {
           setPartnerScreenOn(false);
           setPartnerCameraOn(false);
