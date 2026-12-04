@@ -347,6 +347,9 @@ public class VoiceCallActivity extends AppCompatActivity {
             localVideoView.setEnableHardwareScaler(true);
             localVideoView.setZOrderMediaOverlay(true);
             localVideoView.setMirror(true);
+            // Чужую картинку можно приблизить щипком — мелкий текст на
+            // чужом экране иначе не прочесть
+            ЩипокПоВидео.повесить(remoteVideoView);
         }
     }
 
