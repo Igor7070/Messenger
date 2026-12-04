@@ -725,8 +725,13 @@ body.has-call-strip #root > .app > * { max-height: calc(100vh - 42px); }
   width: auto;
   max-width: none;
   aspect-ratio: auto;
-  min-height: 240px;
-  min-width: 300px;
+  /* Ни наименьшей ширины, ни наименьшей высоты: размер уже посчитан
+     по кадру, а эти пределы растягивали коробку шире картинки — у
+     узкого кадра (экран телефона, портретная камера) по бокам
+     появлялись полосы, которых быть не должно. */
+  min-height: 0;
+  min-width: 0;
+  align-self: center;
 }
 
 
