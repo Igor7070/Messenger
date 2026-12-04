@@ -923,9 +923,43 @@ public class VoiceCallActivity extends AppCompatActivity {
                     break;
                 }
 
+                case "screenOn":
+                    /* Собеседник показывает экран: его картинку вписываем
+                       целиком. Прежде она растягивалась по высоте, и
+                       широкий экран с ПК приходил обрезанным по бокам. */
+                    partnerCameraOn = true;
+                    runOnUiThread(() -> {
+                        подготовитьЭкраны();
+                        if (remoteVideoView != null) {
+                            remoteVideoView.setScalingType(
+                                    org.webrtc.RendererCommon.ScalingType.SCALE_ASPECT_FIT);
+                        }
+                        обновитьВидКартинки();
+                    });
+                    break;
+
+                case "screenOff":
+                    partnerCameraOn = false;
+                    runOnUiThread(() -> {
+                        if (remoteVideoView != null) {
+                            remoteVideoView.setScalingType(
+                                    org.webrtc.RendererCommon.ScalingType.SCALE_ASPECT_FILL);
+                        }
+                        обновитьВидКартинки();
+                    });
+                    break;
+
                 case "cameraOn":
                     partnerCameraOn = true;
-                    runOnUiThread(() -> { подготовитьЭкраны(); обновитьВидКартинки(); });
+                    runOnUiThread(() -> {
+                        подготовитьЭкраны();
+                        if (remoteVideoView != null) {
+                            // Кадр с камеры можно обрезать по краям, он от этого не беднеет
+                            remoteVideoView.setScalingType(
+                                    org.webrtc.RendererCommon.ScalingType.SCALE_ASPECT_FILL);
+                        }
+                        обновитьВидКартинки();
+                    });
                     break;
 
                 case "cameraOff":

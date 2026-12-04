@@ -761,6 +761,30 @@ public class VideoCallActivity extends AppCompatActivity {
             }
 
             switch (type) {
+                case "screenOn":
+                    /* Собеседник показывает экран: вписываем целиком, иначе
+                       широкий экран с ПК приходит обрезанным по бокам. */
+                    runOnUiThread(() -> {
+                        if (remoteVideoView != null) {
+                            remoteVideoView.setScalingType(
+                                    org.webrtc.RendererCommon.ScalingType.SCALE_ASPECT_FIT);
+                        }
+                        updateRemoteVideoState();
+                    });
+                    break;
+
+                case "screenOff":
+                case "cameraOn":
+                    // Кадр с камеры можно обрезать по краям — он от этого не беднеет
+                    runOnUiThread(() -> {
+                        if (remoteVideoView != null) {
+                            remoteVideoView.setScalingType(
+                                    org.webrtc.RendererCommon.ScalingType.SCALE_ASPECT_FILL);
+                        }
+                        updateRemoteVideoState();
+                    });
+                    break;
+
                 case "offer":
                     if (!isCaller) {
                         // Убедимся, что PeerConnection инициализирован
