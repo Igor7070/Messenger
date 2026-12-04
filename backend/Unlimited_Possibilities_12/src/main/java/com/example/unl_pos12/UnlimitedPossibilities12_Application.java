@@ -113,4 +113,7 @@ public class UnlimitedPossibilities12_Application {
     public static void setRecordingMethod(RecordingMethod... methods) {
         UnlimitedPossibilities12_Application.methods = Arrays.asList(methods);
     }
+
+    /* Отметка сборки: 2026-12-04 12:19 — Railway пропускал развёртывание,
+       считая, что в отслеживаемых путях ничего не поменялось. */
 }
