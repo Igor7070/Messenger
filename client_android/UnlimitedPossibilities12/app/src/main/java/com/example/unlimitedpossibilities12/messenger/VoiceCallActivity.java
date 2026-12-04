@@ -453,6 +453,34 @@ public class VoiceCallActivity extends AppCompatActivity {
     private org.webrtc.VideoTrack screenTrack;
     private org.webrtc.RtpSender screenSender;
 
+    /* Место под картинку в разговоре заводим один раз за звонок.
+       Прежде каждое включение добавляло дорожку, а выключение убирало,
+       и всякий раз шло новое предложение связи; на втором показе экрана
+       предложения сталкивались и связь рвалась. Теперь камера и экран
+       просто подменяют друг друга в одном и том же месте: договориться
+       нужно единожды, при самом первом появлении картинки. */
+    private org.webrtc.RtpSender местоКартинки;
+
+    /** Положить дорожку в место под картинку; договариваемся лишь однажды. */
+    private void положитьКартинку(org.webrtc.VideoTrack дорожка) {
+        if (peerConnection == null) return;
+        if (местоКартинки == null) {
+            for (org.webrtc.RtpSender место : peerConnection.getSenders()) {
+                if (место.track() != null && "video".equals(место.track().kind())) {
+                    местоКартинки = место;
+                    break;
+                }
+            }
+        }
+        if (местоКартинки == null) {
+            if (дорожка == null) return;
+            местоКартинки = peerConnection.addTrack(дорожка, Arrays.asList("stream0"));
+            предложитьСвязьЗаново();
+        } else {
+            местоКартинки.setTrack(дорожка, false);
+        }
+    }
+
     /** Нажали «Screen»: спрашиваем согласие или прекращаем показ. */
     private void toggleScreen() {
         if (peerConnection == null) return;
@@ -529,7 +557,8 @@ public class VoiceCallActivity extends AppCompatActivity {
             screenCapturer.startCapture(ширина, высота, 15);
             screenTrack = peerConnectionFactory.createVideoTrack("screen0", screenSource);
             screenTrack.setEnabled(true);
-            screenSender = peerConnection.addTrack(screenTrack, Arrays.asList("stream0"));
+            положитьКартинку(screenTrack);
+            screenSender = местоКартинки;
             isScreenOn = true;
             sendSignal(createSignalJson("screenOn", null));
             runOnUiThread(() -> {
@@ -541,7 +570,6 @@ public class VoiceCallActivity extends AppCompatActivity {
                 обновитьВидКнопкиЭкрана();
                 обновитьВидКартинки();
             });
-            предложитьСвязьЗаново();
         } catch (Exception e) {
             Log.e(TAG, "Показать экран не вышло: " + e.getMessage());
             isScreenOn = false;
@@ -561,10 +589,13 @@ public class VoiceCallActivity extends AppCompatActivity {
             if (screenTrack != null && localVideoView != null) {
                 try { screenTrack.removeSink(localVideoView); } catch (Exception уже) { }
             }
-            if (screenSender != null && peerConnection != null) {
-                peerConnection.removeTrack(screenSender);
-                screenSender = null;
+            // Место под картинку остаётся за разговором: просто пустеет.
+            // Убирать его целиком значило бы договариваться заново, а
+            // на втором заходе от этого рвалась связь.
+            if (местоКартинки != null) {
+                try { местоКартинки.setTrack(null, false); } catch (Exception уже) { }
             }
+            screenSender = null;
             if (screenCapturer != null) {
                 try { screenCapturer.stopCapture(); } catch (InterruptedException ignored) { }
                 screenCapturer.dispose();
@@ -586,7 +617,6 @@ public class VoiceCallActivity extends AppCompatActivity {
                 обновитьВидКнопкиЭкрана();
                 обновитьВидКартинки();
             });
-            предложитьСвязьЗаново();
         }
     }
 
@@ -624,14 +654,14 @@ public class VoiceCallActivity extends AppCompatActivity {
             videoCapturer.startCapture(1280, 720, 30);
             localVideoTrack = peerConnectionFactory.createVideoTrack("video0", videoSource);
             localVideoTrack.setEnabled(true);
-            videoSender = peerConnection.addTrack(localVideoTrack, Arrays.asList("stream0"));
+            положитьКартинку(localVideoTrack);
+            videoSender = местоКартинки;
             isCameraOn = true;
             sendSignal(createSignalJson("cameraOn", null));
             runOnUiThread(() -> {
                 localVideoTrack.addSink(localVideoView);
                 обновитьВидКартинки();
             });
-            предложитьСвязьЗаново();
         } catch (Exception e) {
             Log.e(TAG, "Камеру включить не вышло: " + e.getMessage());
             isCameraOn = false;
@@ -668,10 +698,11 @@ public class VoiceCallActivity extends AppCompatActivity {
     /** Погасить камеру: тоже не в главном потоке и по порядку. */
     private void выключитьКамеру() {
         try {
-            if (videoSender != null) {
-                peerConnection.removeTrack(videoSender);
-                videoSender = null;
+            if (местоКартинки != null) {
+                // Место не убираем — освобождаем, см. положитьКартинку
+                try { местоКартинки.setTrack(null, false); } catch (Exception уже) { }
             }
+            videoSender = null;
             if (videoCapturer != null) {
                 try { videoCapturer.stopCapture(); } catch (InterruptedException ignored) { }
                 videoCapturer.dispose();
@@ -683,7 +714,6 @@ public class VoiceCallActivity extends AppCompatActivity {
             isCameraOn = false;
             sendSignal(createSignalJson("cameraOff", null));
             runOnUiThread(this::обновитьВидКартинки);
-            предложитьСвязьЗаново();
         } catch (Exception e) {
             Log.e(TAG, "Камеру выключить не вышло: " + e.getMessage());
         } finally {
@@ -691,8 +721,18 @@ public class VoiceCallActivity extends AppCompatActivity {
         }
     }
 
-    /** Новое предложение связи — иначе дорожка никуда не пойдёт. */
+    /**
+     * Новое предложение связи — иначе дорожка никуда не пойдёт.
+     *
+     * Зовём лишь когда линия спокойна: если предложение уже в пути,
+     * второе поверх него ломает разговор («connection lost»).
+     */
     private void предложитьСвязьЗаново() {
+        if (peerConnection == null) return;
+        if (peerConnection.signalingState() != PeerConnection.SignalingState.STABLE) {
+            Log.d(TAG, "Предложение отложено: линия занята (" + peerConnection.signalingState() + ")");
+            return;
+        }
         peerConnection.createOffer(new SdpObserver() {
             @Override public void onCreateSuccess(SessionDescription предложение) {
                 peerConnection.setLocalDescription(new SdpObserver() {
