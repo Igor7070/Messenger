@@ -954,3 +954,11 @@ body.has-call-strip #root > .app > * { max-height: calc(100vh - 42px); }
     object-fit: contain;
     background: #04070f;
 }
+
+/* Свой экран в уголке — целиком и пошире: это не лицо, а страница */
+.voice-call-self.is-screen {
+    width: 150px;
+    aspect-ratio: 16 / 10;
+    object-fit: contain;
+    background: #04070f;
+}

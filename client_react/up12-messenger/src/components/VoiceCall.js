@@ -205,6 +205,19 @@ const VoiceCall = ({ recipientId, call = {}, minimized = false, onMinimize, onCl
    * другая на своё. Так это уже случилось на телефоне, чинить пришлось
    * тем же способом.
    */
+  /* Своя картинка в уголке появляется вместе со сценой, а поток мы
+     отдаём ей раньше — в тот миг уголка ещё нет, и он оставался пустым.
+     Поэтому привязываем поток и после того, как уголок появился. */
+  useEffect(() => {
+    const уголок = localVideoRef.current;
+    const поток = screenStreamRef.current || cameraStreamRef.current;
+    if (!уголок || !поток) return;
+    if (уголок.srcObject !== поток) {
+      уголок.srcObject = поток;
+      уголок.play().catch(() => {});
+    }
+  }, [isScreenOn, isCameraOn, partnerCameraOn]);
+
   /** Вернуть картинку собеседника в окно: поток у нас уже есть. */
   const вернутьКартинку = () => {
     setTimeout(() => {
@@ -1282,7 +1295,7 @@ const VoiceCall = ({ recipientId, call = {}, minimized = false, onMinimize, onCl
         </button>
         <span className="voice-call-bar-title">
           {partnerName}
-          {(isCameraOn || partnerCameraOn) && !isWaiting && (
+          {(isCameraOn || partnerCameraOn || isScreenOn) && !isWaiting && (
             /* Пока видно картинку, лицо и время под ним спрятаны — но
                знать, сколько идёт разговор, по-прежнему нужно */
             <span className="voice-call-bar-time">
@@ -1301,7 +1314,7 @@ const VoiceCall = ({ recipientId, call = {}, minimized = false, onMinimize, onCl
           </button>
         </span>
       </div>
-      {(isCameraOn || partnerCameraOn) && (
+      {(isCameraOn || partnerCameraOn || isScreenOn) && (
         /*
          * Разговор с картинкой: собеседник во всё окно, своя картинка —
          * уголком, имя и время остаются в шапке.
@@ -1332,13 +1345,13 @@ const VoiceCall = ({ recipientId, call = {}, minimized = false, onMinimize, onCl
             autoPlay
             playsInline
             muted
-            className={`voice-call-self${isCameraOn ? '' : ' is-off'}`}
+            className={`voice-call-self${(isCameraOn || isScreenOn) ? '' : ' is-off'}${isScreenOn ? ' is-screen' : ''}`}
             onLoadedMetadata={(e) => setLocalAspect(`${e.target.videoWidth} / ${e.target.videoHeight}`)}
             style={localAspect ? { aspectRatio: localAspect } : undefined}
           />
         </div>
       )}
-      <div className="voice-call-person" hidden={isCameraOn || partnerCameraOn}>
+      <div className="voice-call-person" hidden={isCameraOn || partnerCameraOn || isScreenOn}>
         <div className="voice-call-avatar" style={{ background: partner && partner.avatar ? 'none' : letterColor }}>
           {partner && partner.avatar
             ? <img src={`https://unlimitedpossibilities12.org${partner.avatar}`} alt="" />
