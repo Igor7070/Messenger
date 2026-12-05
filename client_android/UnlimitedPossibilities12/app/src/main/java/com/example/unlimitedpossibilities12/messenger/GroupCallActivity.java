@@ -925,6 +925,13 @@ public class GroupCallActivity extends AppCompatActivity {
                             () -> Log.d(TAG, "Позвали " + человек.getId() + " в комнату " + roomId),
                             ошибка -> Log.e(TAG, "Не позвали " + человек.getId() + ": " + ошибка.getMessage())
                     );
+            /* Остальным тоже надо сказать, кого позвали: иначе
+               вошедшего видит только тот, кто звал. */
+            for (User свой : participants) {
+                if (свой.getId() == человек.getId()) continue;
+                if (String.valueOf(свой.getId()).equals(currentUserId)) continue;
+                sendSignal(createSignalJson("joined", String.valueOf(человек.getId()), String.valueOf(свой.getId())));
+            }
             Toast.makeText(this, человек.getUsername() + " приглашён", Toast.LENGTH_SHORT).show();
         });
         выбор.show(getSupportFragmentManager(), "AddToGroupCall");
@@ -1865,6 +1872,23 @@ public class GroupCallActivity extends AppCompatActivity {
                 /* Чужой показ экрана для нас ничем не отличается от
                    включённой камеры: та же дорожка в том же месте,
                    только кадр пошире. Разбираем теми же руками. */
+                case "joined": {
+                    /* Кого-то позвали в разговор уже на ходу. */
+                    String кто = signal.optString("peers", "").trim();
+                    if (кто.isEmpty() || кто.equals(currentUserId)) break;
+                    boolean уже = false;
+                    for (User свой : participants) {
+                        if (String.valueOf(свой.getId()).equals(кто)) { уже = true; break; }
+                    }
+                    if (!уже) {
+                        Log.d(TAG, "В разговор вошёл " + кто);
+                        ArrayList<String> один = new ArrayList<>();
+                        один.add(кто);
+                        runOnUiThread(() -> loadParticipants(один));
+                    }
+                    break;
+                }
+
                 case "screenOn":
                 case "cameraOn":
                     Log.d(TAG, "User " + fromId + " turned on their camera");
@@ -2187,6 +2211,9 @@ public class GroupCallActivity extends AppCompatActivity {
                     if (signature != null) signal.put("signature", signature);
                     signal.put("deviceId", guard.deviceId());
                 }
+            } else if (data instanceof String) {
+                // Короткая весть вроде «позвали такого-то» несёт лишь номер
+                signal.put("peers", (String) data);
             } else if (data instanceof IceCandidate) {
                 IceCandidate candidate = (IceCandidate) data;
                 JSONObject iceCandidate = new JSONObject();

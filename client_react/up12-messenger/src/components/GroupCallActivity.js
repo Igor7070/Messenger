@@ -177,6 +177,17 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
       recipientIds: [...callParticipants.filter((у) => у.id !== initiator.id).map((у) => String(у.id)), String(новый.id)],
     };
     sendSignal(приглашение, roomId.current, String(новый.id));
+    /* Остальным тоже надо сказать, кого позвали: иначе вошедшего
+       видит только тот, кто звал, а у других он так и не появляется
+       в списке разговора. */
+    callParticipants
+      .filter((человек) => Number(человек.id) !== Number(currentUserId) && Number(человек.id) !== новый.id)
+      .forEach((человек) => {
+        sendSignal(
+          { from: currentUserId, to: String(человек.id), signal: { type: 'joined', peers: String(новый.id) } },
+          roomId.current
+        );
+      });
     toast.info(`${новый.username} was invited`, { toastId: 'invited' });
   };
   const [callDuration, setCallDuration] = useState('00:00');
@@ -1623,6 +1634,26 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
             });
             const плитка = videoRefs.current.get(currentFrom);
             if (плитка) плитка.srcObject = null;
+            break;
+          }
+
+          case 'joined': {
+            /* Кого-то позвали в разговор уже на ходу. */
+            const кто = String(currentSignalData.peers || '').trim();
+            if (!кто || кто === String(currentUserId)) break;
+            if (callParticipants.some((человек) => String(человек.id) === кто)) break;
+            try {
+              const ответ = await fetch(`https://unlimitedpossibilities12.org/api/users/${кто}`);
+              const человек = ответ.ok ? await ответ.json() : { id: Number(кто), username: `User ${кто}` };
+              setCallParticipants((prev) =>
+                prev.some((у) => String(у.id) === кто)
+                  ? prev
+                  : [...prev, { id: Number(кто), username: человек.displayName || человек.username, avatar: человек.avatar }]
+              );
+              console.log(`В разговор вошёл ${кто}`);
+            } catch (ошибка) {
+              console.warn('Не вышло узнать о вошедшем', кто, ошибка);
+            }
             break;
           }
 
