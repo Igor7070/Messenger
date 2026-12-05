@@ -137,6 +137,14 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
   const remoteAudioRefs = useRef(new Map());
   const pendingCandidates = useRef(new Map());
   const [callParticipants, setCallParticipants] = useState(participants);
+  /* Живой список участников.
+     Обработчик сигналов видит список таким, каким он был в миг, когда
+     этот обработчик завели. Вошедшего позже там нет — и когда кто-то
+     клал трубку, выходило «никого не осталось»: разговор закрывался у
+     всех, кроме новенького, а его никто не провожал. Поэтому решения
+     об уходах принимаем по этой записи, а не по списку из замыкания. */
+  const живыеУчастники = useRef(participants);
+  useEffect(() => { живыеУчастники.current = callParticipants; }, [callParticipants]);
 
   /**
    * Позвать ещё одного в идущий разговор.
@@ -168,6 +176,9 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
     setPeopleOpen(false);
     setPeople([]);
     const новый = { id: Number(человек.id), username: человек.displayName || человек.username, avatar: человек.avatar || null };
+    живыеУчастники.current = живыеУчастники.current.some((у) => Number(у.id) === новый.id)
+      ? живыеУчастники.current
+      : [...живыеУчастники.current, новый];
     setCallParticipants((prev) => (prev.some((у) => Number(у.id) === новый.id) ? prev : [...prev, новый]));
     const приглашение = {
       type: 'group',
@@ -1580,7 +1591,7 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
                * среди живых. Поэтому последний оставшийся сидел в пустой
                * комнате с бегущим временем, пока сам не нажмёт отбой.
                */
-              const remaining = callParticipants.filter(
+              const remaining = живыеУчастники.current.filter(
                 (u) =>
                   String(u.id) !== String(currentUserId) &&
                   !ушедшие.current.has(String(u.id))
@@ -1641,14 +1652,16 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
             /* Кого-то позвали в разговор уже на ходу. */
             const кто = String(currentSignalData.peers || '').trim();
             if (!кто || кто === String(currentUserId)) break;
-            if (callParticipants.some((человек) => String(человек.id) === кто)) break;
+            if (живыеУчастники.current.some((человек) => String(человек.id) === кто)) break;
             try {
               const ответ = await fetch(`https://unlimitedpossibilities12.org/api/users/${кто}`);
               const человек = ответ.ok ? await ответ.json() : { id: Number(кто), username: `User ${кто}` };
+              const вошедший = { id: Number(кто), username: человек.displayName || человек.username, avatar: человек.avatar };
+              живыеУчастники.current = живыеУчастники.current.some((у) => String(у.id) === кто)
+                ? живыеУчастники.current
+                : [...живыеУчастники.current, вошедший];
               setCallParticipants((prev) =>
-                prev.some((у) => String(у.id) === кто)
-                  ? prev
-                  : [...prev, { id: Number(кто), username: человек.displayName || человек.username, avatar: человек.avatar }]
+                prev.some((у) => String(у.id) === кто) ? prev : [...prev, вошедший]
               );
               console.log(`В разговор вошёл ${кто}`);
             } catch (ошибка) {
@@ -1683,7 +1696,7 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
 
     // NEW: Отправляем сигнал endCall только если звонок ещё не завершён
     if (!hasNotifiedEndCall.current) {
-      callParticipants
+      живыеУчастники.current
         .filter((u) => u.id !== Number(currentUserId))
         .forEach((user) => {
           const signalKey = `${currentUserId}-${user.id}-endCall`;
