@@ -406,6 +406,9 @@ public class GroupCallActivity extends AppCompatActivity {
         ImageView toggleModeButton = findViewById(R.id.toggle_mode_button);
         toggleModeButton.setOnClickListener(v -> toggleCameraFromBar());
 
+        screenButton = findViewById(R.id.screen_button);
+        if (screenButton != null) screenButton.setOnClickListener(v -> toggleScreen());
+
         // Форма плиток участников: восстанавливаем выбор с прошлого звонка
         // и вешаем переключение по кругу Auto → Wide → Tall.
         videoParticipantsAdapter.setTileMode(loadSavedTileMode());
@@ -1433,8 +1436,19 @@ public class GroupCallActivity extends AppCompatActivity {
         peerConnection.addTrack(localAudioTrack, Arrays.asList("stream0"));
         Log.d(TAG, "Added local audio track to PeerConnection for user " + userId);
 
-        // Добавляем видеотрек, если камера включена и видеотрек готов
-        if (isCameraOn && localVideoTrack != null && isVideoTrackReady.get()) {
+        /* Вошедшему посреди разговора сразу даём то, что мы показываем:
+           идёт показ экрана — отдаём экран, иначе камеру. Прежде
+           отдавали только камеру, и пришедший во время показа не видел
+           его вовсе. */
+        if (isScreenOn && screenTrack != null) {
+            try {
+                videoTrackSenders.put(userId, peerConnection.addTrack(screenTrack, Arrays.asList("stream0")));
+                sendSignal(createSignalJson("screenOn", null, userId));
+                Log.d(TAG, "Вошедшему " + userId + " сразу отдали экран");
+            } catch (Exception e) {
+                Log.e(TAG, "Не вышло отдать экран " + userId + ": " + e.getMessage());
+            }
+        } else if (isCameraOn && localVideoTrack != null && isVideoTrackReady.get()) {
             try {
                 videoTrackSenders.put(userId, peerConnection.addTrack(localVideoTrack, Arrays.asList("stream0")));
                 Log.d(TAG, "Added local video track to PeerConnection for user " + userId);
@@ -1848,6 +1862,10 @@ public class GroupCallActivity extends AppCompatActivity {
                     });
                     break;
 
+                /* Чужой показ экрана для нас ничем не отличается от
+                   включённой камеры: та же дорожка в том же месте,
+                   только кадр пошире. Разбираем теми же руками. */
+                case "screenOn":
                 case "cameraOn":
                     Log.d(TAG, "User " + fromId + " turned on their camera");
                     runOnUiThread(() -> {
@@ -1909,6 +1927,7 @@ public class GroupCallActivity extends AppCompatActivity {
                     });
                     break;
 
+                case "screenOff":
                 case "cameraOff":
                     Log.d(TAG, "User " + fromId + " turned off their camera");
                     runOnUiThread(() -> {
@@ -1940,7 +1959,7 @@ public class GroupCallActivity extends AppCompatActivity {
                                 .filter(u -> String.valueOf(u.getId()).equals(fromId))
                                 .findFirst()
                                 .map(User::getUsername)
-                                .orElse("User " + fromId) + " turned off their camera", Toast.LENGTH_SHORT).show();
+                                .orElse("User " + fromId) + " stopped their video", Toast.LENGTH_SHORT).show();
                     });
                     break;
             }
@@ -2230,6 +2249,8 @@ public class GroupCallActivity extends AppCompatActivity {
     }
 
     private void endCall() {
+
+        if (isScreenOn) прекратитьПоказЭкрана();
         if (isCallEnded) {
             return;
         }
@@ -2500,6 +2521,187 @@ public class GroupCallActivity extends AppCompatActivity {
         }
         toggleModeButton.setVisibility(View.VISIBLE);
         Log.d(TAG, "toggleMode: Completed, isVideoMode=" + isVideoMode + ", button visibility=" + (toggleModeButton.getVisibility() == View.VISIBLE ? "VISIBLE" : "INVISIBLE"));
+    }
+
+    /* ───── Показ своего экрана в групповом разговоре ─────
+       Место под картинку у каждого собеседника своё, но дорожка одна
+       на всех: кладём её в каждое место. Где места ещё нет — заводим
+       и договариваемся только о таких.
+
+       Шлём экран поскромнее, чем в разговоре вдвоём: при пятерых
+       телефон кодирует свою картинку четырежды, и это ему тяжело. */
+    private static final int СОГЛАСИЕ_НА_ЭКРАН = 4413;
+    private boolean isScreenOn = false;
+    private ImageView screenButton;
+    private org.webrtc.VideoCapturer screenCapturer;
+    private org.webrtc.VideoSource screenSource;
+    private org.webrtc.SurfaceTextureHelper screenHelper;
+    private org.webrtc.VideoTrack screenTrack;
+
+    private void toggleScreen() {
+        if (isScreenOn) {
+            executor.execute(this::прекратитьПоказЭкрана);
+            return;
+        }
+        android.media.projection.MediaProjectionManager управляющий =
+                (android.media.projection.MediaProjectionManager)
+                        getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+        if (управляющий == null) {
+            Toast.makeText(this, "Screen sharing is not available", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        startActivityForResult(управляющий.createScreenCaptureIntent(), СОГЛАСИЕ_НА_ЭКРАН);
+    }
+
+    @Override
+    protected void onActivityResult(int запрос, int итог, Intent данные) {
+        super.onActivityResult(запрос, итог, данные);
+        if (запрос != СОГЛАСИЕ_НА_ЭКРАН) return;
+        if (итог != RESULT_OK || данные == null) {
+            Log.d(TAG, "Показ экрана отклонён");
+            return;
+        }
+        // Служба переднего плана должна работать до начала съёмки
+        com.example.unlimitedpossibilities12.messenger.notife.ScreenShareService.начать(this);
+        executor.execute(() -> начатьПоказЭкрана(данные));
+    }
+
+    private void начатьПоказЭкрана(Intent согласие) {
+        try {
+            for (int i = 0; i < 40
+                    && !com.example.unlimitedpossibilities12.messenger.notife.ScreenShareService.готова; i++) {
+                try { Thread.sleep(50); } catch (InterruptedException ignored) { }
+            }
+            // Камера и экран занимают одно место: показ её гасит
+            if (isCameraOn) приостановитьКамеру();
+
+            android.util.DisplayMetrics размеры = new android.util.DisplayMetrics();
+            getWindowManager().getDefaultDisplay().getRealMetrics(размеры);
+            int ширина = Math.max(480, размеры.widthPixels / 2);
+            int высота = Math.max(640, размеры.heightPixels / 2);
+
+            screenCapturer = new org.webrtc.ScreenCapturerAndroid(согласие,
+                    new android.media.projection.MediaProjection.Callback() {
+                        @Override
+                        public void onStop() {
+                            Log.d(TAG, "Показ экрана прекращён системой");
+                            executor.execute(GroupCallActivity.this::прекратитьПоказЭкрана);
+                        }
+                    });
+            screenSource = peerConnectionFactory.createVideoSource(true);
+            screenHelper = org.webrtc.SurfaceTextureHelper.create(
+                    "GroupScreenThread", localEglBase.getEglBaseContext());
+            screenCapturer.initialize(screenHelper, this, screenSource.getCapturerObserver());
+            screenCapturer.startCapture(ширина, высота, 10);
+            screenTrack = peerConnectionFactory.createVideoTrack("screen0", screenSource);
+            screenTrack.setEnabled(true);
+
+            разложитьЭкранПоМестам(screenTrack);
+
+            isScreenOn = true;
+            runOnUiThread(() -> {
+                обновитьВидКнопкиЭкрана();
+                cameraStates.put(currentUserId, true);
+                videoParticipantsAdapter.setCameraState(currentUserId, true);
+                videoParticipantsAdapter.setVideoTrack(currentUserId, screenTrack);
+            });
+            for (User человек : participants) {
+                String кому = String.valueOf(человек.getId());
+                if (!кому.equals(currentUserId)) sendSignal(createSignalJson("screenOn", null, кому));
+            }
+            Log.d(TAG, "Показ экрана начат для " + currentUserId);
+        } catch (Exception e) {
+            Log.e(TAG, "Показать экран не вышло: " + e.getMessage(), e);
+            isScreenOn = false;
+            com.example.unlimitedpossibilities12.messenger.notife.ScreenShareService.закончить(this);
+            runOnUiThread(() -> {
+                Toast.makeText(this, "Could not share the screen", Toast.LENGTH_SHORT).show();
+                обновитьВидКнопкиЭкрана();
+            });
+        }
+    }
+
+    /** Положить дорожку экрана в место у каждого собеседника. */
+    private void разложитьЭкранПоМестам(org.webrtc.VideoTrack дорожка) {
+        for (Map.Entry<String, PeerConnection> запись : peerConnections.entrySet()) {
+            String кому = запись.getKey();
+            PeerConnection pc = запись.getValue();
+            if (pc == null) continue;
+            RtpSender место = videoTrackSenders.get(кому);
+            if (место != null) {
+                try {
+                    место.setTrack(дорожка, false);
+                    continue;
+                } catch (Exception e) {
+                    Log.w(TAG, "Место у " + кому + " не приняло дорожку: " + e.getMessage());
+                    videoTrackSenders.remove(кому);
+                }
+            }
+            if (дорожка == null) continue;
+            if (pc.signalingState() != PeerConnection.SignalingState.STABLE) {
+                Log.w(TAG, "Линия с " + кому + " занята, место заведём позже");
+                continue;
+            }
+            videoTrackSenders.put(кому, pc.addTrack(дорожка, Arrays.asList("stream0")));
+            // О новом месте договариваемся: без этого дорожка никуда не пойдёт
+            pc.createOffer(new SdpObserver() {
+                @Override public void onCreateSuccess(SessionDescription предложение) {
+                    pc.setLocalDescription(new SdpObserver() {
+                        @Override public void onSetSuccess() {
+                            sendSignal(createSignalJson("offer", предложение, кому));
+                        }
+                        @Override public void onSetFailure(String s) { Log.e(TAG, "setLocalDescription: " + s); }
+                        @Override public void onCreateSuccess(SessionDescription s) { }
+                        @Override public void onCreateFailure(String s) { }
+                    }, предложение);
+                }
+                @Override public void onCreateFailure(String s) { Log.e(TAG, "createOffer: " + s); }
+                @Override public void onSetSuccess() { }
+                @Override public void onSetFailure(String s) { }
+            }, new MediaConstraints());
+        }
+    }
+
+    /** Прекратить показ: места остаются, дорожку из них вынимаем. */
+    private void прекратитьПоказЭкрана() {
+        boolean шёл = isScreenOn;
+        isScreenOn = false;
+        try {
+            разложитьЭкранПоМестам(null);
+            if (screenTrack != null) {
+                try { screenTrack.setEnabled(false); } catch (Exception ignored) { }
+            }
+            if (screenCapturer != null) {
+                try { screenCapturer.stopCapture(); } catch (InterruptedException ignored) { }
+                screenCapturer.dispose();
+                screenCapturer = null;
+            }
+            if (screenTrack != null) { screenTrack.dispose(); screenTrack = null; }
+            if (screenSource != null) { screenSource.dispose(); screenSource = null; }
+            if (screenHelper != null) { screenHelper.dispose(); screenHelper = null; }
+        } catch (Exception e) {
+            Log.w(TAG, "Показ гасился с заминкой: " + e.getMessage());
+        }
+        com.example.unlimitedpossibilities12.messenger.notife.ScreenShareService.закончить(this);
+        if (!шёл) return;
+        runOnUiThread(() -> {
+            обновитьВидКнопкиЭкрана();
+            cameraStates.put(currentUserId, false);
+            videoParticipantsAdapter.setCameraState(currentUserId, false);
+        });
+        for (User человек : participants) {
+            String кому = String.valueOf(человек.getId());
+            if (!кому.equals(currentUserId)) sendSignal(createSignalJson("screenOff", null, кому));
+        }
+        Log.d(TAG, "Показ экрана прекращён для " + currentUserId);
+    }
+
+    private void обновитьВидКнопкиЭкрана() {
+        if (screenButton == null) return;
+        screenButton.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                isScreenOn ? 0xFFE2E8F0 : 0xFF1E293B));
+        screenButton.setImageTintList(android.content.res.ColorStateList.valueOf(
+                isScreenOn ? 0xFF0F172A : 0xFFE2E8F0));
     }
 
     private void toggleCamera() {

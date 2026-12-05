@@ -611,3 +611,10 @@
   height: 100%;
   justify-content: center;
 }
+
+/* Плитка того, кто показывает экран: кадр вписываем целиком. Экран —
+   это страница, обрезать её по бокам нельзя, там-то и текст. */
+.group-call-video.is-screen {
+    object-fit: contain;
+    background: #04070f;
+}

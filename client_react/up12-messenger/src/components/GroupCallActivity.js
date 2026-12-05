@@ -80,6 +80,11 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
    * включается, её по-прежнему включают кнопкой.
    */
   const [cameraOnUsers, setCameraOnUsers] = useState([]);
+  /* Кто показывает экран: плитка такого человека вписывает кадр
+     целиком, иначе широкий экран обрезается по бокам. */
+  const [screenOnUsers, setScreenOnUsers] = useState([]);
+  const [isScreenOn, setIsScreenOn] = useState(false);
+  const screenStreamRef = useRef(null);
   /**
    * Пришедшие картинки, по собеседнику.
    *
@@ -115,6 +120,7 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
    * кто сам показывал картинку.
    */
   const свояКамера = useRef(false);
+  const свойЭкран = useRef(false);
 
   const свойПоказ = useRef(null);
 
@@ -921,10 +927,24 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
       };
 
       stream.getTracks().forEach((track) => peerConnection.addTrack(track, stream));
-      // [ДОБАВЛЕНО]: Добавляем видеотреки, если камера включена
-      if (localVideoStreamRef.current && localVideoStreamRef.current.getVideoTracks().length > 0) {
+      /* Вошедшему посреди разговора сразу даём то, что мы показываем.
+         Прежде давали только камеру: человек, пришедший во время
+         показа экрана, не видел его вовсе — пока показ не начнут
+         заново. */
+      if (screenStreamRef.current && screenStreamRef.current.getVideoTracks().length > 0) {
+        const экранДорожка = screenStreamRef.current.getVideoTracks()[0];
+        местаПодКартинку.current.set(
+          userId,
+          peerConnection.addTrack(экранДорожка, screenStreamRef.current)
+        );
+        console.log(`Вошедшему ${userId} сразу отдали экран`);
+        sendSignal(
+          { from: currentUserId, to: String(userId), signal: { type: 'screenOn' } },
+          roomId.current
+        );
+      } else if (localVideoStreamRef.current && localVideoStreamRef.current.getVideoTracks().length > 0) {
         localVideoStreamRef.current.getVideoTracks().forEach((track) => {
-          peerConnection.addTrack(track, localVideoStreamRef.current);
+          местаПодКартинку.current.set(userId, peerConnection.addTrack(track, localVideoStreamRef.current));
           console.log(`Added video track for user ${userId}`);
         });
       }
@@ -1193,7 +1213,8 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
      * камеру второй раз за разговор, а у нас это считалось повтором и
      * отбрасывалось — картинка больше не появлялась до конца разговора.
      */
-    if (signal.type === 'cameraOn' || signal.type === 'cameraOff') {
+    if (signal.type === 'cameraOn' || signal.type === 'cameraOff'
+        || signal.type === 'screenOn' || signal.type === 'screenOff') {
       console.log(`Signal about camera from ${from}: ${signal.type}`);
     } else {
 
@@ -1557,6 +1578,26 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
             }
             break;
 
+          case 'screenOn':
+            console.log(`Собеседник ${currentFrom} показывает свой экран`);
+            setScreenOnUsers((prev) => (prev.includes(currentFrom) ? prev : [...prev, currentFrom]));
+            setCameraOnUsers((prev) => (prev.includes(currentFrom) ? prev : [...prev, currentFrom]));
+            setIsVideoMode(true);
+            break;
+
+          case 'screenOff': {
+            console.log(`Собеседник ${currentFrom} прекратил показ экрана`);
+            setScreenOnUsers((prev) => prev.filter((id) => id !== currentFrom));
+            setCameraOnUsers((prev) => {
+              const остались = prev.filter((id) => id !== currentFrom);
+              if (остались.length === 0 && !свояКамера.current && !свойЭкран.current) setIsVideoMode(false);
+              return остались;
+            });
+            const плитка = videoRefs.current.get(currentFrom);
+            if (плитка) плитка.srcObject = null;
+            break;
+          }
+
           default:
             console.warn('Unknown signal type:', currentSignalData.type);
         }
@@ -1794,7 +1835,15 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
                 }}
                 autoPlay
                 playsInline
-                className="group-call-video"
+                /* Экран вписываем целиком: обрезать страницу по бокам
+                   нельзя — там-то и текст */
+                className={`group-call-video${
+                  (String(user.id) === String(currentUserId)
+                    ? isScreenOn
+                    : screenOnUsers.includes(String(user.id)))
+                    ? ' is-screen'
+                    : ''
+                }`}
               />
               {/*
                   Показывать ли лицо вместо картинки, решаем по слову
@@ -1804,7 +1853,7 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
                   плитка оставалась чёрной.
                */}
               {!(user.id === Number(currentUserId)
-                  ? isCameraOn
+                  ? (isCameraOn || isScreenOn)
                   : cameraOnUsers.includes(String(user.id))) && (
                 /* Камера выключена — показываем лицо или букву, а не чёрный
                    прямоугольник со словами «No Video» */
@@ -1819,6 +1868,136 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
         ))}
       </div>
     );
+  };
+
+  /**
+   * Разложить свою картинку по местам у всех собеседников.
+   *
+   * В разговоре вчетвером-впятером у каждого своё место под картинку:
+   * одна и та же дорожка ложится в каждое. Где места ещё нет, заводим
+   * — и только о таких придётся договориться заново.
+   */
+  const разложитьПоМестам = async (дорожка, поток, повод) => {
+    const новые = new Set();
+    for (const [userId, pc] of peerConnections.current) {
+      if (pc.iceConnectionState !== 'connected' && pc.iceConnectionState !== 'completed') continue;
+      const место = местаПодКартинку.current.get(userId);
+      if (место) {
+        try {
+          await место.replaceTrack(дорожка);
+          continue;
+        } catch (ошибка) {
+          console.warn('Место у', userId, 'не приняло дорожку:', ошибка);
+          местаПодКартинку.current.delete(userId);
+        }
+      }
+      if (!дорожка) continue;
+      местаПодКартинку.current.set(userId, pc.addTrack(дорожка, поток));
+      новые.add(userId);
+    }
+    // О новых местах договариваемся: без этого дорожка никуда не идёт
+    for (const userId of новые) {
+      const pc = peerConnections.current.get(userId);
+      if (!pc || pc.signalingState !== 'stable') continue;
+      try {
+        const предложение = await pc.createOffer();
+        await pc.setLocalDescription(предложение);
+        const ключ = `${currentUserId}-${userId}-${повод}-${отпечатокСодержания(pc.localDescription.sdp)}`;
+        if (sentSignals.current.has(ключ)) continue;
+        sentSignals.current.add(ключ);
+        sendSignal(
+          {
+            from: currentUserId,
+            to: userId,
+            signal: {
+              type: pc.localDescription.type,
+              sdp: pc.localDescription.sdp,
+              ...(await signFor(userId, pc.localDescription.sdp)),
+            },
+          },
+          roomId.current
+        );
+      } catch (ошибка) {
+        console.error('Не вышло договориться с', userId, ошибка);
+      }
+    }
+  };
+
+  /** Сказать всем участникам одно короткое слово. */
+  const сказатьВсем = (слово) => {
+    callParticipants
+      .filter((человек) => человек.id !== Number(currentUserId))
+      .forEach((человек) => {
+        sendSignal(
+          { from: currentUserId, to: String(человек.id), signal: { type: слово } },
+          roomId.current
+        );
+      });
+  };
+
+  /** Прекратить показ своего экрана. */
+  const остановитьПоказЭкрана = async (молча = false) => {
+    if (screenStreamRef.current) {
+      screenStreamRef.current.getTracks().forEach((дорожка) => дорожка.stop());
+      screenStreamRef.current = null;
+    }
+    await разложитьПоМестам(null, null, 'screen-off');
+    свойПоказ.current = null;
+    const своя = videoRefs.current.get(String(currentUserId));
+    if (своя) своя.srcObject = null;
+    setIsScreenOn(false);
+    свойЭкран.current = false;
+    if (!молча) сказатьВсем('screenOff');
+    if (!свояКамера.current && cameraOnUsers.length === 0) setIsVideoMode(false);
+  };
+
+  /**
+   * Показать собеседникам свой экран.
+   *
+   * Камера и экран занимают одно место, поэтому показ гасит камеру.
+   * Шлём экран поскромнее, чем в разговоре вдвоём: при пятерых каждый
+   * кодирует свою картинку четырежды, и телефону это тяжело.
+   */
+  const toggleScreen = async () => {
+    if (isScreenOn) { await остановитьПоказЭкрана(); return; }
+    try {
+      const экран = await navigator.mediaDevices.getDisplayMedia({
+        video: { frameRate: { ideal: 10, max: 12 }, width: { max: 1280 } },
+        audio: false,
+      });
+      screenStreamRef.current = экран;
+      const дорожка = экран.getVideoTracks()[0];
+      дорожка.onended = () => { остановитьПоказЭкрана(); };
+
+      // Камера и экран занимают одно место: показ её гасит
+      if (свояКамера.current) {
+        if (localVideoStreamRef.current) {
+          localVideoStreamRef.current.getVideoTracks().forEach((д) => д.stop());
+        }
+        свояКамера.current = false;
+        setIsCameraOn(false);
+        сказатьВсем('cameraOff');
+      }
+
+      setIsVideoMode(true);
+      await разложитьПоМестам(дорожка, экран, 'screen-on');
+      свойПоказ.current = экран;
+      const своя = videoRefs.current.get(String(currentUserId));
+      if (своя) {
+        своя.srcObject = экран;
+        своя.play().catch(() => {});
+      }
+      setIsScreenOn(true);
+      свойЭкран.current = true;
+      сказатьВсем('screenOn');
+    } catch (ошибка) {
+      // Отказ в окне выбора — обычное дело, ругаться незачем
+      if (ошибка && ошибка.name === 'NotAllowedError') return;
+      console.error('Показать экран не вышло:', ошибка);
+      toast.error('Could not share the screen', { toastId: 'screen' });
+      setIsScreenOn(false);
+      свойЭкран.current = false;
+    }
   };
 
   // [ДОБАВЛЕНО]: Функция для включения/выключения камеры
@@ -2204,6 +2383,20 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
             <path d="M15 11.5 21 8v8l-6-3.5Z" />
           </svg>
           <small>{isCameraOn ? 'Video off' : 'Video'}</small>
+        </button>
+        <button
+          type="button"
+          className={`voice-call-round${isScreenOn ? ' is-on' : ''}`}
+          onClick={toggleScreen}
+          title={isScreenOn ? 'Stop sharing the screen' : 'Share your screen'}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 5h18a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z" fill="none" strokeWidth="2" strokeLinejoin="round" />
+            <path d="M8 21h8M12 17v4" fill="none" strokeWidth="2" strokeLinecap="round" />
+            {!isScreenOn && <path d="M12 13V8M12 8l-2.5 2.5M12 8l2.5 2.5" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />}
+            {isScreenOn && <path d="M9 11h6" fill="none" strokeWidth="2" strokeLinecap="round" />}
+          </svg>
+          <small>{isScreenOn ? 'Stop' : 'Screen'}</small>
         </button>
         <button
           type="button"
