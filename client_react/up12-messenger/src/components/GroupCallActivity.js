@@ -1425,6 +1425,34 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
               }
             } catch (error) {
               console.error(`Error processing offer from ${currentFrom}:`, error);
+              /* Связь рвалась, собеседник пересобрал её у себя, и его
+                 предложение к нашей старой уже не подходит. Раньше на
+                 этом всё и замирало: разговор идёт, а человека не видно
+                 и не слышно до конца звонка. Пересобираем связь с ним
+                 заново и принимаем предложение ею. */
+              if (String(error?.message || '').includes('m-line')) {
+                try {
+                  console.warn(`Пересобираем связь с ${currentFrom}: его предложение не ложится на нашу старую`);
+                  const старая = peerConnections.current.get(String(currentFrom));
+                  if (старая) старая.close();
+                  peerConnections.current.delete(String(currentFrom));
+                  местаПодКартинку.current.delete(String(currentFrom));
+                  offerReceived.current.delete(currentFrom);
+                  const свежая = await initializePeerConnection(String(currentFrom), localAudioRef.current.srcObject);
+                  if (свежая) {
+                    await свежая.setRemoteDescription(new RTCSessionDescription(currentSignalData));
+                    const ответ = await свежая.createAnswer();
+                    await свежая.setLocalDescription(ответ);
+                    sendSignal(
+                      { from: currentUserId, to: String(currentFrom), signal: { type: 'answer', sdp: ответ.sdp } },
+                      roomId.current
+                    );
+                    console.log(`Связь с ${currentFrom} пересобрана`);
+                  }
+                } catch (беда) {
+                  console.error(`Не вышло пересобрать связь с ${currentFrom}:`, беда);
+                }
+              }
               //toast.error(`Failed to process offer from ${callParticipants.find((u) => u.id === Number(currentFrom))?.username || `User ${currentFrom}`}`);
             }
             break;

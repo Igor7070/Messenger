@@ -165,12 +165,12 @@ const Home = () => {
     let isMounted = true;
 
     console.log('Initializing WebSocket for messages, chats:', chats);
-    const socket = new SockJS('https://unlimitedpossibilities12.org/ws');
     messageClient.current = new Client({
       connectHeaders: stompAuthHeaders(),
-      webSocketFactory: () => socket,
+      // Новый сокет на каждую попытку: старый после обрыва уже мёртв
+      webSocketFactory: () => new SockJS('https://unlimitedpossibilities12.org/ws'),
       connectTimeout: 30000,
-      reconnectDelay: 5000,
+      reconnectDelay: 1500,
       heartbeatIncoming: 4000,
       heartbeatOutgoing: 4000,
       onConnect: () => {

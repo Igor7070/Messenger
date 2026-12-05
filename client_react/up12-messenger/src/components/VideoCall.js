@@ -170,11 +170,11 @@ const VideoCall = ({ recipientId, call = {}, minimized = false, onMinimize, onCl
       return;
     }
 
-    const socket = new SockJS('https://unlimitedpossibilities12.org/ws');
     stompClient.current = new Client({
       connectHeaders: stompAuthHeaders(),
-      webSocketFactory: () => socket,
-      reconnectDelay: 5000,
+      // Новый сокет на каждую попытку: старый после обрыва уже мёртв
+      webSocketFactory: () => new SockJS('https://unlimitedpossibilities12.org/ws'),
+      reconnectDelay: 1500,
       heartbeatIncoming: 10000,
       heartbeatOutgoing: 10000,
       onConnect: () => {

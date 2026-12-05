@@ -220,12 +220,15 @@ export const CallWebSocketProvider = ({ children }) => {
   useEffect(() => {
     if (!currentUserId) return;
 
-    const socket = new SockJS('https://unlimitedpossibilities12.org/ws');
+    /* Каждая попытка связи должна брать новый сокет: прежде здесь
+       отдавался один и тот же, и после первого же обрыва клиент
+       бесконечно совал мёртвое соединение — звонки переставали
+       доходить, пока человек не перезагрузит страницу. */
     stompClient.current = new Client({
       connectHeaders: stompAuthHeaders(),
-      webSocketFactory: () => socket,
+      webSocketFactory: () => new SockJS('https://unlimitedpossibilities12.org/ws'),
       connectTimeout: 10000,
-      reconnectDelay: 5000,
+      reconnectDelay: 1500,
       onConnect: () => {
         console.log('CallWebSocketContext: Подключено к WebSocket для звонков, userId:', currentUserId);
 
@@ -299,7 +302,7 @@ export const CallWebSocketProvider = ({ children }) => {
     }
 
     let reconnectAttempts = 0;
-    const maxReconnectDelay = 10000; // Максимальная задержка 10 секунд
+    const maxReconnectDelay = 2000; // Дольше двух секунд ждать нечего: звонок не подождёт
     let hasNotifiedError = false; // Флаг для предотвращения множественных тостов
 
     const trySubscribe = () => {

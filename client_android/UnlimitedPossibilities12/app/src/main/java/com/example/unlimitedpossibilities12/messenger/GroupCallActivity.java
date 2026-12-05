@@ -1984,6 +1984,17 @@ public class GroupCallActivity extends AppCompatActivity {
     }
 
     private void processOffer(PeerConnection pc, String fromId, String sdp) {
+        processOffer(pc, fromId, sdp, true);
+    }
+
+    /* Связь рвётся, собеседник пересобирает её у себя и присылает
+       предложение, которое к нашей старой связи уже не подходит —
+       WebRTC отвечает «порядок m-линий не совпадает». Раньше на этом
+       всё и замирало: звонок идёт, а картинки и звука от человека нет
+       до конца разговора. Теперь в таком случае пересобираем связь с
+       ним заново и принимаем предложение уже ею. Один раз, чтобы не
+       ходить по кругу. */
+    private void processOffer(PeerConnection pc, String fromId, String sdp, boolean можноПересобрать) {
         pc.setRemoteDescription(new SdpObserver() {
             @Override
             public void onSetSuccess() {
@@ -2025,6 +2036,24 @@ public class GroupCallActivity extends AppCompatActivity {
             @Override
             public void onSetFailure(String error) {
                 Log.e(TAG, "Failed to set remote description for user " + fromId + ": " + error);
+                if (можноПересобрать && error != null && error.contains("m-lines")) {
+                    Log.w(TAG, "Пересобираем связь с " + fromId + ": его предложение не ложится на нашу старую");
+                    runOnUiThread(() -> {
+                        PeerConnection старая = peerConnections.remove(fromId);
+                        if (старая != null) старая.close();
+                        signalingStates.remove(fromId);
+                        sentOffers.remove(fromId);
+                        videoTrackSenders.remove(fromId);
+                        initializePeerConnection(fromId, false);
+                        PeerConnection свежая = peerConnections.get(fromId);
+                        if (свежая != null) {
+                            processOffer(свежая, fromId, sdp, false);
+                        } else {
+                            Log.e(TAG, "Не вышло пересобрать связь с " + fromId);
+                        }
+                    });
+                    return;
+                }
                 runOnUiThread(() -> Toast.makeText(GroupCallActivity.this, "Failed to process offer from user " + fromId, Toast.LENGTH_SHORT).show());
             }
             @Override
