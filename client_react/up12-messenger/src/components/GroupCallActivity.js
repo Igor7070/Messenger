@@ -1852,6 +1852,29 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
 
   // Пропорции конкретной плитки: в ручных режимах одинаковые для всех,
   // в auto — по потоку участника, с запасным 16/9 пока разрешение неизвестно.
+  /* Развёрнутая плитка: чей-то экран или лицо во всё окно.
+     Плитки в сетке мелкие, а показанную страницу на них не прочесть. */
+  const [развёрнутый, setРазвёрнутый] = useState(null);
+
+  const переключитьРазворот = (userId) => {
+    const кто = String(userId);
+    setРазвёрнутый((было) => (было === кто ? null : кто));
+  };
+
+  useEffect(() => {
+    if (!развёрнутый) return undefined;
+    const поEscape = (e) => { if (e.key === 'Escape') setРазвёрнутый(null); };
+    window.addEventListener('keydown', поEscape);
+    return () => window.removeEventListener('keydown', поEscape);
+  }, [развёрнутый]);
+
+  /* Ушедшего разворачивать не на чем */
+  useEffect(() => {
+    if (развёрнутый && !callParticipants.some((у) => String(у.id) === развёрнутый)) {
+      setРазвёрнутый(null);
+    }
+  }, [callParticipants, развёрнутый]);
+
   const getTileAspect = (userId) => {
     if (tileMode === 'landscape') return 16 / 9;
     if (tileMode === 'portrait') return 9 / 16;
@@ -1861,8 +1884,10 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
   // [ДОБАВЛЕНО]: Функция для рендеринга видеоэкранов
   const renderVideoScreens = () => {
     return (
-      <div className="group-call-video-grid">
-        {callParticipants
+      <div className={`group-call-video-grid${развёрнутый ? ' is-one' : ''}`}>
+        {(развёрнутый
+          ? callParticipants.filter((у) => String(у.id) === развёрнутый)
+          : callParticipants)
           /* В группе все равны: своя картинка — такая же плитка, как
              остальные. Уголок остаётся только для разговора вдвоём, где
              картинка собеседника одна и занимает всё окно. */
@@ -1874,8 +1899,18 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
             </div>
             <div
               className="group-call-video-wrapper"
-              style={{ aspectRatio: getTileAspect(user.id) }}
+              style={развёрнутый ? undefined : { aspectRatio: getTileAspect(user.id) }}
+              onClick={() => переключитьРазворот(user.id)}
+              title={развёрнутый ? 'Collapse' : 'Expand'}
             >
+              <button
+                type="button"
+                className="group-call-expand"
+                onClick={(e) => { e.stopPropagation(); переключитьРазворот(user.id); }}
+                title={развёрнутый ? 'Collapse' : 'Expand'}
+              >
+                {развёрнутый ? '⤡' : '⤢'}
+              </button>
               <video
                 id={`remote-video-${user.id}`}
                 ref={(el) => {
@@ -2300,7 +2335,7 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
         </button>
       </div>
     )}
-    <div className={`group-call-container${isVideoMode ? ' video-mode' : ''}${minimized ? ' is-minimized' : ''}`}>
+    <div className={`group-call-container${isVideoMode ? ' video-mode' : ''}${minimized ? ' is-minimized' : ''}${развёрнутый ? ' has-expanded' : ''}`}>
       {/* Шапка окна: разговор идёт поверх переписки и сворачивается в
           полоску — прежде он занимал страницу целиком, и пока говоришь,
           приложение было недоступно */}

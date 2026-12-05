@@ -618,3 +618,92 @@
     object-fit: contain;
     background: #04070f;
 }
+
+/* ---- Развёрнутая плитка ----
+   Плитки в сетке мелкие: показанную страницу на них не прочесть.
+   Нажатие разворачивает выбранного во всё окно, повторное — возвращает
+   сетку. Та же плитка, только одна и во всю высоту. */
+.group-call-video-grid.is-one {
+  display: block;
+  overflow: hidden;
+}
+
+.group-call-video-grid.is-one .group-call-video-container {
+  height: 100%;
+}
+
+.group-call-video-grid.is-one .group-call-video-wrapper {
+  aspect-ratio: auto;
+  height: calc(100% - 26px);
+  max-height: none;
+}
+
+.group-call-video-wrapper {
+  cursor: pointer;
+}
+
+/* Значок «развернуть» в углу плитки: виден при наведении, на телефоне — всегда */
+.group-call-expand {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.55);
+  color: #67e8f9;
+  font-size: 14px;
+  line-height: 26px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.group-call-video-wrapper:hover .group-call-expand {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .group-call-expand { opacity: 1; }
+}
+
+/* Окно с развёрнутой плиткой раздаётся: смысл разворота в том, чтобы
+   прочесть показанную страницу, а в прежней коробке она оставалась
+   такой же мелкой. */
+.group-call-container.has-expanded {
+  /* max-width в основном правиле держит окно в 600 px — развёрнутой
+     плитке этого мало, поэтому предел снимаем вместе с шириной. */
+  width: min(1180px, calc(100vw - 24px));
+  max-width: min(1180px, calc(100vw - 24px));
+  height: calc(100vh - 24px);
+  max-height: calc(100vh - 24px);
+}
+
+.group-call-container.video-mode.has-expanded .group-call-video-grid.is-one {
+  /* Ровно столько, сколько осталось от окна: шапка, время, строка формы
+     и кнопки. Без потолка окно вырастало выше экрана. */
+  height: calc(100vh - 230px);
+  max-height: calc(100vh - 230px);
+  flex: 0 0 auto;
+  min-height: 0;
+}
+
+.group-call-container.has-expanded { padding: 12px; }
+
+.group-call-container.has-expanded .group-call-participants {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+}
+
+.group-call-container.video-mode .group-call-video-grid.is-one {
+  display: flex;
+  justify-content: center;
+}
+
+.group-call-container.video-mode .group-call-video-grid.is-one .group-call-video-container {
+  flex: 1 1 auto;
+}

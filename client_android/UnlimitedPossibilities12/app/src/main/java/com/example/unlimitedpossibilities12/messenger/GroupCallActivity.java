@@ -332,6 +332,15 @@ public class GroupCallActivity extends AppCompatActivity {
         videoGrid.setLayoutManager(new GridLayoutManager(this, 2));
         videoParticipantsAdapter = new VideoParticipantsAdapter(participants, currentUserId, remoteEglBase, enable -> toggleCamera());
         videoGrid.setAdapter(videoParticipantsAdapter);
+        /* Развёрнутая плитка идёт в один столбец во всю сетку,
+           свёрнутая возвращается в сетку по двое. */
+        videoParticipantsAdapter.слушатьРазворот(кто -> {
+            androidx.recyclerview.widget.RecyclerView.LayoutManager раскладка = videoGrid.getLayoutManager();
+            if (раскладка instanceof GridLayoutManager) {
+                ((GridLayoutManager) раскладка).setSpanCount(кто == null ? 2 : 1);
+            }
+            videoGrid.post(videoParticipantsAdapter::notifyDataSetChanged);
+        });
         videoGrid.setItemViewCacheSize(participants.size());
         videoGrid.setItemAnimator(null);
 
@@ -3526,6 +3535,11 @@ public class GroupCallActivity extends AppCompatActivity {
      */
     @Override
     public void onBackPressed() {
+        // Сначала «назад» сворачивает развёрнутую плитку
+        if (videoParticipantsAdapter != null && videoParticipantsAdapter.кторазвёрнут() != null) {
+            videoParticipantsAdapter.переключитьРазворот(videoParticipantsAdapter.кторазвёрнут());
+            return;
+        }
         if (!com.example.unlimitedpossibilities12.messenger.notife.OngoingCall.isActive()) {
             super.onBackPressed();
             return;

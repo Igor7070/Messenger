@@ -55,6 +55,33 @@ public class VideoParticipantsAdapter extends RecyclerView.Adapter<VideoParticip
     private static final float ASPECT_PORTRAIT = 9f / 16f;
 
     private String tileMode = MODE_AUTO;
+
+    /* Развёрнутая плитка: чей-то экран или лицо во всю сетку.
+       Плитки мелкие, показанную страницу на них не прочесть. */
+    private String развёрнутый = null;
+    /** Кого извещать, когда плитку развернули или свернули. */
+    public interface НаРазворот { void случилось(String userId); }
+    private НаРазворот слушательРазворота;
+
+    public void слушатьРазворот(НаРазворот слушатель) { слушательРазворота = слушатель; }
+
+    public String кторазвёрнут() { return развёрнутый; }
+
+    /** Развернуть плитку участника во всю сетку; повторно — свернуть. */
+    public void переключитьРазворот(String userId) {
+        развёрнутый = userId != null && userId.equals(развёрнутый) ? null : userId;
+        if (слушательРазворота != null) слушательРазворота.случилось(развёрнутый);
+        notifyDataSetChanged();
+    }
+
+    /** Свернуть, если развёрнутого участника больше нет в разговоре. */
+    public void свернутьЕслиУшёл() {
+        if (развёрнутый == null) return;
+        for (User человек : participants) {
+            if (String.valueOf(человек.getId()).equals(развёрнутый)) return;
+        }
+        переключитьРазворот(развёрнутый);
+    }
     /** userId -> соотношение сторон входящего видео (ширина / высота). */
     private final Map<String, Float> videoAspects = new HashMap<>();
 
@@ -324,6 +351,23 @@ public class VideoParticipantsAdapter extends RecyclerView.Adapter<VideoParticip
             int width = container.getWidth();
             if (width <= 0) return;
 
+            if (развёрнутый != null) {
+                // Развёрнутая плитка занимает всю сетку
+                View сетка = (View) holder.itemView.getParent();
+                int высотаСетки = сетка != null ? сетка.getHeight() : 0;
+                if (высотаСетки <= 0) {
+                    высотаСетки = Math.round(
+                            container.getResources().getDisplayMetrics().heightPixels * 0.6f);
+                }
+                int своё = Math.max(1, высотаСетки - holder.usernameTextView.getHeight() - 16);
+                ViewGroup.LayoutParams пар = container.getLayoutParams();
+                if (пар != null && пар.height != своё) {
+                    пар.height = своё;
+                    container.setLayoutParams(пар);
+                }
+                return;
+            }
+
             int height = Math.round(width / getTileAspect(userId));
             // Вертикальная плитка на всю ширину экрана вышла бы выше экрана —
             // ограничиваем половиной высоты дисплея.
@@ -420,8 +464,22 @@ public class VideoParticipantsAdapter extends RecyclerView.Adapter<VideoParticip
                 ? user.getUsername() + " (you)"
                 : user.getUsername());
         bindTileAvatar(holder, user);
+        holder.чья = userId;
+        /* Плитка могла получить другой рисователь (развернули, свернули,
+           прокрутили). Дорожка тогда осталась привязанной к прежнему, и
+           новый оставался чёрным — привязываем заново. */
+        SurfaceViewRenderer прежний = videoViews.get(userId);
+        if (прежний != null && прежний != holder.videoView) {
+            VideoTrack ушедшая = boundVideoTracks.get(userId);
+            if (ушедшая != null) {
+                try { ушедшая.removeSink(прежний); } catch (Exception ignored) { }
+            }
+            setVideoTrackBound(userId, false);
+        }
         videoViews.put(userId, holder.videoView);
         applyTileShape(holder, userId);
+
+        holder.itemView.setOnClickListener(в -> переключитьРазворот(userId));
 
         boolean isCameraOn = cameraStates.getOrDefault(userId, false);
 
@@ -459,6 +517,11 @@ public class VideoParticipantsAdapter extends RecyclerView.Adapter<VideoParticip
     private User getFilteredParticipant(int position) {
         /* Себя больше не пропускаем: в группе своя картинка — такая же
            плитка, как у остальных, и места считаются подряд. */
+        if (развёрнутый != null) {
+            for (User человек : participants) {
+                if (String.valueOf(человек.getId()).equals(развёрнутый)) return человек;
+            }
+        }
         if (position >= 0 && position < participants.size()) {
             return participants.get(position);
         }
@@ -470,30 +533,45 @@ public class VideoParticipantsAdapter extends RecyclerView.Adapter<VideoParticip
     public void onViewRecycled(@NonNull VideoViewHolder holder) {
         super.onViewRecycled(holder);
         int position = holder.getAdapterPosition();
-        if (position >= 0 && position < participants.size()) {
-            String userId = String.valueOf(participants.get(position).getId());
-            SurfaceViewRenderer videoView = videoViews.get(userId);
+        String кто = holder.чья;
+        if (кто == null && position >= 0 && position < getItemCount()) {
+            // Через getFilteredParticipant: при развёрнутой плитке место 0 —
+            // это выбранный участник, а не первый в списке.
+            кто = String.valueOf(getFilteredParticipant(position).getId());
+        }
+        if (кто != null) {
+            String userId = кто;
+            /* Гасим рисователь ИМЕННО этой плитки, а не запись в общем списке:
+               к мигу возврата там мог оказаться уже новый — и, освобождая
+               его, мы гасили живую картинку насмерть. */
+            SurfaceViewRenderer videoView = holder.videoView;
             if (videoView != null) {
                 VideoTrack track = boundVideoTracks.get(userId);
                 if (track != null) {
                     track.removeSink(videoView);
                     Log.d(TAG, "Removed video track sink for userId: " + userId);
-                    boundVideoTracks.remove(userId);
+                    /* Дорожку помним. Прежде её забывали, и вернувшаяся плитка
+                       (развернули, свернули, прокрутили) оставалась чёрной:
+                       показывать было уже нечего. */
                 }
                 videoView.clearImage();
-                try {
-                    videoView.release();
-                    Log.d(TAG, "Released SurfaceViewRenderer for userId: " + userId);
-                } catch (Exception e) {
-                    Log.e(TAG, "Error releasing SurfaceViewRenderer for userId: " + userId + ", error: " + e.getMessage());
+                /* Рисователь не гасим.
+                   RecyclerView держит плитки в запасе и выдаёт те же самые.
+                   Погашенный (release) заново уже не оживить — его оживляют
+                   только при создании плитки, — и вернувшаяся из запаса
+                   плитка оставалась чёрной, хотя дорожка к ней привязана.
+                   Все рисователи гасятся разом в конце разговора. */
+                boolean своя = videoViews.get(userId) == videoView;
+                if (своя) {
+                    videoViews.remove(userId);
+                    setVideoViewInitialized(userId, false);
+                    setVideoTrackBound(userId, false);
                 }
-                videoViews.remove(userId);
-                setVideoViewInitialized(userId, false);
-                setVideoTrackBound(userId, false);
                 holder.isInitialized = false;
             }
+            holder.чья = null;
         } else {
-            Log.w(TAG, "Invalid position in onViewRecycled: " + position);
+            Log.w(TAG, "Плитка вернулась, а чья — неизвестно: " + position);
         }
     }
 
@@ -502,9 +580,9 @@ public class VideoParticipantsAdapter extends RecyclerView.Adapter<VideoParticip
         /* Себя тоже показываем плиткой — как в вебе и как в телеграме:
            уголок остаётся только для разговора вдвоём. */
         int count = participants.size();
-        if (false) {
-            if (false) {
-                count--;
+        if (развёрнутый != null) {
+            for (User человек : participants) {
+                if (String.valueOf(человек.getId()).equals(развёрнутый)) return 1;
             }
         }
         Log.d(TAG, "getItemCount: total=" + participants.size() + ", excluding currentUserId=" + currentUserId + ", returning=" + count);
@@ -518,6 +596,8 @@ public class VideoParticipantsAdapter extends RecyclerView.Adapter<VideoParticip
     static class VideoViewHolder extends RecyclerView.ViewHolder {
         TextView usernameTextView;
         SurfaceViewRenderer videoView;
+        /** Чья это плитка: место в списке после перестроения уже не спросишь. */
+        String чья;
         View noVideoText;
         ImageView toggleCameraButton;
         ImageView tileAvatarImage;
