@@ -2638,7 +2638,8 @@ public class GroupCallActivity extends AppCompatActivity {
                 String кому = String.valueOf(человек.getId());
                 if (!кому.equals(currentUserId)) sendSignal(createSignalJson("screenOn", null, кому));
             }
-            Log.d(TAG, "Показ экрана начат для " + currentUserId);
+            попытокРаскладки = 0;
+        Log.d(TAG, "Показ экрана начат для " + currentUserId);
         } catch (Exception e) {
             Log.e(TAG, "Показать экран не вышло: " + e.getMessage(), e);
             isScreenOn = false;
@@ -2651,6 +2652,22 @@ public class GroupCallActivity extends AppCompatActivity {
     }
 
     /** Положить дорожку экрана в место у каждого собеседника. */
+    /* Линия с собеседником бывает занята переговорами ровно в тот
+       миг, когда человек включил показ. Раньше такого собеседника
+       просто пропускали, и он не видел экран до конца разговора.
+       Теперь возвращаемся к нему, пока место не заведётся. */
+    private final android.os.Handler повторРаскладки = new android.os.Handler(android.os.Looper.getMainLooper());
+    private int попытокРаскладки = 0;
+
+    private void вернутьсяКРаскладке(org.webrtc.VideoTrack дорожка) {
+        if (дорожка == null || попытокРаскладки >= 12) return;
+        попытокРаскладки++;
+        повторРаскладки.postDelayed(() -> {
+            if (!isScreenOn || screenTrack == null) return;
+            разложитьЭкранПоМестам(screenTrack);
+        }, 1200);
+    }
+
     private void разложитьЭкранПоМестам(org.webrtc.VideoTrack дорожка) {
         for (Map.Entry<String, PeerConnection> запись : peerConnections.entrySet()) {
             String кому = запись.getKey();
@@ -2668,7 +2685,8 @@ public class GroupCallActivity extends AppCompatActivity {
             }
             if (дорожка == null) continue;
             if (pc.signalingState() != PeerConnection.SignalingState.STABLE) {
-                Log.w(TAG, "Линия с " + кому + " занята, место заведём позже");
+                Log.w(TAG, "Линия с " + кому + " занята, вернёмся к нему через мгновение");
+                вернутьсяКРаскладке(дорожка);
                 continue;
             }
             videoTrackSenders.put(кому, pc.addTrack(дорожка, Arrays.asList("stream0")));

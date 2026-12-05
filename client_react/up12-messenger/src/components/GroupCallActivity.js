@@ -1905,10 +1905,21 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
    * одна и та же дорожка ложится в каждое. Где места ещё нет, заводим
    * — и только о таких придётся договориться заново.
    */
+  /* Линия с собеседником бывает ещё не готова или занята
+     переговорами ровно в тот миг, когда человек включил показ.
+     Раньше такого собеседника просто пропускали, и он не видел экран
+     до конца разговора. Теперь возвращаемся к нему, пока место не
+     заведётся. */
+  const попытокРаскладки = useRef(0);
+
   const разложитьПоМестам = async (дорожка, поток, повод) => {
     const новые = new Set();
+    let пропустили = false;
     for (const [userId, pc] of peerConnections.current) {
-      if (pc.iceConnectionState !== 'connected' && pc.iceConnectionState !== 'completed') continue;
+      if (pc.iceConnectionState !== 'connected' && pc.iceConnectionState !== 'completed') {
+        if (дорожка) пропустили = true;
+        continue;
+      }
       const место = местаПодКартинку.current.get(userId);
       if (место) {
         try {
@@ -1926,7 +1937,7 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
     // О новых местах договариваемся: без этого дорожка никуда не идёт
     for (const userId of новые) {
       const pc = peerConnections.current.get(userId);
-      if (!pc || pc.signalingState !== 'stable') continue;
+      if (!pc || pc.signalingState !== 'stable') { пропустили = true; continue; }
       try {
         const предложение = await pc.createOffer();
         await pc.setLocalDescription(предложение);
@@ -1947,7 +1958,16 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
         );
       } catch (ошибка) {
         console.error('Не вышло договориться с', userId, ошибка);
+        пропустили = true;
       }
+    }
+    if (пропустили && дорожка && попытокРаскладки.current < 12) {
+      попытокРаскладки.current += 1;
+      setTimeout(() => {
+        const нынешняя = screenStreamRef.current?.getVideoTracks()?.[0]
+          || localVideoStreamRef.current?.getVideoTracks()?.[0];
+        if (нынешняя) разложитьПоМестам(нынешняя, screenStreamRef.current || localVideoStreamRef.current, повод);
+      }, 1200);
     }
   };
 
@@ -1988,6 +2008,7 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
    */
   const toggleScreen = async () => {
     if (isScreenOn) { await остановитьПоказЭкрана(); return; }
+    попытокРаскладки.current = 0;
     try {
       const экран = await navigator.mediaDevices.getDisplayMedia({
         video: { frameRate: { ideal: 10, max: 12 }, width: { max: 1280 } },
