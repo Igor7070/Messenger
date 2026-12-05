@@ -135,6 +135,27 @@ public class VideoCallActivity extends AppCompatActivity {
     private boolean frontCamera = true;
     private boolean swapped = false;
     private boolean remoteVideoLive = false;
+
+    /* Когда собеседник перестаёт показывать экран, дорожка остаётся, а
+       кадры по ней идти перестают — в окне застывал последний кадр.
+       Поэтому следим не за дорожкой, а за самими кадрами: пришёл кадр —
+       отмечаем время; нет кадров полторы секунды — показываем снимок
+       собеседника, как при выключенной камере. Вернутся кадры —
+       картинка вернётся сама, откуда бы она ни пошла. */
+    private volatile long времяКадра = 0L;
+    private final android.os.Handler сторожКадров = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable проверитьКадры = new Runnable() {
+        @Override
+        public void run() {
+            boolean идут = времяКадра > 0 && System.currentTimeMillis() - времяКадра < 1500;
+            if (идут != remoteVideoLive) {
+                remoteVideoLive = идут;
+                if (!идут && remoteVideoView != null) remoteVideoView.clearImage();
+                updateRemoteVideoState();
+            }
+            сторожКадров.postDelayed(this, 700);
+        }
+    };
     private boolean callConnected = false;
     private VideoTrack remoteVideoTrack;
     private final Handler hideControlsHandler = new Handler(Looper.getMainLooper());
@@ -315,6 +336,8 @@ public class VideoCallActivity extends AppCompatActivity {
         // Чужую картинку можно приблизить щипком — мелкий текст на чужом
         // экране иначе не прочесть
         ЩипокПоВидео.повесить(remoteVideoView, this::toggleControls);
+
+        сторожКадров.postDelayed(проверитьКадры, 1500);
 
         Intent serviceIntent = new Intent(this, CallService.class);
         bindService(serviceIntent, connection, Context.BIND_AUTO_CREATE);
@@ -728,6 +751,9 @@ public class VideoCallActivity extends AppCompatActivity {
                         remoteVideoTrack = mediaStreams[0].videoTracks.get(0);
                         remoteVideoTrack.setEnabled(true);
                         remoteVideoTrack.addSink(remoteVideoView);
+                        // Второй сток — только чтобы знать, что кадры идут
+                        remoteVideoTrack.addSink(кадр -> времяКадра = System.currentTimeMillis());
+                        времяКадра = System.currentTimeMillis();
                         remoteVideoLive = true;
                         runOnUiThread(VideoCallActivity.this::updateRemoteVideoState);
                         Log.d(TAG, "Remote video track enabled and added to remoteVideoView: " + remoteVideoTrack.id() + ", enabled: " + remoteVideoTrack.enabled());
@@ -1357,6 +1383,7 @@ public class VideoCallActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        сторожКадров.removeCallbacks(проверитьКадры);
         try {
             unregisterReceiver(pipActions);
         } catch (Exception ignored) {
