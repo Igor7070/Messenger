@@ -16,6 +16,7 @@ export const CallWebSocketProvider = ({ children }) => {
   const callRequestRef = useRef(null);
   const audioRef = useRef(new Audio('https://igor7070.github.io/Messenger/melodiya_kovboy.mp3'));
   const subscriptionRef = useRef(null); // Для подписки на /topic/room/{roomId}
+  const позваныПоHTTP = useRef(new Set()); // комнаты, куда звали в обход сокета
   const signalQueue = useRef([]); // Очередь сигналов для групповых звонков
   const groupSignalHandler = useRef(null); // Для передачи сигналов в GroupCallActivity
   audioRef.current.loop = true;
@@ -524,6 +525,21 @@ export const CallWebSocketProvider = ({ children }) => {
     } else {
       console.warn('CallWebSocketContext: STOMP client is not connected, queuing signal:', signalMessage);
       signalQueue.current.push({ signalMessage, roomId, to });
+      /* Сокет рвётся чаще, чем хотелось бы, а приглашение в звонок ждать
+         не может: пока оно лежит в очереди, у собеседника тишина.
+         Поэтому зовём ещё и обычным запросом — сервер сам разошлёт
+         приглашение всем и разбудит телефоны. Один раз на комнату,
+         чтобы у человека не звонило дважды. */
+      if (signalMessage.type === 'group' && signalMessage.roomId && !позваныПоHTTP.current.has(signalMessage.roomId)) {
+        позваныПоHTTP.current.add(signalMessage.roomId);
+        fetch('https://unlimitedpossibilities12.org/api/webrtc/groupCall', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(signalMessage),
+        })
+          .then((о) => console.log('CallWebSocketContext: приглашение ушло запросом, ответ', о.status))
+          .catch((е) => console.warn('CallWebSocketContext: и запросом не вышло:', е));
+      }
     }
   };
 
