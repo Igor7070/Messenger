@@ -1107,11 +1107,11 @@ const VoiceCallWithTranslate = ({ recipientId, call = {}, minimized = false, onM
             console.log('Собеседник принял звонок');
           }
         } else if (signalMessage.signal.type === 'answer') {
-          if (isCaller && peerConnectionRef.current) {
-            if (!peerConnectionRef.current.remoteDescription) {
-              if (verifySdp(signalMessage.signal.sdp, signalMessage.signal.signature, signalMessage.signal.deviceId)) return;
-              await peerConnectionRef.current.setRemoteDescription(new RTCSessionDescription(signalMessage.signal));
-            }
+          // Ответ на наше предложение посреди разговора — тоже наш
+          const связь = peerConnectionRef.current;
+          if (связь && связь.signalingState === 'have-local-offer') {
+            if (verifySdp(signalMessage.signal.sdp, signalMessage.signal.signature, signalMessage.signal.deviceId)) return;
+            await связь.setRemoteDescription(new RTCSessionDescription(signalMessage.signal));
           }
         } else if (signalMessage.signal.type === 'candidate') {
           const { iceCandidate } = signalMessage.signal;

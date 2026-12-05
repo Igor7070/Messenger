@@ -1523,7 +1523,13 @@ public class VideoCallActivity extends AppCompatActivity {
         if (remoteVideoView == null || ширинаКадра <= 0 || высотаКадра <= 0) return;
         boolean лежит = (поворот % 180) != 0;
         float формаКадра = лежит ? (float) высотаКадра / ширинаКадра : (float) ширинаКадра / высотаКадра;
-        int ш = remoteVideoView.getWidth(), в = remoteVideoView.getHeight();
+        /* Меряем не саму вьюху, а место под неё: вьюху мы ниже
+           подгоняем под кадр, и мерить её значило бы гнаться за
+           собственным хвостом. */
+        android.view.View место = remoteVideoView.getParent() instanceof android.view.View
+                ? (android.view.View) remoteVideoView.getParent() : null;
+        int ш = место != null ? место.getWidth() : remoteVideoView.getWidth();
+        int в = место != null ? место.getHeight() : remoteVideoView.getHeight();
         if (ш <= 0 || в <= 0) return;
         float формаОкна = (float) ш / в;
         float расхождение = Math.max(формаКадра / формаОкна, формаОкна / формаКадра);
@@ -1545,6 +1551,34 @@ public class VideoCallActivity extends AppCompatActivity {
             if ((правила.dimensionRatio == null && форма != null)
                     || (правила.dimensionRatio != null && !правила.dimensionRatio.equals(форма))) {
                 правила.dimensionRatio = форма;
+                remoteVideoView.setLayoutParams(правила);
+            }
+        }
+        /* Разметка здесь простая, без правил связей: задаём вьюхе
+           прямо тот размер, в который кадр ложится целиком, и держим
+           её посередине. Иначе широкий экран с ПК обрезается по бокам
+           даже при вписывающем растягивании. */
+        if (общие instanceof android.widget.FrameLayout.LayoutParams) {
+            android.widget.FrameLayout.LayoutParams правила =
+                    (android.widget.FrameLayout.LayoutParams) общие;
+            int нужнаяШ;
+            int нужнаяВ;
+            if (вписывать) {
+                if (формаКадра > формаОкна) {
+                    нужнаяШ = ш;
+                    нужнаяВ = Math.round(ш / формаКадра);
+                } else {
+                    нужнаяВ = в;
+                    нужнаяШ = Math.round(в * формаКадра);
+                }
+            } else {
+                нужнаяШ = android.view.ViewGroup.LayoutParams.MATCH_PARENT;
+                нужнаяВ = android.view.ViewGroup.LayoutParams.MATCH_PARENT;
+            }
+            if (правила.width != нужнаяШ || правила.height != нужнаяВ) {
+                правила.width = нужнаяШ;
+                правила.height = нужнаяВ;
+                правила.gravity = android.view.Gravity.CENTER;
                 remoteVideoView.setLayoutParams(правила);
             }
         }

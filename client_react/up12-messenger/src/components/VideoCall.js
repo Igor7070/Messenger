@@ -455,6 +455,11 @@ const VideoCall = ({ recipientId, call = {}, minimized = false, onMinimize, onCl
       sendSignal({ from: currentUserId, signal: { type: 'screenOff' } });
       if (своя && своя.enabled) sendSignal({ from: currentUserId, signal: { type: 'cameraOn' } });
     }
+    /* Без камеры место пустеет совсем: передоговариваемся, чтобы
+       собеседник показал «No video», а не застывший последний кадр. */
+    if (!своя && peerConnectionRef.current) {
+      try { await предложитьСвязьЗаново(peerConnectionRef.current); } catch (ошибка) { /* связь уже рвётся */ }
+    }
   };
 
   /**
@@ -463,6 +468,26 @@ const VideoCall = ({ recipientId, call = {}, minimized = false, onMinimize, onCl
    * Дорожка идёт тем же местом, что и камера: пока показываем экран,
    * камеру не шлём — так понятнее обоим и не нужно второе место.
    */
+  /**
+   * Новое предложение связи.
+   *
+   * Нужно, когда в разговоре появляется место, которого там не было:
+   * без этого дорожка остаётся у нас и собеседник ничего не видит.
+   */
+  const предложитьСвязьЗаново = async (pc) => {
+    const предложение = await pc.createOffer();
+    await pc.setLocalDescription(предложение);
+    sendSignal({
+      from: currentUserId,
+      signal: {
+        type: 'offer',
+        sdp: предложение.sdp,
+        signature: signSdp(предложение.sdp),
+        deviceId: myDeviceId(),
+      },
+    });
+  };
+
   const toggleScreen = async () => {
     const pc = peerConnectionRef.current;
     if (!pc) return;
@@ -473,8 +498,13 @@ const VideoCall = ({ recipientId, call = {}, minimized = false, onMinimize, onCl
       const дорожка = экран.getVideoTracks()[0];
       // «Прекратить доступ» браузер показывает сам — слушаем и его
       дорожка.onended = () => { остановитьПоказ(); };
-      const место = pc.getSenders().find((о) => о.track && о.track.kind === 'video')
-        || pc.getSenders().find((о) => !о.track);
+      /* Берём место, только если мы в него уже шлём картинку. Пустое
+         место обманчиво: когда у нас нет камеры, оно заведено лишь на
+         приём, и положенный в него экран никуда не уходит — у
+         собеседника пусто. В таком случае место заводит addTrack, а
+         ниже мы о нём договариваемся. */
+      const место = pc.getSenders().find((о) => о.track && о.track.kind === 'video');
+      const местоЕсть = Boolean(место);
       if (место) {
         screenSenderRef.current = место;
         await место.replaceTrack(дорожка);
@@ -487,6 +517,9 @@ const VideoCall = ({ recipientId, call = {}, minimized = false, onMinimize, onCl
       }
       setIsScreenOn(true);
       sendSignal({ from: currentUserId, signal: { type: 'screenOn' } });
+      /* Место завели только что — о нём надо договориться, иначе экран
+         так и останется у нас: собеседник не увидит ничего. */
+      if (!местоЕсть) await предложитьСвязьЗаново(pc);
     } catch (ошибка) {
       if (ошибка && ошибка.name === 'NotAllowedError') return;
       console.error('Показать экран не вышло:', ошибка);
@@ -567,15 +600,22 @@ const VideoCall = ({ recipientId, call = {}, minimized = false, onMinimize, onCl
         }
       } else if (type === 'answer') {
         console.log('Handling answer...');
-        if (isCaller && peerConnectionRef.current) {
-          if (peerConnectionRef.current.remoteDescription) {
-            console.log('Cannot set remote description: Already has a remote description.');
-          } else {
-            console.log('Setting remote answer SDP:', sdp);
-            if (verifySdp(sdp, signalMessage.signal.signature, signalMessage.signal.deviceId)) return;
-            await peerConnectionRef.current.setRemoteDescription(new RTCSessionDescription({ type: 'answer', sdp }));
-            console.log('Remote answer set successfully');
-          }
+        const связь = peerConnectionRef.current;
+        /*
+         * Ответ принимаем всегда, когда сами ждём его.
+         *
+         * Прежде мы отказывались, если описание собеседника уже есть, —
+         * а при повторном договоре оно есть всегда. Из-за этого показ
+         * экрана не доходил: мы оставались с предложением на руках,
+         * место под картинку так и числилось «только на приём», и
+         * собеседник видел черноту.
+         */
+        if (связь && связь.signalingState === 'have-local-offer') {
+          if (verifySdp(sdp, signalMessage.signal.signature, signalMessage.signal.deviceId)) return;
+          await связь.setRemoteDescription(new RTCSessionDescription({ type: 'answer', sdp }));
+          console.log('Remote answer set successfully');
+        } else {
+          console.log('Ответ пришёл не ко времени, линия:', связь && связь.signalingState);
         }
       } else if (type === 'candidate') {
         console.log('Handling ICE candidate:', iceCandidate);
