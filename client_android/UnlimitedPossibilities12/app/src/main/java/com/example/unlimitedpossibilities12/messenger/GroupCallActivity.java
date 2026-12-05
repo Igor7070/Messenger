@@ -1246,7 +1246,15 @@ public class GroupCallActivity extends AppCompatActivity {
         for (Map.Entry<String, PeerConnection> entry : peerConnections.entrySet()) {
             String userId = entry.getKey();
             PeerConnection pc = entry.getValue();
-            if (pc == null || videoTrackSenders.containsKey(userId)) continue;
+            if (pc == null) continue;
+            RtpSender место = videoTrackSenders.get(userId);
+            if (место != null) {
+                // Место уже есть — кладём в него нынешнюю дорожку
+                try { место.setTrack(localVideoTrack, false); continue; } catch (Exception e) {
+                    Log.w(TAG, "Место у " + userId + " не приняло камеру: " + e.getMessage());
+                    videoTrackSenders.remove(userId);
+                }
+            }
             if (pc.signalingState() != PeerConnection.SignalingState.STABLE) continue;
             try {
                 RtpSender sender = pc.addTrack(localVideoTrack, Arrays.asList("stream0"));
@@ -2622,6 +2630,9 @@ public class GroupCallActivity extends AppCompatActivity {
         executor.execute(() -> начатьПоказЭкрана(данные));
     }
 
+    /** Камера была включена и погасла ради показа — вернём её, когда показ кончится. */
+    private boolean камераЖдётПоказ = false;
+
     private void начатьПоказЭкрана(Intent согласие) {
         try {
             for (int i = 0; i < 40
@@ -2629,7 +2640,8 @@ public class GroupCallActivity extends AppCompatActivity {
                 try { Thread.sleep(50); } catch (InterruptedException ignored) { }
             }
             // Камера и экран занимают одно место: показ её гасит
-            if (isCameraOn) приостановитьКамеру();
+            камераЖдётПоказ = false;
+            if (isCameraOn) { камераЖдётПоказ = true; приостановитьКамеру(); }
 
             android.util.DisplayMetrics размеры = new android.util.DisplayMetrics();
             getWindowManager().getDefaultDisplay().getRealMetrics(размеры);
@@ -2652,7 +2664,7 @@ public class GroupCallActivity extends AppCompatActivity {
             screenTrack = peerConnectionFactory.createVideoTrack("screen0", screenSource);
             screenTrack.setEnabled(true);
 
-            разложитьЭкранПоМестам(screenTrack);
+            разложитьКартинкуПоМестам(screenTrack);
 
             isScreenOn = true;
             runOnUiThread(() -> {
@@ -2690,12 +2702,19 @@ public class GroupCallActivity extends AppCompatActivity {
         if (дорожка == null || попытокРаскладки >= 12) return;
         попытокРаскладки++;
         повторРаскладки.postDelayed(() -> {
-            if (!isScreenOn || screenTrack == null) return;
-            разложитьЭкранПоМестам(screenTrack);
+            org.webrtc.VideoTrack нынешняя = нынешняяКартинка();
+            if (нынешняя != null) разложитьКартинкуПоМестам(нынешняя);
         }, 1200);
     }
 
-    private void разложитьЭкранПоМестам(org.webrtc.VideoTrack дорожка) {
+    /** Что мы сейчас показываем: экран, камеру или ничего. */
+    private org.webrtc.VideoTrack нынешняяКартинка() {
+        if (isScreenOn && screenTrack != null) return screenTrack;
+        if (isCameraOn && localVideoTrack != null) return localVideoTrack;
+        return null;
+    }
+
+    private void разложитьКартинкуПоМестам(org.webrtc.VideoTrack дорожка) {
         for (Map.Entry<String, PeerConnection> запись : peerConnections.entrySet()) {
             String кому = запись.getKey();
             PeerConnection pc = запись.getValue();
@@ -2740,8 +2759,31 @@ public class GroupCallActivity extends AppCompatActivity {
     private void прекратитьПоказЭкрана() {
         boolean шёл = isScreenOn;
         isScreenOn = false;
+        /* Если камера осталась включённой, место под картинку не пустеет,
+           а возвращается камере: прежде вместе с показом у собеседников
+           пропадала и она. */
+        boolean хотелиКамеру = (isCameraOn || камераЖдётПоказ) && localVideoTrack != null;
         try {
-            разложитьЭкранПоМестам(null);
+            if (хотелиКамеру && !isCameraOn && videoCapturer != null) {
+                // Камеру гасили ради показа — снова начинаем снимать
+                try {
+                    videoCapturer.startCapture(1280, 720, 30);
+                    localVideoTrack.addSink(localVideoView);
+                    synchronized (замокКамеры) { isCameraOn = true; }
+                    runOnUiThread(() -> {
+                        paintButton(findViewById(R.id.toggle_mode_button), true);
+                        localVideoCard.setVisibility(View.VISIBLE);
+                        localVideoView.setVisibility(View.VISIBLE);
+                        localNoVideoText.setVisibility(View.GONE);
+                    });
+                } catch (Exception e) {
+                    Log.w(TAG, "Камера не вернулась после показа: " + e.getMessage());
+                    хотелиКамеру = false;
+                }
+            }
+            камераЖдётПоказ = false;
+            попытокРаскладки = 0;
+            разложитьКартинкуПоМестам(хотелиКамеру ? localVideoTrack : null);
             if (screenTrack != null) {
                 try { screenTrack.setEnabled(false); } catch (Exception ignored) { }
             }
@@ -2757,15 +2799,19 @@ public class GroupCallActivity extends AppCompatActivity {
             Log.w(TAG, "Показ гасился с заминкой: " + e.getMessage());
         }
         com.example.unlimitedpossibilities12.messenger.notife.ScreenShareService.закончить(this);
+        final boolean камераОсталась = хотелиКамеру && isCameraOn;
         if (!шёл) return;
         runOnUiThread(() -> {
             обновитьВидКнопкиЭкрана();
-            cameraStates.put(currentUserId, false);
-            videoParticipantsAdapter.setCameraState(currentUserId, false);
+            cameraStates.put(currentUserId, камераОсталась);
+            videoParticipantsAdapter.setCameraState(currentUserId, камераОсталась);
+            if (камераОсталась) videoParticipantsAdapter.setVideoTrack(currentUserId, localVideoTrack);
         });
         for (User человек : participants) {
             String кому = String.valueOf(человек.getId());
-            if (!кому.equals(currentUserId)) sendSignal(createSignalJson("screenOff", null, кому));
+            if (кому.equals(currentUserId)) continue;
+            sendSignal(createSignalJson("screenOff", null, кому));
+            if (камераОсталась) sendSignal(createSignalJson("cameraOn", null, кому));
         }
         Log.d(TAG, "Показ экрана прекращён для " + currentUserId);
     }
@@ -2834,13 +2880,17 @@ public class GroupCallActivity extends AppCompatActivity {
                             localNoVideoText.setVisibility(View.GONE);
                             toggleCameraButton.setVisibility(View.GONE);
                         });
+                        /* Место под картинку могло уйти под показ экрана,
+                           поэтому возвращаем в него камеру. */
+                        попытокРаскладки = 0;
+                        разложитьКартинкуПоМестам(localVideoTrack);
                         for (User user : participants) {
                             String userId = String.valueOf(user.getId());
                             if (!userId.equals(currentUserId)) {
                                 sendSignal(createSignalJson("cameraOn", null, userId));
                             }
                         }
-                        Log.d(TAG, "Съёмка возобновлена без переговоров");
+                        Log.d(TAG, "Съёмка возобновлена, картинка возвращена на место");
                         return;
                     } catch (Exception e) {
                         Log.e(TAG, "Возобновить съёмку не вышло, собираем заново: " + e.getMessage());
@@ -3169,47 +3219,13 @@ public class GroupCallActivity extends AppCompatActivity {
                     constraints.mandatory.add(new MediaConstraints.KeyValuePair("maxFrameRate", "30"));
                     constraints.mandatory.add(new MediaConstraints.KeyValuePair("minFrameRate", "15"));
 
-                    // Добавление видеотрека и ренеготиация
-                    for (Map.Entry<String, PeerConnection> entry : peerConnections.entrySet()) {
-                        String userId = entry.getKey();
-                        PeerConnection pc = entry.getValue();
-                        if (pc != null && pc.signalingState() == PeerConnection.SignalingState.STABLE) {
-                            RtpSender sender = pc.addTrack(localVideoTrack, Arrays.asList("stream0"));
-                            videoTrackSenders.put(userId, sender);
-                            Log.d(TAG, "Added video track to PeerConnection for userId=" + userId + ", sender=" + sender.id());
-                            pc.createOffer(new SdpObserver() {
-                                @Override
-                                public void onCreateSuccess(SessionDescription sdp) {
-                                    pc.setLocalDescription(new SdpObserver() {
-                                        @Override
-                                        public void onSetSuccess() {
-                                            Log.d(TAG, "Renegotiated offer set for userId=" + userId);
-                                            sendSignal(createSignalJson("offer", sdp, userId));
-                                            Log.d(TAG, "Sent renegotiated offer to userId=" + userId);
-                                        }
-                                        @Override
-                                        public void onSetFailure(String error) {
-                                            Log.e(TAG, "Failed to set renegotiated offer for userId=" + userId + ": " + error);
-                                        }
-                                        @Override
-                                        public void onCreateSuccess(SessionDescription sdp) {}
-                                        @Override
-                                        public void onCreateFailure(String error) {}
-                                    }, sdp);
-                                }
-                                @Override
-                                public void onCreateFailure(String error) {
-                                    Log.e(TAG, "Failed to create renegotiated offer for userId=" + userId + ": " + error);
-                                }
-                                @Override
-                                public void onSetSuccess() {}
-                                @Override
-                                public void onSetFailure(String error) {}
-                            }, constraints);
-                        } else {
-                            Log.w(TAG, "PeerConnection for userId=" + userId + " is null or not in STABLE state: " + (pc != null ? pc.signalingState() : "null"));
-                        }
-                    }
+                    /* Камера ложится в то же место, что и показ экрана.
+                       Прежде здесь всегда заводили новое место под картинку.
+                       После показа экрана место у собеседника уже было, и он
+                       смотрел в старое, пустое: человек видел себя, а другие
+                       его — нет. Теперь кладём в то же место, что и экран. */
+                    попытокРаскладки = 0;
+                    разложитьКартинкуПоМестам(localVideoTrack);
 
                     // Отправка сигнала cameraOn
                     for (User user : participants) {
