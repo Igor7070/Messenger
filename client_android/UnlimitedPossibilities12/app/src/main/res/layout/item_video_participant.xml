@@ -28,13 +28,14 @@
         android:layout_height="140dp"
         android:background="@drawable/bg_video_participant">
 
-        <!-- У SurfaceViewRenderer НЕ должно быть непрозрачного background:
-             собственный фон рисуется поверх пробитого отверстия для видео. -->
-        <org.webrtc.SurfaceViewRenderer
-            android:id="@+id/video_view"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:layout_gravity="center" />
+        <!--
+            Рисователя здесь нет нарочно. Он заводится по одному на
+            участника и переезжает из плитки в плитку: пересоздавать его
+            на каждой перепривязке выходило по десятку мегабайт за раз,
+            и за разговор приложение раздувало до гигабайта.
+            У SurfaceViewRenderer НЕ должно быть непрозрачного background:
+            собственный фон рисуется поверх пробитого отверстия для видео.
+        -->
 
     <!-- Камеры нет — показываем человека, а не чёрный прямоугольник -->
     <LinearLayout

@@ -1412,18 +1412,9 @@ public class GroupCallActivity extends AppCompatActivity {
                             SurfaceViewRenderer videoView = videoParticipantsAdapter.getVideoView(userId);
                             if (videoView != null) {
                                 // Очистка и повторная инициализация
-                                videoView.release();
-                                videoView.init(remoteEglBase.getEglBaseContext(), new RendererCommon.RendererEvents() {
-                                    @Override
-                                    public void onFirstFrameRendered() {
-                                        Log.d(TAG, "First frame rendered for user " + userId);
-                                    }
-                                    @Override
-                                    public void onFrameResolutionChanged(int videoWidth, int videoHeight, int rotation) {
-                                        Log.d(TAG, "Frame resolution changed for user " + userId + ": " + videoWidth + "x" + videoHeight);
-                                        videoParticipantsAdapter.запомнитьФормуКадра(userId, videoWidth, videoHeight, rotation);
-                                    }
-                                });
+                                /* Рисователь не пересоздаём: он один на участника и живёт весь
+                                   разговор. Пересоздание на каждый приход дорожки оставляло
+                                   мегабайты в нативной куче. */
                                 videoView.setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FIT);
                                 /* Аппаратный растягиватель выключен: он ужимает буфер
                                    поверхности до размера кадра и растягивает его
@@ -1433,7 +1424,7 @@ public class GroupCallActivity extends AppCompatActivity {
                                 videoView.setEnableHardwareScaler(false);
                                 videoView.setZOrderMediaOverlay(true);
                                 videoView.setVisibility(View.VISIBLE);
-                                remoteVideoTrack.addSink(videoView);
+                                привязатьКартинку(remoteVideoTrack, videoView);
                                 videoParticipantsAdapter.setVideoViewInitialized(userId, true);
                                 videoParticipantsAdapter.setVideoTrackBound(userId, true);
                                 videoParticipantsAdapter.setCameraState(userId, true);
@@ -1932,25 +1923,16 @@ public class GroupCallActivity extends AppCompatActivity {
                                     Log.w(TAG, "Окно уже отвязано от дорожки: " + e.getMessage());
                                 }
                             }
-                            videoView.release();
-                            videoView.init(remoteEglBase.getEglBaseContext(), new RendererCommon.RendererEvents() {
-                                @Override
-                                public void onFirstFrameRendered() {
-                                    Log.d(TAG, "First frame rendered for user " + fromId);
-                                }
-                                @Override
-                                public void onFrameResolutionChanged(int videoWidth, int videoHeight, int rotation) {
-                                    Log.d(TAG, "Frame resolution changed for user " + fromId + ": " + videoWidth + "x" + videoHeight);
-                                    videoParticipantsAdapter.запомнитьФормуКадра(fromId, videoWidth, videoHeight, rotation);
-                                }
-                            });
+                            /* Рисователь не пересоздаём: он один на участника и живёт весь
+                               разговор. Пересоздание на каждый приход дорожки оставляло
+                               мегабайты в нативной куче. */
                             videoView.setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FIT);
                             videoView.setEnableHardwareScaler(false); // см. пояснение выше
                             videoView.setZOrderMediaOverlay(true);
                             videoView.setVisibility(View.VISIBLE);
                             VideoTrack videoTrack = remoteVideoTracks.get(fromId);
                             if (videoTrack != null) {
-                                videoTrack.addSink(videoView);
+                                привязатьКартинку(videoTrack, videoView);
                                 videoParticipantsAdapter.setVideoTrackBound(fromId, true);
                                 videoParticipantsAdapter.setVideoTrack(fromId, videoTrack);
                                 Log.d(TAG, "Bound video track to SurfaceViewRenderer for user " + fromId);
@@ -2575,8 +2557,7 @@ public class GroupCallActivity extends AppCompatActivity {
             if (isCameraOn && localVideoTrack != null) {
                 runOnUiThread(() -> {
                     if (localVideoView.getHolder().getSurface().isValid()) {
-                        localVideoTrack.removeSink(localVideoView);
-                        localVideoTrack.addSink(localVideoView);
+                        привязатьКартинку(localVideoTrack, localVideoView);
                         localVideoView.setVisibility(View.VISIBLE);
                         localNoVideoText.setVisibility(View.GONE);
                         localVideoView.requestLayout();
@@ -2798,7 +2779,7 @@ public class GroupCallActivity extends AppCompatActivity {
                 // Камеру гасили ради показа — снова начинаем снимать
                 try {
                     videoCapturer.startCapture(1280, 720, 30);
-                    localVideoTrack.addSink(localVideoView);
+                    привязатьКартинку(localVideoTrack, localVideoView);
                     synchronized (замокКамеры) { isCameraOn = true; }
                     runOnUiThread(() -> {
                         paintButton(findViewById(R.id.toggle_mode_button), true);
@@ -2892,7 +2873,7 @@ public class GroupCallActivity extends AppCompatActivity {
                 if (videoCapturer != null && localVideoTrack != null) {
                     try {
                         videoCapturer.startCapture(1280, 720, 30);
-                        localVideoTrack.addSink(localVideoView);
+                        привязатьКартинку(localVideoTrack, localVideoView);
                         synchronized (замокКамеры) { isCameraOn = true; }
                         cameraStates.put(currentUserId, true);
                         runOnUiThread(() -> {
@@ -3105,20 +3086,29 @@ public class GroupCallActivity extends AppCompatActivity {
 
                         @Override
                         public void onFrameCaptured(VideoFrame frame) {
-                            Log.d(TAG, "VideoSource: Frame captured, format=" + frame.getBuffer().getClass().getSimpleName());
-                            if (!(frame.getBuffer() instanceof org.webrtc.VideoFrame.I420Buffer)) {
-                                org.webrtc.VideoFrame.Buffer i420Buffer = frame.getBuffer().toI420();
-                                if (i420Buffer != null) {
-                                    frame = new VideoFrame(i420Buffer, frame.getRotation(), frame.getTimestampNs());
-                                } else {
-                                    Log.e(TAG, "Failed to convert frame to I420, original format=" + frame.getBuffer().getClass().getSimpleName());
-                                    return;
-                                }
-                            }
-                            if (sink != null) {
+                            if (sink == null) return;
+                            if (frame.getBuffer() instanceof org.webrtc.VideoFrame.I420Buffer) {
                                 sink.onFrame(frame);
-                            } else {
-                                Log.w(TAG, "VideoProcessor: No sink set for frame");
+                                return;
+                            }
+                            /*
+                             * Кадр с камеры приходит текстурой, а дальше нужен I420.
+                             * Перевод заводит НОВЫЙ буфер, и он наш: его надо отпустить.
+                             * Прежде этого не делалось — каждый кадр оставлял по полтора
+                             * мегабайта, за минуту разговора с камерой набегало больше
+                             * полугигабайта, и телефон выгружал приложение из памяти
+                             * прямо посреди разговора.
+                             */
+                            org.webrtc.VideoFrame.Buffer i420 = frame.getBuffer().toI420();
+                            if (i420 == null) {
+                                тихаяЗаминка("Кадр не перевёлся в I420");
+                                return;
+                            }
+                            VideoFrame свой = new VideoFrame(i420, frame.getRotation(), frame.getTimestampNs());
+                            try {
+                                sink.onFrame(свой);
+                            } finally {
+                                свой.release();
                             }
                         }
 
@@ -3194,13 +3184,7 @@ public class GroupCallActivity extends AppCompatActivity {
 
                                     // Привязываем localVideoTrack, если готов
                                     if (isVideoTrackReady.get() && localVideoView.getHolder().getSurface().isValid()) {
-                                        localVideoTrack.addSink(localVideoView);
-                                        localVideoTrack.addSink(new VideoSink() {
-                                            @Override
-                                            public void onFrame(VideoFrame frame) {
-                                                Log.d(TAG, "localVideoView: Received frame on attempt " + attempt + ", format=" + frame.getBuffer().getClass().getSimpleName());
-                                            }
-                                        });
+                                        привязатьКартинку(localVideoTrack, localVideoView);
                                         Log.d(TAG, "Attached localVideoTrack to localVideoView on attempt " + attempt);
                                     } else {
                                         Log.w(TAG, "Cannot attach localVideoTrack: isVideoTrackReady=" + isVideoTrackReady.get() + ", surface valid=" + localVideoView.getHolder().getSurface().isValid());
@@ -3502,6 +3486,21 @@ public class GroupCallActivity extends AppCompatActivity {
         setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
     }
 
+    /**
+     * Привязать картинку к окошку ровно один раз.
+     *
+     * У WebRTC addSink не проверяет повторов: каждый повторный вызов
+     * заводит ещё один нативный приёмник, а прежний остаётся навсегда —
+     * невидимый, но исправно удерживающий кадры. За разговор с показом
+     * экрана так набегали сотни мегабайт, и телефон выгружал приложение
+     * из памяти прямо посреди разговора. Поэтому привязываем только так.
+     */
+    private static void привязатьКартинку(org.webrtc.VideoTrack дорожка, org.webrtc.VideoSink окошко) {
+        if (дорожка == null || окошко == null) return;
+        try { дорожка.removeSink(окошко); } catch (Exception ignored) { }
+        дорожка.addSink(окошко);
+    }
+
     @Override
     protected void onDestroy() {
         com.example.unlimitedpossibilities12.messenger.notife.CallService.setCallInProgress(false);
@@ -3514,17 +3513,8 @@ public class GroupCallActivity extends AppCompatActivity {
             unbindService(connection);
             isBound = false;
         }
-        for (Map.Entry<String, SurfaceViewRenderer> entry : videoParticipantsAdapter.getVideoViews().entrySet()) {
-            SurfaceViewRenderer videoView = entry.getValue();
-            if (videoView != null) {
-                try {
-                    videoView.release();
-                    Log.d(TAG, "Released SurfaceViewRenderer for user " + entry.getKey());
-                } catch (Exception e) {
-                    Log.e(TAG, "Error releasing SurfaceViewRenderer for user " + entry.getKey() + ": " + e.getMessage());
-                }
-            }
-        }
+        // Рисователи участников гасим разом: они жили весь разговор
+        videoParticipantsAdapter.отпуститьВсе();
         if (localVideoView != null) {
             try {
                 localVideoView.release();

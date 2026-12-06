@@ -247,61 +247,63 @@ public class VideoParticipantsAdapter extends RecyclerView.Adapter<VideoParticip
     public VideoViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         View view = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_video_participant, parent, false);
         VideoViewHolder holder = new VideoViewHolder(view);
-        try {
-            holder.videoView.init(eglBase.getEglBaseContext(), new RendererCommon.RendererEvents() {
-                @Override
-                public void onFirstFrameRendered() {
-                    Log.d(TAG, "First frame rendered for holder position: " + holder.getAdapterPosition());
-                    // Чей это кадр, спрашиваем у самой карточки, а не у её места
-                    // в сетке: при развороте список свёрнут до одного, и по месту
-                    // кадр записывался не тому участнику.
-                    String userId = holder.чья;
-                    if (userId != null && isVideoTrackBound(userId)) {
-                        holder.videoView.invalidate();
-                    }
-                }
-                @Override
-                public void onFrameResolutionChanged(int videoWidth, int videoHeight, int rotation) {
-                    Log.d(TAG, "Frame resolution changed: " + videoWidth + "x" + videoHeight
-                            + ", rotation " + rotation + " for position: " + holder.getAdapterPosition()
-                            + ", чья=" + holder.чья);
-
-                    // Запоминаем реальные пропорции отправителя — по ним режим
-                    // auto подбирает форму плитки. При повороте на 90/270
-                    // ширина и высота меняются местами.
-                    int width = videoWidth;
-                    int height = videoHeight;
-                    if (rotation == 90 || rotation == 270) {
-                        int tmp = width;
-                        width = height;
-                        height = tmp;
-                    }
-                    final String userId = holder.чья;
-                    if (userId != null && width > 0 && height > 0) {
-                        videoAspects.put(userId, (float) width / (float) height);
-                    }
-
-                    // Переносим requestLayout в UI-поток
-                    holder.videoView.post(() -> {
-                        if (userId != null) applyTileShape(holder, userId);
-                        holder.videoView.requestLayout();
-                        holder.videoView.invalidate();
-                        Log.d(TAG, "Frame resolution changed: triggered layout in UI thread for position: " + holder.getAdapterPosition());
-                    });
-                }
-            });
-            holder.videoView.setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FIT);
-            // setEnableHardwareScaler(true) намеренно НЕ включаем: он ужимает буфер
-            // поверхности до размера кадра и растягивает его компоновщиком, из-за
-            // чего вписывание в плитку получается неточным. У локального вида он
-            // выключен по той же причине.
-            holder.videoView.setZOrderMediaOverlay(true);
-            holder.isInitialized = true;
-            Log.d(TAG, "Initialized SurfaceViewRenderer in onCreateViewHolder");
-        } catch (Exception e) {
-            Log.e(TAG, "Error initializing SurfaceViewRenderer: " + e.getMessage(), e);
-        }
         return holder;
+    }
+
+    /**
+     * Рисователь участника: заводим один раз и переносим из плитки в плитку.
+     *
+     * Прежде рисователь жил в самой плитке и пересоздавался на каждой
+     * перепривязке — а их при разворотах и сменах формы десятки. Каждое
+     * заведение-гашение оставляло по нескольку мегабайт в нативной куче:
+     * за разговор набегал гигабайт, и телефон выгружал приложение прямо
+     * посреди разговора. Теперь рисователь у участника один на весь
+     * разговор, а плитка лишь принимает его к себе.
+     */
+    private SurfaceViewRenderer рисовательУчастника(String userId, android.content.Context контекст) {
+        SurfaceViewRenderer уже = videoViews.get(userId);
+        if (уже != null) return уже;
+        SurfaceViewRenderer новый = new SurfaceViewRenderer(контекст);
+        try {
+            новый.init(eglBase.getEglBaseContext(), событияКадра(userId));
+            новый.setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FIT);
+            // setEnableHardwareScaler(true) намеренно НЕ включаем: он ужимает буфер
+            // поверхности до размера кадра и растягивает его компоновщиком, и широкий
+            // экран с компьютера приходит обрезанным.
+            новый.setEnableHardwareScaler(false);
+            новый.setZOrderMediaOverlay(true);
+        } catch (Exception e) {
+            Log.e(TAG, "Не завёлся рисователь для " + userId + ": " + e.getMessage(), e);
+        }
+        videoViews.put(userId, новый);
+        setVideoViewInitialized(userId, true);
+        return новый;
+    }
+
+    /** Что делать, когда в рисователь участника пошёл кадр. */
+    private RendererCommon.RendererEvents событияКадра(final String userId) {
+        return new RendererCommon.RendererEvents() {
+            @Override
+            public void onFirstFrameRendered() {
+                Log.d(TAG, "Первый кадр от " + userId);
+            }
+            @Override
+            public void onFrameResolutionChanged(int videoWidth, int videoHeight, int rotation) {
+                Log.d(TAG, "Форма кадра от " + userId + ": " + videoWidth + "x" + videoHeight
+                        + ", поворот " + rotation);
+                запомнитьФормуКадра(userId, videoWidth, videoHeight, rotation);
+            }
+        };
+    }
+
+    /** Погасить все рисователи — в конце разговора. */
+    public void отпуститьВсе() {
+        for (SurfaceViewRenderer р : new java.util.ArrayList<>(videoViews.values())) {
+            if (р == null) continue;
+            if (р.getParent() instanceof ViewGroup) ((ViewGroup) р.getParent()).removeView(р);
+            try { р.release(); } catch (Exception ignored) { }
+        }
+        videoViews.clear();
     }
 
     /** Текущий режим формы плиток. */
@@ -439,6 +441,16 @@ public class VideoParticipantsAdapter extends RecyclerView.Adapter<VideoParticip
         if (noVideoText != null) noVideoText.setVisibility(View.GONE);
     }
 
+    /**
+     * Привязать картинку к плитке ровно один раз: повторный addSink у WebRTC
+     * заводит ещё один нативный приёмник, а прежний остаётся держать кадры.
+     */
+    private static void привязатьКартинку(VideoTrack дорожка, SurfaceViewRenderer окошко) {
+        if (дорожка == null || окошко == null) return;
+        try { дорожка.removeSink(окошко); } catch (Exception ignored) { }
+        дорожка.addSink(окошко);
+    }
+
     private void attachSinkWithRetry(SurfaceViewRenderer videoView, String userId, VideoTrack videoTrack, int attempt, int maxAttempts) {
         videoView.post(() -> {
             int width = videoView.getWidth();
@@ -450,7 +462,7 @@ public class VideoParticipantsAdapter extends RecyclerView.Adapter<VideoParticip
                     if (oldTrack != null) {
                         oldTrack.removeSink(videoView);
                     }
-                    videoTrack.addSink(videoView);
+                    привязатьКартинку(videoTrack, videoView);
                     boundVideoTracks.put(userId, videoTrack);
                     setVideoTrackBound(userId, true);
                     Log.d(TAG, "Attached video track after layout ready for userId: " + userId);
@@ -470,7 +482,7 @@ public class VideoParticipantsAdapter extends RecyclerView.Adapter<VideoParticip
                 Log.e(TAG, "Failed to attach sink after " + maxAttempts + " attempts — sizes still 0 for userId: " + userId);
                 // Fallback: attach anyway
                 if (videoTrack != null && !isVideoTrackBound(userId)) {
-                    videoTrack.addSink(videoView);
+                    привязатьКартинку(videoTrack, videoView);
                     boundVideoTracks.put(userId, videoTrack);
                     setVideoTrackBound(userId, true);
                     Log.d(TAG, "Fallback: Attached video track despite zero sizes for userId: " + userId);
@@ -501,7 +513,7 @@ public class VideoParticipantsAdapter extends RecyclerView.Adapter<VideoParticip
         // [ДОБАВЛЕНО]: Получаем отфильтрованный список участников, исключая текущего пользователя
         User user = getFilteredParticipant(position);
         String userId = String.valueOf(user.getId());
-        Log.d(TAG, "onBindViewHolder: position=" + position + ", userId=" + userId + ", width=" + holder.videoView.getWidth() + ", height=" + holder.videoView.getHeight());
+        Log.d(TAG, "onBindViewHolder: position=" + position + ", userId=" + userId);
 
         // Себя помечаем и на плитке — как в списке участников и как в вебе
         holder.usernameTextView.setText(userId.equals(currentUserId)
@@ -509,18 +521,21 @@ public class VideoParticipantsAdapter extends RecyclerView.Adapter<VideoParticip
                 : user.getUsername());
         bindTileAvatar(holder, user);
         holder.чья = userId;
-        /* Плитка могла получить другой рисователь (развернули, свернули,
-           прокрутили). Дорожка тогда осталась привязанной к прежнему, и
-           новый оставался чёрным — привязываем заново. */
-        SurfaceViewRenderer прежний = videoViews.get(userId);
-        if (прежний != null && прежний != holder.videoView) {
-            VideoTrack ушедшая = boundVideoTracks.get(userId);
-            if (ушедшая != null) {
-                try { ушедшая.removeSink(прежний); } catch (Exception ignored) { }
+        /* Берём рисователь участника и, если он сейчас в другой плитке,
+           переносим сюда. Сам рисователь при этом живёт как жил —
+           с привязанной дорожкой и уже знакомой формой кадра. */
+        SurfaceViewRenderer рисователь = рисовательУчастника(userId, holder.itemView.getContext());
+        ViewGroup коробка = (ViewGroup) holder.videoContainer;
+        if (рисователь.getParent() != коробка) {
+            if (рисователь.getParent() instanceof ViewGroup) {
+                ((ViewGroup) рисователь.getParent()).removeView(рисователь);
             }
-            setVideoTrackBound(userId, false);
+            коробка.addView(рисователь, 0, new android.widget.FrameLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT));
         }
-        videoViews.put(userId, holder.videoView);
+        holder.videoView = рисователь;
+        holder.isInitialized = true;
         applyTileShape(holder, userId);
 
         holder.itemView.setOnClickListener(в -> переключитьРазворот(userId));
@@ -576,47 +591,15 @@ public class VideoParticipantsAdapter extends RecyclerView.Adapter<VideoParticip
     @Override
     public void onViewRecycled(@NonNull VideoViewHolder holder) {
         super.onViewRecycled(holder);
-        int position = holder.getAdapterPosition();
-        String кто = holder.чья;
-        if (кто == null && position >= 0 && position < getItemCount()) {
-            // Через getFilteredParticipant: при развёрнутой плитке место 0 —
-            // это выбранный участник, а не первый в списке.
-            кто = String.valueOf(getFilteredParticipant(position).getId());
+        /* Рисователь принадлежит участнику, а не плитке: просто вынимаем
+           его отсюда. Ни гасить, ни отвязывать дорожку не нужно — он всё
+           так же готов принять кадры, когда плитка вернётся. */
+        if (holder.videoView != null && holder.videoView.getParent() == holder.videoContainer) {
+            ((ViewGroup) holder.videoContainer).removeView(holder.videoView);
         }
-        if (кто != null) {
-            String userId = кто;
-            /* Гасим рисователь ИМЕННО этой плитки, а не запись в общем списке:
-               к мигу возврата там мог оказаться уже новый — и, освобождая
-               его, мы гасили живую картинку насмерть. */
-            SurfaceViewRenderer videoView = holder.videoView;
-            if (videoView != null) {
-                VideoTrack track = boundVideoTracks.get(userId);
-                if (track != null) {
-                    track.removeSink(videoView);
-                    Log.d(TAG, "Removed video track sink for userId: " + userId);
-                    /* Дорожку помним. Прежде её забывали, и вернувшаяся плитка
-                       (развернули, свернули, прокрутили) оставалась чёрной:
-                       показывать было уже нечего. */
-                }
-                videoView.clearImage();
-                /* Рисователь не гасим.
-                   RecyclerView держит плитки в запасе и выдаёт те же самые.
-                   Погашенный (release) заново уже не оживить — его оживляют
-                   только при создании плитки, — и вернувшаяся из запаса
-                   плитка оставалась чёрной, хотя дорожка к ней привязана.
-                   Все рисователи гасятся разом в конце разговора. */
-                boolean своя = videoViews.get(userId) == videoView;
-                if (своя) {
-                    videoViews.remove(userId);
-                    setVideoViewInitialized(userId, false);
-                    setVideoTrackBound(userId, false);
-                }
-                holder.isInitialized = false;
-            }
-            holder.чья = null;
-        } else {
-            Log.w(TAG, "Плитка вернулась, а чья — неизвестно: " + position);
-        }
+        holder.videoView = null;
+        holder.isInitialized = false;
+        holder.чья = null;
     }
 
     @Override
@@ -652,7 +635,6 @@ public class VideoParticipantsAdapter extends RecyclerView.Adapter<VideoParticip
         VideoViewHolder(@NonNull View itemView) {
             super(itemView);
             usernameTextView = itemView.findViewById(R.id.username_text_view);
-            videoView = itemView.findViewById(R.id.video_view);
             videoContainer = itemView.findViewById(R.id.video_container);
             noVideoText = itemView.findViewById(R.id.no_video_text);
             tileAvatarImage = itemView.findViewById(R.id.tile_avatar_image);
