@@ -286,7 +286,7 @@ public class GroupCallActivity extends AppCompatActivity {
         // Получение списка участников
         ArrayList<String> recipientIds = getIntent().getStringArrayListExtra("selectedUsersIds");
         if (recipientIds == null || recipientIds.size() > 4) {
-            Toast.makeText(this, "Invalid number of participants (max 4 + initiator)", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "В разговоре может быть пятеро", Toast.LENGTH_LONG).show();
             finish();
             return;
         }
@@ -447,7 +447,7 @@ public class GroupCallActivity extends AppCompatActivity {
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
             if (participants.size() != recipientIds.size() + 1) {
                 Log.e(TAG, "Not all participants loaded, expected: " + (recipientIds.size() + 1) + ", got: " + participants.size());
-                Toast.makeText(this, "Failed to load all participants", Toast.LENGTH_LONG).show();
+                тихаяЗаминка("Failed to load all participants");
                 finish();
                 return;
             }
@@ -669,7 +669,7 @@ public class GroupCallActivity extends AppCompatActivity {
             Log.d(TAG, "Взят общий завод соединений");
         } catch (Exception e) {
             Log.e(TAG, "Error initializing WebRTC: " + e.getMessage(), e);
-            runOnUiThread(() -> Toast.makeText(this, "Failed to initialize WebRTC", Toast.LENGTH_LONG).show());
+            runOnUiThread(() -> Toast.makeText(this, "Could not start the call", Toast.LENGTH_LONG).show());
             finish();
         }
 
@@ -707,7 +707,7 @@ public class GroupCallActivity extends AppCompatActivity {
             }
         } catch (Exception e) {
             Log.e(TAG, "Error initializing AudioManager: " + e.getMessage(), e);
-            runOnUiThread(() -> Toast.makeText(this, "Audio manager initialization error", Toast.LENGTH_LONG).show());
+            runOnUiThread(() -> Toast.makeText(this, "Could not start the call audio", Toast.LENGTH_LONG).show());
             endCall();
             return;
         }
@@ -719,7 +719,7 @@ public class GroupCallActivity extends AppCompatActivity {
             audioSource = peerConnectionFactory.createAudioSource(audioConstraints);
             if (audioSource == null) {
                 Log.e(TAG, "Failed to create AudioSource");
-                runOnUiThread(() -> Toast.makeText(this, "Failed to initialize audio", Toast.LENGTH_LONG).show());
+                runOnUiThread(() -> Toast.makeText(this, "Could not start the call audio", Toast.LENGTH_LONG).show());
                 endCall();
                 return;
             }
@@ -728,7 +728,7 @@ public class GroupCallActivity extends AppCompatActivity {
             localAudioTrack = peerConnectionFactory.createAudioTrack("audio0", audioSource);
             if (localAudioTrack == null) {
                 Log.e(TAG, "Failed to create AudioTrack");
-                runOnUiThread(() -> Toast.makeText(this, "Failed to initialize audio track", Toast.LENGTH_LONG).show());
+                runOnUiThread(() -> Toast.makeText(this, "Could not start the call audio", Toast.LENGTH_LONG).show());
                 audioSource.dispose();
                 audioSource = null;
                 endCall();
@@ -738,7 +738,7 @@ public class GroupCallActivity extends AppCompatActivity {
             Log.d(TAG, "AudioTrack created successfully: audio0");
         } catch (Exception e) {
             Log.e(TAG, "Error initializing audio: " + e.getMessage(), e);
-            runOnUiThread(() -> Toast.makeText(this, "Audio initialization error", Toast.LENGTH_LONG).show());
+            runOnUiThread(() -> Toast.makeText(this, "Could not start the call audio", Toast.LENGTH_LONG).show());
             if (audioSource != null) {
                 audioSource.dispose();
                 audioSource = null;
@@ -766,7 +766,7 @@ public class GroupCallActivity extends AppCompatActivity {
             }, delay);
         } else {
             Log.e(TAG, "Failed to connect to STOMP client after retries");
-            Toast.makeText(this, "Failed to connect to call server", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Нет связи с сервером звонков", Toast.LENGTH_LONG).show();
             finish();
         }
     }
@@ -825,7 +825,7 @@ public class GroupCallActivity extends AppCompatActivity {
     private void sendGroupCallInvite() {
         if (roomId == null) {
             Log.e(TAG, "Cannot send group call invite: roomId is null");
-            Toast.makeText(this, "Failed to initiate call: roomId is missing", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Could not start the call", Toast.LENGTH_LONG).show();
             finish();
             return;
         }
@@ -869,7 +869,7 @@ public class GroupCallActivity extends AppCompatActivity {
             }
         } catch (JSONException e) {
             Log.e(TAG, "Error creating group call invite JSON: " + e.getMessage());
-            Toast.makeText(this, "Failed to create call invite", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Could not start the call", Toast.LENGTH_LONG).show();
         }
     }
 
@@ -993,7 +993,7 @@ public class GroupCallActivity extends AppCompatActivity {
         }
         if (peerConnectionFactory == null || audioSource == null || localAudioTrack == null) {
             Log.e(TAG, "Cannot start call: WebRTC or audio not initialized");
-            runOnUiThread(() -> Toast.makeText(this, "Failed to start call: audio not initialized", Toast.LENGTH_LONG).show());
+            runOnUiThread(() -> Toast.makeText(this, "Could not start the call audio", Toast.LENGTH_LONG).show());
             endCall();
             return;
         }
@@ -1034,7 +1034,7 @@ public class GroupCallActivity extends AppCompatActivity {
                         }
                     } else {
                         Log.e(TAG, "PeerConnection is null for user: " + userId);
-                        runOnUiThread(() -> Toast.makeText(GroupCallActivity.this, "Connection not initialized for user " + userId, Toast.LENGTH_SHORT).show());
+                        runOnUiThread(() -> тихаяЗаминка("Connection not initialized for user " + userId));
                     }
                 }
             }
@@ -1093,7 +1093,7 @@ public class GroupCallActivity extends AppCompatActivity {
                                 createAndSendOffer(userId, newPeerConnection);
                             } else {
                                 Log.e(TAG, "Failed to initialize PeerConnection for user " + userId + " on retry");
-                                runOnUiThread(() -> Toast.makeText(GroupCallActivity.this, "Failed to reconnect with user " + userId, Toast.LENGTH_SHORT).show());
+                                runOnUiThread(() -> тихаяЗаминка("Failed to reconnect with user " + userId));
                             }
                         } else {
                             Log.d(TAG, "Connection with user " + userId + " is already established, iceConnectionState: " + peerConnection.iceConnectionState() + ", connectionState: " + peerConnection.connectionState());
@@ -1107,14 +1107,14 @@ public class GroupCallActivity extends AppCompatActivity {
                             createAndSendOffer(userId, newPeerConnection);
                         } else {
                             Log.e(TAG, "Failed to initialize PeerConnection for user " + userId);
-                            runOnUiThread(() -> Toast.makeText(GroupCallActivity.this, "Failed to initialize connection for user " + userId, Toast.LENGTH_SHORT).show());
+                            runOnUiThread(() -> тихаяЗаминка("Failed to initialize connection for user " + userId));
                         }
                     }
                 }
             }
         } catch (Exception e) {
             Log.e(TAG, "Error retrying failed connections: " + e.getMessage());
-            runOnUiThread(() -> Toast.makeText(GroupCallActivity.this, "Failed to retry connections", Toast.LENGTH_SHORT).show());
+            runOnUiThread(() -> тихаяЗаминка("Failed to retry connections"));
         }
     }
 
@@ -1296,7 +1296,7 @@ public class GroupCallActivity extends AppCompatActivity {
     private void initializePeerConnection(String userId, boolean isOfferer) {
         if (localAudioTrack == null) {
             Log.e(TAG, "localAudioTrack is null, cannot initialize PeerConnection for user " + userId);
-            runOnUiThread(() -> Toast.makeText(GroupCallActivity.this, "Audio track not initialized for user " + userId, Toast.LENGTH_SHORT).show());
+            runOnUiThread(() -> тихаяЗаминка("Audio track not initialized for user " + userId));
             return;
         }
 
@@ -1304,7 +1304,7 @@ public class GroupCallActivity extends AppCompatActivity {
         MediaStream mediaStream = peerConnectionFactory.createLocalMediaStream("stream0");
         if (mediaStream == null) {
             Log.e(TAG, "Failed to create MediaStream for user " + userId);
-            runOnUiThread(() -> Toast.makeText(GroupCallActivity.this, "Failed to create media stream for user " + userId, Toast.LENGTH_SHORT).show());
+            runOnUiThread(() -> тихаяЗаминка("Failed to create media stream for user " + userId));
             return;
         }
         mediaStream.addTrack(localAudioTrack);
@@ -1345,7 +1345,7 @@ public class GroupCallActivity extends AppCompatActivity {
                 Log.d(TAG, "IceConnectionState for user " + userId + ": " + newState);
                 if (newState == PeerConnection.IceConnectionState.FAILED || newState == PeerConnection.IceConnectionState.DISCONNECTED) {
                     Log.w(TAG, "ICE connection failed for user " + userId);
-                    runOnUiThread(() -> Toast.makeText(GroupCallActivity.this, "Connection failed for user " + userId, Toast.LENGTH_SHORT).show());
+                    runOnUiThread(() -> тихаяЗаминка("Connection failed for user " + userId));
                 } else if (newState == PeerConnection.IceConnectionState.CONNECTED) {
                     Log.d(TAG, "ICE connection established for user " + userId);
                     readyUsers.add(userId); // [ДОБАВЛЕНО]: Добавляем пользователя в readyUsers
@@ -1457,7 +1457,7 @@ public class GroupCallActivity extends AppCompatActivity {
         // Проверяем успешность создания PeerConnection
         if (peerConnection == null) {
             Log.e(TAG, "Failed to initialize PeerConnection for user " + userId);
-            runOnUiThread(() -> Toast.makeText(GroupCallActivity.this, "Failed to initialize connection for user " + userId, Toast.LENGTH_SHORT).show());
+            runOnUiThread(() -> тихаяЗаминка("Failed to initialize connection for user " + userId));
             return;
         }
 
@@ -1483,7 +1483,7 @@ public class GroupCallActivity extends AppCompatActivity {
                 Log.d(TAG, "Added local video track to PeerConnection for user " + userId);
             } catch (Exception e) {
                 Log.e(TAG, "Failed to add video track for user " + userId + ": " + e.getMessage());
-                runOnUiThread(() -> Toast.makeText(GroupCallActivity.this, "Failed to add video track for user " + userId, Toast.LENGTH_SHORT).show());
+                runOnUiThread(() -> тихаяЗаминка("Failed to add video track for user " + userId));
             }
         } else {
             Log.d(TAG, "Video track not added for user " + userId + ": isCameraOn=" + isCameraOn + ", localVideoTrack=" + (localVideoTrack != null) + ", isVideoTrackReady=" + isVideoTrackReady.get());
@@ -1502,7 +1502,7 @@ public class GroupCallActivity extends AppCompatActivity {
     private void createAndSendOffer(String userId, PeerConnection peerConnection) {
         if (peerConnection == null) {
             Log.e(TAG, "Cannot create offer, PeerConnection is null for user " + userId);
-            runOnUiThread(() -> Toast.makeText(GroupCallActivity.this, "Connection not initialized for user " + userId, Toast.LENGTH_SHORT).show());
+            runOnUiThread(() -> тихаяЗаминка("Connection not initialized for user " + userId));
             return;
         }
         // Проверяем, установлено ли соединение
@@ -1529,7 +1529,7 @@ public class GroupCallActivity extends AppCompatActivity {
                     @Override
                     public void onSetFailure(String error) {
                         Log.e(TAG, "Failed to set local description for offer to user " + userId + ": " + error);
-                        runOnUiThread(() -> Toast.makeText(GroupCallActivity.this, "Failed to send offer to user " + userId, Toast.LENGTH_SHORT).show());
+                        runOnUiThread(() -> тихаяЗаминка("Failed to send offer to user " + userId));
                     }
                     @Override
                     public void onCreateSuccess(SessionDescription sdp) {}
@@ -1540,7 +1540,7 @@ public class GroupCallActivity extends AppCompatActivity {
             @Override
             public void onCreateFailure(String error) {
                 Log.e(TAG, "Failed to create offer for user " + userId + ": " + error);
-                runOnUiThread(() -> Toast.makeText(GroupCallActivity.this, "Failed to create offer for user " + userId, Toast.LENGTH_SHORT).show());
+                runOnUiThread(() -> тихаяЗаминка("Failed to create offer for user " + userId));
             }
             @Override
             public void onSetSuccess() {}
@@ -1599,7 +1599,7 @@ public class GroupCallActivity extends AppCompatActivity {
                                 createAndSendOffer(fromId, pc);
                             } else {
                                 Log.e(TAG, "PeerConnection is null for user " + fromId);
-                                runOnUiThread(() -> Toast.makeText(GroupCallActivity.this, "Failed to initialize connection for user " + fromId, Toast.LENGTH_SHORT).show());
+                                runOnUiThread(() -> тихаяЗаминка("Failed to initialize connection for user " + fromId));
                             }
                         }
                     }
@@ -1639,7 +1639,7 @@ public class GroupCallActivity extends AppCompatActivity {
                                     createAndSendOffer(userId, pc);
                                 } else {
                                     Log.e(TAG, "PeerConnection is null for user " + userId);
-                                    runOnUiThread(() -> Toast.makeText(GroupCallActivity.this, "Failed to initialize connection for user " + userId, Toast.LENGTH_SHORT).show());
+                                    runOnUiThread(() -> тихаяЗаминка("Failed to initialize connection for user " + userId));
                                 }
                             }
                         }
@@ -1686,7 +1686,7 @@ public class GroupCallActivity extends AppCompatActivity {
                         final PeerConnection pc = peerConnections.get(fromId);
                         if (pc == null) {
                             Log.e(TAG, "PeerConnection is null for user " + fromId);
-                            runOnUiThread(() -> Toast.makeText(GroupCallActivity.this, "Failed to initialize connection for user " + fromId, Toast.LENGTH_SHORT).show());
+                            runOnUiThread(() -> тихаяЗаминка("Failed to initialize connection for user " + fromId));
                             return;
                         }
                         String sdp = signal.getString("sdp");
@@ -1731,7 +1731,7 @@ public class GroupCallActivity extends AppCompatActivity {
                                 @Override
                                 public void onSetFailure(String error) {
                                     Log.e(TAG, "Rollback failed for user " + fromId + ": " + error);
-                                    runOnUiThread(() -> Toast.makeText(GroupCallActivity.this, "Failed to rollback state for user " + fromId, Toast.LENGTH_SHORT).show());
+                                    runOnUiThread(() -> тихаяЗаминка("Failed to rollback state for user " + fromId));
                                     // Создаём новое PeerConnection после неудачного отката
                                     Log.w(TAG, "Creating new PeerConnection after rollback failure for user " + fromId);
                                     peerConnections.remove(fromId);
@@ -1743,7 +1743,7 @@ public class GroupCallActivity extends AppCompatActivity {
                                         processOffer(newPc, fromId, sdp);
                                     } else {
                                         Log.e(TAG, "Failed to create new PeerConnection for user " + fromId);
-                                        runOnUiThread(() -> Toast.makeText(GroupCallActivity.this, "Failed to initialize connection for user " + fromId, Toast.LENGTH_SHORT).show());
+                                        runOnUiThread(() -> тихаяЗаминка("Failed to initialize connection for user " + fromId));
                                     }
                                 }
                                 @Override
@@ -1824,7 +1824,7 @@ public class GroupCallActivity extends AppCompatActivity {
                             @Override
                             public void onSetFailure(String error) {
                                 Log.e(TAG, "Failed to set remote answer for user " + fromId + ": " + error);
-                                runOnUiThread(() -> Toast.makeText(GroupCallActivity.this, "Failed to process answer from user " + fromId, Toast.LENGTH_SHORT).show());
+                                runOnUiThread(() -> тихаяЗаминка("Failed to process answer from user " + fromId));
                             }
                             @Override
                             public void onCreateSuccess(SessionDescription sdp) {}
@@ -2060,7 +2060,7 @@ public class GroupCallActivity extends AppCompatActivity {
                             @Override
                             public void onSetFailure(String error) {
                                 Log.e(TAG, "Failed to set local description for user " + fromId + ": " + error);
-                                runOnUiThread(() -> Toast.makeText(GroupCallActivity.this, "Failed to send answer to user " + fromId, Toast.LENGTH_SHORT).show());
+                                runOnUiThread(() -> тихаяЗаминка("Failed to send answer to user " + fromId));
                             }
                             @Override
                             public void onCreateSuccess(SessionDescription sdp) {}
@@ -2071,7 +2071,7 @@ public class GroupCallActivity extends AppCompatActivity {
                     @Override
                     public void onCreateFailure(String error) {
                         Log.e(TAG, "Failed to create answer for user " + fromId + ": " + error);
-                        runOnUiThread(() -> Toast.makeText(GroupCallActivity.this, "Failed to create answer for user " + fromId, Toast.LENGTH_SHORT).show());
+                        runOnUiThread(() -> тихаяЗаминка("Failed to create answer for user " + fromId));
                     }
                     @Override
                     public void onSetSuccess() {}
@@ -2100,7 +2100,7 @@ public class GroupCallActivity extends AppCompatActivity {
                     });
                     return;
                 }
-                runOnUiThread(() -> Toast.makeText(GroupCallActivity.this, "Failed to process offer from user " + fromId, Toast.LENGTH_SHORT).show());
+                runOnUiThread(() -> тихаяЗаминка("Failed to process offer from user " + fromId));
             }
             @Override
             public void onCreateSuccess(SessionDescription sdp) {}
@@ -2258,7 +2258,7 @@ public class GroupCallActivity extends AppCompatActivity {
     private void sendSignal(JSONObject signalMessage) {
         if (roomId == null) {
             Log.e(TAG, "Cannot send signal: roomId is null");
-            runOnUiThread(() -> Toast.makeText(this, "Connection error: roomId is missing", Toast.LENGTH_SHORT).show());
+            runOnUiThread(() -> тихаяЗаминка("Connection error: roomId is missing"));
             return;
         }
         if (stompClient != null && stompClient.isConnected()) {
@@ -2273,7 +2273,7 @@ public class GroupCallActivity extends AppCompatActivity {
                     );
         } else {
             Log.e(TAG, "STOMP client not connected for roomId: " + roomId);
-            runOnUiThread(() -> Toast.makeText(this, "Connection lost", Toast.LENGTH_SHORT).show());
+            runOnUiThread(() -> тихаяЗаминка("Connection lost"));
         }
     }
 
@@ -2294,7 +2294,7 @@ public class GroupCallActivity extends AppCompatActivity {
                         .postDelayed(this::sendReadySignal, 500);
             } else {
                 Log.e(TAG, "localAudioTrack is null, cannot send ready signal");
-                runOnUiThread(() -> Toast.makeText(this, "Audio not initialized", Toast.LENGTH_SHORT).show());
+                runOnUiThread(() -> тихаяЗаминка("Audio not initialized"));
             }
             return;
         }
@@ -2583,7 +2583,7 @@ public class GroupCallActivity extends AppCompatActivity {
                     } else {
                         Log.w(TAG, "toggleMode: Surface not valid in video mode");
                         localNoVideoText.setVisibility(View.VISIBLE);
-                        Toast.makeText(this, "Surface not ready in video mode", Toast.LENGTH_SHORT).show();
+                        тихаяЗаминка("Surface not ready in video mode");
                     }
                 });
             }
@@ -2770,6 +2770,20 @@ public class GroupCallActivity extends AppCompatActivity {
     }
 
     /** Прекратить показ: места остаются, дорожку из них вынимаем. */
+    /**
+     * Заминка, о которой человеку знать незачем.
+     *
+     * Переговоры о связи то и дело спотыкаются — предложение разошлось с
+     * ответом, линия пересобирается, место под картинку заводится заново, —
+     * и всё это чинится само. Прежде о каждой такой мелочи выскакивала
+     * всплывашка «Failed ...», будто разговор не удался, хотя связь стояла.
+     * Теперь такие случаи уходят в журнал, а человеку остаются только
+     * те сообщения, по которым он может что-то сделать.
+     */
+    private void тихаяЗаминка(String повод) {
+        Log.w(TAG, "Заминка (человеку не показываем): " + повод);
+    }
+
     private void прекратитьПоказЭкрана() {
         boolean шёл = isScreenOn;
         isScreenOn = false;
@@ -2936,7 +2950,7 @@ public class GroupCallActivity extends AppCompatActivity {
                     if (!surfaceReady.get()) {
                         Log.e(TAG, "localVideoView surface is not valid after " + maxSurfaceRetries + " retries");
                         runOnUiThread(() -> {
-                            Toast.makeText(this, "Video surface not ready after retries", Toast.LENGTH_LONG).show();
+                            тихаяЗаминка("Video surface not ready after retries");
                             localVideoView.setVisibility(View.VISIBLE);
                             localVideoView.clearImage();
                             localNoVideoText.setVisibility(View.VISIBLE);
@@ -3052,7 +3066,7 @@ public class GroupCallActivity extends AppCompatActivity {
                     if (surfaceTextureHelper == null) {
                         Log.e(TAG, "Failed to create SurfaceTextureHelper");
                         runOnUiThread(() -> {
-                            Toast.makeText(this, "Failed to create SurfaceTextureHelper", Toast.LENGTH_SHORT).show();
+                            Toast.makeText(this, "Could not turn the camera on", Toast.LENGTH_SHORT).show();
                             localVideoView.setVisibility(View.VISIBLE);
                             localVideoView.clearImage();
                             localNoVideoText.setVisibility(View.VISIBLE);
@@ -3068,7 +3082,7 @@ public class GroupCallActivity extends AppCompatActivity {
                     if (videoSource == null) {
                         Log.e(TAG, "Failed to create VideoSource");
                         runOnUiThread(() -> {
-                            Toast.makeText(this, "Failed to create VideoSource", Toast.LENGTH_SHORT).show();
+                            Toast.makeText(this, "Could not turn the camera on", Toast.LENGTH_SHORT).show();
                             localVideoView.setVisibility(View.VISIBLE);
                             localVideoView.clearImage();
                             localNoVideoText.setVisibility(View.VISIBLE);
@@ -3136,7 +3150,7 @@ public class GroupCallActivity extends AppCompatActivity {
                                 if (!isRendering.get()) {
                                     Log.e(TAG, "Failed to render video after " + maxRenderRetries + " attempts");
                                     runOnUiThread(() -> {
-                                        Toast.makeText(GroupCallActivity.this, "Failed to render video after retries", Toast.LENGTH_LONG).show();
+                                        тихаяЗаминка("Failed to render video after retries");
                                         localVideoView.setVisibility(View.VISIBLE);
                                         localVideoView.clearImage();
                                         localNoVideoText.setVisibility(View.VISIBLE);
@@ -3253,7 +3267,7 @@ public class GroupCallActivity extends AppCompatActivity {
                 } catch (Exception e) {
                     Log.e(TAG, "Error enabling camera: " + e.getMessage(), e);
                     runOnUiThread(() -> {
-                        Toast.makeText(this, "Failed to enable camera: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, "Could not turn the camera on", Toast.LENGTH_LONG).show();
                         localVideoView.setVisibility(View.VISIBLE);
                         localVideoView.clearImage();
                         localNoVideoText.setVisibility(View.VISIBLE);
@@ -3453,7 +3467,7 @@ public class GroupCallActivity extends AppCompatActivity {
             // Убрано поле "roomId", так как его нет в React
         } catch (JSONException e) {
             Log.e(TAG, "Error creating call JSON: " + e.getMessage());
-            runOnUiThread(() -> Toast.makeText(this, "Failed to save call", Toast.LENGTH_SHORT).show());
+            runOnUiThread(() -> тихаяЗаминка("Failed to save call"));
             return;
         }
 
@@ -3471,11 +3485,11 @@ public class GroupCallActivity extends AppCompatActivity {
                     hasSavedCall = true;
                 } else {
                     Log.e(TAG, "Failed to save call, response code: " + response.code() + ", response body: " + (response.body() != null ? response.body().string() : "null"));
-                    runOnUiThread(() -> Toast.makeText(this, "Failed to save call", Toast.LENGTH_SHORT).show());
+                    runOnUiThread(() -> тихаяЗаминка("Failed to save call"));
                 }
             } catch (IOException e) {
                 Log.e(TAG, "Error saving group call: " + e.getMessage());
-                runOnUiThread(() -> Toast.makeText(this, "Failed to save call", Toast.LENGTH_SHORT).show());
+                runOnUiThread(() -> тихаяЗаминка("Failed to save call"));
             }
         }).start();
     }

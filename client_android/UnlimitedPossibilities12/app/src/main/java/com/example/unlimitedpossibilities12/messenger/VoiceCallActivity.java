@@ -1809,7 +1809,7 @@ public class VoiceCallActivity extends AppCompatActivity {
             }
         } catch (JSONException e) {
             Log.e(TAG, "Error creating call JSON: " + e.getMessage());
-            runOnUiThread(() -> Toast.makeText(this, "Failed to save call", Toast.LENGTH_SHORT).show());
+            runOnUiThread(() -> Log.w(TAG, "Запись звонка не сохранилась"));
             return;
         }
 
@@ -1826,11 +1826,11 @@ public class VoiceCallActivity extends AppCompatActivity {
                     hasSavedCall = true;
                 } else {
                     Log.e(TAG, "Failed to save call, response code: " + response.code());
-                    runOnUiThread(() -> Toast.makeText(this, "Failed to save call", Toast.LENGTH_SHORT).show());
+                    runOnUiThread(() -> Log.w(TAG, "Запись звонка не сохранилась"));
                 }
             } catch (IOException e) {
                 Log.e(TAG, "Error saving voice call: " + e.getMessage());
-                runOnUiThread(() -> Toast.makeText(this, "Failed to save call", Toast.LENGTH_SHORT).show());
+                runOnUiThread(() -> Log.w(TAG, "Запись звонка не сохранилась"));
             }
         }).start();
     }
