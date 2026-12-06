@@ -565,7 +565,7 @@ public class VoiceCallActivity extends AppCompatActivity {
                 if (localVideoView != null) {
                     // Экран без зеркала: иначе буквы идут задом наперёд
                     localVideoView.setMirror(false);
-                    screenTrack.addSink(localVideoView);
+                    привязатьКартинку(screenTrack, localVideoView);
                 }
                 обновитьВидКнопкиЭкрана();
                 обновитьВидКартинки();
@@ -659,7 +659,7 @@ public class VoiceCallActivity extends AppCompatActivity {
             isCameraOn = true;
             sendSignal(createSignalJson("cameraOn", null));
             runOnUiThread(() -> {
-                localVideoTrack.addSink(localVideoView);
+                привязатьКартинку(localVideoTrack, localVideoView);
                 обновитьВидКартинки();
             });
         } catch (Exception e) {
@@ -958,7 +958,7 @@ public class VoiceCallActivity extends AppCompatActivity {
                     runOnUiThread(() -> {
                         подготовитьЭкраны();
                         входящая.setEnabled(true);
-                        входящая.addSink(remoteVideoView);
+                        привязатьКартинку(входящая, remoteVideoView);
                         partnerCameraOn = true;
                         обновитьВидКартинки();
                     });
@@ -1862,6 +1862,20 @@ public class VoiceCallActivity extends AppCompatActivity {
         super.onResume();
         // Уведомление остаётся на весь разговор, но пусть совпадает с экраном
         updateCallNotification();
+    }
+
+    /**
+     * Привязать картинку к окошку ровно один раз.
+     *
+     * У WebRTC addSink не проверяет повторов: каждый повторный вызов заводит
+     * ещё один нативный приёмник, а прежний остаётся навсегда — невидимый,
+     * но исправно получающий кадры. Пересогласования в разговоре (включили
+     * камеру, начали показ экрана) проходят через эти же места по многу раз.
+     */
+    private static void привязатьКартинку(org.webrtc.VideoTrack дорожка, org.webrtc.VideoSink окошко) {
+        if (дорожка == null || окошко == null) return;
+        try { дорожка.removeSink(окошко); } catch (Exception ignored) { }
+        дорожка.addSink(окошко);
     }
 
     @Override

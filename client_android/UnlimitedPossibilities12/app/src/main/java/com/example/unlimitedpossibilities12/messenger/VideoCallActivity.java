@@ -618,7 +618,7 @@ public class VideoCallActivity extends AppCompatActivity {
                     videoTrack = peerConnectionFactory.createVideoTrack("video0", videoSource);
                     videoTrack.setEnabled(true);
                     localVideoView.setMirror(true);
-                    videoTrack.addSink(localVideoView);
+                    привязатьКартинку(videoTrack, localVideoView);
                     Log.d(TAG, "Video track created: " + videoTrack.id() + ", enabled: " + videoTrack.enabled());
                 } else {
                     Log.w(TAG, "Failed to create video capturer");
@@ -750,9 +750,11 @@ public class VideoCallActivity extends AppCompatActivity {
                     if (!mediaStreams[0].videoTracks.isEmpty()) {
                         remoteVideoTrack = mediaStreams[0].videoTracks.get(0);
                         remoteVideoTrack.setEnabled(true);
-                        remoteVideoTrack.addSink(remoteVideoView);
-                        // Второй сток — только чтобы знать, что кадры идут
-                        remoteVideoTrack.addSink(кадр -> времяКадра = System.currentTimeMillis());
+                        привязатьКартинку(remoteVideoTrack, remoteVideoView);
+                        // Второй сток — только чтобы знать, что кадры идут.
+                        // Держим его в поле: безымянную лямбду потом не снять,
+                        // и на каждом пересогласовании оставался бы ещё один.
+                        привязатьКартинку(remoteVideoTrack, отметчикКадров);
                         времяКадра = System.currentTimeMillis();
                         remoteVideoLive = true;
                         runOnUiThread(VideoCallActivity.this::updateRemoteVideoState);
@@ -1381,6 +1383,23 @@ public class VideoCallActivity extends AppCompatActivity {
         localVideoView.setVisibility(cameraOff ? View.INVISIBLE : View.VISIBLE);
     }
 
+    /**
+     * Привязать картинку к окошку ровно один раз.
+     *
+     * У WebRTC addSink не проверяет повторов: каждый повторный вызов заводит
+     * ещё один нативный приёмник, а прежний остаётся навсегда — невидимый,
+     * но исправно получающий кадры. Пересогласования в разговоре (включили
+     * камеру, начали показ экрана) проходят через эти же места по многу раз.
+     */
+    /** Отметчик кадров: по нему видно, идёт ли картинка от собеседника. */
+    private final org.webrtc.VideoSink отметчикКадров = кадр -> времяКадра = System.currentTimeMillis();
+
+    private static void привязатьКартинку(org.webrtc.VideoTrack дорожка, org.webrtc.VideoSink окошко) {
+        if (дорожка == null || окошко == null) return;
+        try { дорожка.removeSink(окошко); } catch (Exception ignored) { }
+        дорожка.addSink(окошко);
+    }
+
     @Override
     protected void onDestroy() {
         сторожКадров.removeCallbacks(проверитьКадры);
@@ -1726,7 +1745,7 @@ public class VideoCallActivity extends AppCompatActivity {
                     // Своё окошко зеркалит картинку — это верно для камеры,
                     // но на экране от этого буквы идут задом наперёд
                     localVideoView.setMirror(false);
-                    screenTrack.addSink(localVideoView);
+                    привязатьКартинку(screenTrack, localVideoView);
                 }
                 обновитьВидКнопкиЭкрана();
                 showControls();
@@ -1777,7 +1796,7 @@ public class VideoCallActivity extends AppCompatActivity {
                     // Возвращаем свою камеру в окошко и её зеркало
                     try { localVideoTrack.removeSink(localVideoView); } catch (Exception уже) { }
                     localVideoView.setMirror(frontCamera);
-                    localVideoTrack.addSink(localVideoView);
+                    привязатьКартинку(localVideoTrack, localVideoView);
                 }
                 обновитьВидКнопкиЭкрана();
                 showControls();
@@ -1847,8 +1866,8 @@ public class VideoCallActivity extends AppCompatActivity {
         remoteVideoTrack.removeSink(swapped ? localVideoView : remoteVideoView);
         localVideoTrack.removeSink(swapped ? remoteVideoView : localVideoView);
         swapped = !swapped;
-        remoteVideoTrack.addSink(swapped ? localVideoView : remoteVideoView);
-        localVideoTrack.addSink(swapped ? remoteVideoView : localVideoView);
+        привязатьКартинку(remoteVideoTrack, swapped ? localVideoView : remoteVideoView);
+        привязатьКартинку(localVideoTrack, swapped ? remoteVideoView : localVideoView);
         localVideoView.setMirror(!swapped && frontCamera);
         remoteVideoView.setMirror(swapped && frontCamera);
         updateRemoteVideoState();
