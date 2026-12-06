@@ -252,7 +252,10 @@ public class VideoParticipantsAdapter extends RecyclerView.Adapter<VideoParticip
                 @Override
                 public void onFirstFrameRendered() {
                     Log.d(TAG, "First frame rendered for holder position: " + holder.getAdapterPosition());
-                    String userId = getUserIdFromPosition(holder.getAdapterPosition());
+                    // Чей это кадр, спрашиваем у самой карточки, а не у её места
+                    // в сетке: при развороте список свёрнут до одного, и по месту
+                    // кадр записывался не тому участнику.
+                    String userId = holder.чья;
                     if (userId != null && isVideoTrackBound(userId)) {
                         holder.videoView.invalidate();
                     }
@@ -260,7 +263,8 @@ public class VideoParticipantsAdapter extends RecyclerView.Adapter<VideoParticip
                 @Override
                 public void onFrameResolutionChanged(int videoWidth, int videoHeight, int rotation) {
                     Log.d(TAG, "Frame resolution changed: " + videoWidth + "x" + videoHeight
-                            + ", rotation " + rotation + " for position: " + holder.getAdapterPosition());
+                            + ", rotation " + rotation + " for position: " + holder.getAdapterPosition()
+                            + ", чья=" + holder.чья);
 
                     // Запоминаем реальные пропорции отправителя — по ним режим
                     // auto подбирает форму плитки. При повороте на 90/270
@@ -272,7 +276,7 @@ public class VideoParticipantsAdapter extends RecyclerView.Adapter<VideoParticip
                         width = height;
                         height = tmp;
                     }
-                    final String userId = getUserIdFromPosition(holder.getAdapterPosition());
+                    final String userId = holder.чья;
                     if (userId != null && width > 0 && height > 0) {
                         videoAspects.put(userId, (float) width / (float) height);
                     }
@@ -310,6 +314,34 @@ public class VideoParticipantsAdapter extends RecyclerView.Adapter<VideoParticip
      * MODE_AUTO подбирает форму по реальному разрешению потока каждого,
      * MODE_LANDSCAPE и MODE_PORTRAIT делают все плитки одинаковыми.
      */
+    /**
+     * Запомнить форму кадра собеседника и подогнать его плитку.
+     *
+     * Свой обработчик рисователя у плитки есть, но экран звонка, получив
+     * дорожку, пересоздаёт рисователь и вешает собственный — и о форме
+     * кадра плитка больше не узнаёт. Тогда она остаётся при запасной 16:9,
+     * хотя пришёл, скажем, экран 5:4: коробка выходит ниже кадра, и
+     * картинка лезет за её края. Поэтому экран звонка сообщает форму сюда.
+     */
+    public void запомнитьФормуКадра(String userId, int ширина, int высота, int поворот) {
+        if (userId == null || ширина <= 0 || высота <= 0) return;
+        int ш = ширина, в = высота;
+        if (поворот == 90 || поворот == 270) { int т = ш; ш = в; в = т; }
+        float форма = (float) ш / (float) в;
+        /* Порог пошире: связь то и дело подтягивает разрешение (640x352,
+           960x528, 1280x720 — форма та же), и на каждое такое колебание
+           плитка перекладывалась бы заново. */
+        Float прежняя = videoAspects.get(userId);
+        if (прежняя != null && Math.abs(прежняя - форма) < 0.03f) return;
+        videoAspects.put(userId, форма);
+        runOnUiThread(() -> {
+            if (userId.equals(развёрнутый)) { notifyItemChanged(0); return; }
+            for (int i = 0; i < participants.size(); i++) {
+                if (String.valueOf(participants.get(i).getId()).equals(userId)) { notifyItemChanged(i); return; }
+            }
+        });
+    }
+
     public void setTileMode(String mode) {
         if (mode == null) mode = MODE_AUTO;
         if (mode.equals(tileMode)) return;
@@ -424,8 +456,11 @@ public class VideoParticipantsAdapter extends RecyclerView.Adapter<VideoParticip
                     Log.d(TAG, "Attached video track after layout ready for userId: " + userId);
                     videoView.invalidate();
                     hideNoVideoLabelFor(videoView);
-                    int position = getParticipantPosition(userId);
-                    if (position != -1) notifyItemChanged(position);
+                    /* Перекладывать плитку заново здесь не нужно: картинка уже
+                       пошла в этот рисователь. А если просить перекладку, выходит
+                       круг — перекладка заново привязывает дорожку, та снова
+                       просит перекладку, и так без конца: плитка не успевала
+                       отозваться на касание, и развернуть её не получалось. */
                 } else if (videoTrack != null) {
                     Log.d(TAG, "Video track already bound or null for userId: " + userId);
                 }
@@ -441,8 +476,11 @@ public class VideoParticipantsAdapter extends RecyclerView.Adapter<VideoParticip
                     Log.d(TAG, "Fallback: Attached video track despite zero sizes for userId: " + userId);
                     videoView.invalidate();
                     hideNoVideoLabelFor(videoView);
-                    int position = getParticipantPosition(userId);
-                    if (position != -1) notifyItemChanged(position);
+                    /* Перекладывать плитку заново здесь не нужно: картинка уже
+                       пошла в этот рисователь. А если просить перекладку, выходит
+                       круг — перекладка заново привязывает дорожку, та снова
+                       просит перекладку, и так без конца: плитка не успевала
+                       отозваться на касание, и развернуть её не получалось. */
                 }
             }
         });

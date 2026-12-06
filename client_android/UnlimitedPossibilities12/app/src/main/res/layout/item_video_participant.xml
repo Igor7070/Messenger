@@ -15,13 +15,18 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_margin="4dp"
-    android:background="@drawable/bg_video_participant">
+    android:layout_margin="4dp">
 
+    <!--
+        Подложка, имя и кнопка лежат на самой картинке, а не на карточке:
+        карточку сетка растягивает по высоте всей строки, и у низкой плитки
+        тёмная полоса торчала под кадром, а имя уезжало к нижнему краю.
+    -->
     <FrameLayout
         android:id="@+id/video_container"
         android:layout_width="match_parent"
-        android:layout_height="140dp">
+        android:layout_height="140dp"
+        android:background="@drawable/bg_video_participant">
 
         <!-- У SurfaceViewRenderer НЕ должно быть непрозрачного background:
              собственный фон рисуется поверх пробитого отверстия для видео. -->
@@ -30,9 +35,6 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:layout_gravity="center" />
-
-
-    </FrameLayout>
 
     <!-- Камеры нет — показываем человека, а не чёрный прямоугольник -->
     <LinearLayout
@@ -94,4 +96,8 @@
         android:src="@drawable/ic_camera_switch"
         android:visibility="gone"
         app:tint="#E2E8F0" />
+
+    </FrameLayout>
+
+
 </FrameLayout>

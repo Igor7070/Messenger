@@ -1421,6 +1421,7 @@ public class GroupCallActivity extends AppCompatActivity {
                                     @Override
                                     public void onFrameResolutionChanged(int videoWidth, int videoHeight, int rotation) {
                                         Log.d(TAG, "Frame resolution changed for user " + userId + ": " + videoWidth + "x" + videoHeight);
+                                        videoParticipantsAdapter.запомнитьФормуКадра(userId, videoWidth, videoHeight, rotation);
                                     }
                                 });
                                 videoView.setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FIT);
@@ -1940,6 +1941,7 @@ public class GroupCallActivity extends AppCompatActivity {
                                 @Override
                                 public void onFrameResolutionChanged(int videoWidth, int videoHeight, int rotation) {
                                     Log.d(TAG, "Frame resolution changed for user " + fromId + ": " + videoWidth + "x" + videoHeight);
+                                    videoParticipantsAdapter.запомнитьФормуКадра(fromId, videoWidth, videoHeight, rotation);
                                 }
                             });
                             videoView.setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FIT);
