@@ -1424,7 +1424,12 @@ public class GroupCallActivity extends AppCompatActivity {
                                     }
                                 });
                                 videoView.setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FIT);
-                                videoView.setEnableHardwareScaler(true);
+                                /* Аппаратный растягиватель выключен: он ужимает буфер
+                                   поверхности до размера кадра и растягивает его
+                                   компоновщиком — вписывание в плитку тогда не
+                                   соблюдается, и широкий экран с компьютера приходил
+                                   обрезанным по бокам. */
+                                videoView.setEnableHardwareScaler(false);
                                 videoView.setZOrderMediaOverlay(true);
                                 videoView.setVisibility(View.VISIBLE);
                                 remoteVideoTrack.addSink(videoView);
@@ -1938,7 +1943,7 @@ public class GroupCallActivity extends AppCompatActivity {
                                 }
                             });
                             videoView.setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FIT);
-                            videoView.setEnableHardwareScaler(true);
+                            videoView.setEnableHardwareScaler(false); // см. пояснение выше
                             videoView.setZOrderMediaOverlay(true);
                             videoView.setVisibility(View.VISIBLE);
                             VideoTrack videoTrack = remoteVideoTracks.get(fromId);
@@ -3163,7 +3168,7 @@ public class GroupCallActivity extends AppCompatActivity {
                                         }
                                     });
                                     localVideoView.setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FIT);
-                                    localVideoView.setEnableHardwareScaler(true);
+                                    localVideoView.setEnableHardwareScaler(false); // см. пояснение выше
                                     localVideoView.setMirror(true);
                                     localVideoView.setZOrderMediaOverlay(true);
                                     localVideoView.setVisibility(View.VISIBLE);

@@ -360,6 +360,12 @@ public class VideoParticipantsAdapter extends RecyclerView.Adapter<VideoParticip
                             container.getResources().getDisplayMetrics().heightPixels * 0.6f);
                 }
                 int своё = Math.max(1, высотаСетки - holder.usernameTextView.getHeight() - 16);
+                /* Высоту держим по форме самого кадра: иначе у широкого экрана
+                   с компьютера сверху и снизу зияют чёрные поля во всю плитку. */
+                Float форма = videoAspects.get(userId);
+                if (форма != null && форма > 0f) {
+                    своё = Math.max(1, Math.min(своё, Math.round(width / форма)));
+                }
                 ViewGroup.LayoutParams пар = container.getLayoutParams();
                 if (пар != null && пар.height != своё) {
                     пар.height = своё;
