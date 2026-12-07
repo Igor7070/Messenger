@@ -1572,8 +1572,12 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
                 peerConnections.current.delete(currentFrom);
               }
               /*
-               * Ушёл звонивший — разговору конец; ушёл последний
-               * собеседник — тоже.
+               * Разговору конец, только когда не осталось собеседников.
+               *
+               * Прежде конец наступал и когда уходил заводивший звонок:
+               * вышел Кензя — у Кензи2 и Кензи3 разговор обрывался, хотя
+               * они слышали друг друга и дальше. Заводивший звонок ничем
+               * не держит остальных: связь у всех со всеми напрямую.
                *
                * Прежде здесь сравнивали число со строкой: номер пришедшего
                * сигнала приводили к числу, а у заводившего звонок он лежит
@@ -1596,8 +1600,8 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
                   String(u.id) !== String(currentUserId) &&
                   !ушедшие.current.has(String(u.id))
               );
-              if (String(currentFrom) === String(initiator && initiator.id) || remaining.length === 0) {
-                  console.log('Ending call: initiator left or no participants remain');
+              if (remaining.length === 0) {
+                  console.log('Ending call: no participants remain');
                   endCall();
               } else {
                   console.log(`Keeping call active, remaining participants: ${remaining.length}`);
