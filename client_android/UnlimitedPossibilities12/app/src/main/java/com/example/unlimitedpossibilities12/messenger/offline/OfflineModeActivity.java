@@ -48,6 +48,8 @@ public class OfflineModeActivity extends AppCompatActivity {
 
     private boolean isAdvertising = false;
     private boolean isDiscovering = false;
+    private com.google.android.material.button.MaterialButton кнопкаВидимости;
+    private com.google.android.material.button.MaterialButton кнопкаПоиска;
 
     private static final int PICK_AVATAR_REQUEST = 1002;
 
@@ -162,8 +164,11 @@ public class OfflineModeActivity extends AppCompatActivity {
             }
         });
 
-        findViewById(R.id.btn_advertise).setOnClickListener(v -> toggleAdvertising());
-        findViewById(R.id.btn_discover).setOnClickListener(v -> toggleDiscovery());
+        кнопкаВидимости = findViewById(R.id.btn_advertise);
+        кнопкаПоиска = findViewById(R.id.btn_discover);
+        кнопкаВидимости.setOnClickListener(v -> toggleAdvertising());
+        кнопкаПоиска.setOnClickListener(v -> toggleDiscovery());
+        показатьСостояниеКнопок();
 
         offlineModeButton.setOnClickListener(v -> finish());
 
@@ -358,14 +363,36 @@ public class OfflineModeActivity extends AppCompatActivity {
         }
     }
 
+
+    /*
+     * По кнопке должно быть видно, работает она сейчас или нет.
+     *
+     * Оба дела — объявлять себя и искать других — включаются сами, едва
+     * откроешь экран, а кнопки их выключают. Прежде кнопка выглядела
+     * одинаково в обоих случаях, и нажавший «найти устройства» на деле
+     * останавливал поиск, не понимая, почему соседний телефон пропал.
+     */
+    private void показатьСостояниеКнопок() {
+        if (кнопкаВидимости != null) {
+            кнопкаВидимости.setText(isAdvertising ? "Visible ✓" : "Make me visible");
+            кнопкаВидимости.setAlpha(isAdvertising ? 1f : 0.55f);
+        }
+        if (кнопкаПоиска != null) {
+            кнопкаПоиска.setText(isDiscovering ? "Searching ✓" : "Find devices");
+            кнопкаПоиска.setAlpha(isDiscovering ? 1f : 0.55f);
+        }
+    }
+
     private void toggleAdvertising() {
         if (isAdvertising) {
             nearbyManager.stopAdvertising();
             isAdvertising = false;
+            показатьСостояниеКнопок();
             Toast.makeText(this, "Visibility stopped", Toast.LENGTH_SHORT).show();
         } else {
             nearbyManager.startAdvertising();
             isAdvertising = true;
+            показатьСостояниеКнопок();
             Toast.makeText(this, "Visible to nearby devices as " + offlinePreferences.getNickname(), Toast.LENGTH_SHORT).show();
         }
     }
@@ -374,10 +401,12 @@ public class OfflineModeActivity extends AppCompatActivity {
         if (isDiscovering) {
             nearbyManager.stopDiscovery();
             isDiscovering = false;
+            показатьСостояниеКнопок();
             Toast.makeText(this, "Search stopped", Toast.LENGTH_SHORT).show();
         } else {
             nearbyManager.startDiscovery();
             isDiscovering = true;
+            показатьСостояниеКнопок();
             Toast.makeText(this, "Searching for devices...", Toast.LENGTH_SHORT).show();
         }
     }
@@ -542,6 +571,7 @@ public class OfflineModeActivity extends AppCompatActivity {
         nearbyManager.startDiscovery();
         isAdvertising = true;
         isDiscovering = true;
+        показатьСостояниеКнопок();
     }
 
     private void onDeviceFound(String endpointId, String name) {
