@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Последняя своя реплика череды: правый нижний угол прямой -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#2A5F9E" />
+    <corners
+        android:topLeftRadius="12dp"
+        android:topRightRadius="12dp"
+        android:bottomLeftRadius="12dp"
+        android:bottomRightRadius="0dp" />
+</shape>

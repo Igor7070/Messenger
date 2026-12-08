@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Свой пузырь: тот же цвет и то же скругление, что в обычной переписке -->
+<!-- Свой пузырь в середине череды: скруглён со всех сторон -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
     <solid android:color="#2A5F9E" />
-    <corners android:radius="16dp" />
+    <corners android:radius="12dp" />
 </shape>

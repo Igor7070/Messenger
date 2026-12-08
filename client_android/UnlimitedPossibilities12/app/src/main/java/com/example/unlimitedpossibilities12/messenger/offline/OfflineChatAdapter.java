@@ -48,6 +48,25 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
     private Runnable updateSeekBarRunnable;
 
     /**
+     * Прямой уголок у последней реплики череды — как в обычной переписке:
+     * он будто указывает на говорящего. У своих прямым становится правый
+     * нижний угол, у чужих — левый; у всех остальных реплик углы круглые.
+     */
+    private void уголокЧереды(ViewHolder holder, OfflineMessage message, int position) {
+        boolean последняя = position + 1 >= messages.size()
+                || messages.get(position + 1).isMine() != message.isMine();
+        View пузырь = message.isMine() ? holder.outgoingBubble : holder.incomingBubble;
+        if (пузырь == null) return;
+        if (message.isMine()) {
+            пузырь.setBackgroundResource(последняя
+                    ? R.drawable.bg_message_outgoing_last : R.drawable.bg_message_outgoing);
+        } else {
+            пузырь.setBackgroundResource(последняя
+                    ? R.drawable.bg_message_incoming_last : R.drawable.bg_message_incoming);
+        }
+    }
+
+    /**
      * Доставка своего сообщения — значками, как в обычной переписке:
      * часики (ждёт встречи), одна галочка (ушло), две (получено).
      * Прежде это были знаки «⏳ ✓ ✓✓» прямо в строке времени, и
@@ -153,6 +172,7 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
             }
         }
 
+        уголокЧереды(holder, message, position);
         пометкаДоставки(holder, message);
         подвалРядом(holder, message.isMine());
 
