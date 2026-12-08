@@ -495,7 +495,7 @@ public class OfflineChatActivity extends AppCompatActivity
             OfflineMessage msg = new OfflineMessage(text, true);
 
             messages.add(msg);
-            chatAdapter.notifyItemInserted(messages.size() - 1);
+            показатьНовое();
             chatRecyclerView.scrollToPosition(messages.size() - 1);
 
             chatStorage.saveMessage(endpointId, msg);
@@ -589,7 +589,7 @@ public class OfflineChatActivity extends AppCompatActivity
         if (caption != null && !caption.isEmpty()) {
             OfflineMessage captionMsg = new OfflineMessage(caption, true);
             messages.add(captionMsg);
-            chatAdapter.notifyItemInserted(messages.size() - 1);
+            показатьНовое();
             chatRecyclerView.scrollToPosition(messages.size() - 1);
             chatStorage.saveMessage(endpointId, captionMsg);
 
@@ -606,7 +606,7 @@ public class OfflineChatActivity extends AppCompatActivity
 
         // 3. Добавляем файл в свой чат
         messages.add(fileMsg);
-        chatAdapter.notifyItemInserted(messages.size() - 1);
+        показатьНовое();
         chatRecyclerView.scrollToPosition(messages.size() - 1);
         chatStorage.saveMessage(endpointId, fileMsg);
 
@@ -694,6 +694,20 @@ public class OfflineChatActivity extends AppCompatActivity
             chatAdapter.notifyDataSetChanged();
             chatRecyclerView.scrollToPosition(messages.size() - 1);
         });
+    }
+
+    /**
+     * Новая реплика в ленте.
+     *
+     * Вместе с ней перерисовываем предыдущую: прямой уголок стоит у
+     * последней реплики череды, и у той, что была последней до сих пор,
+     * он теперь лишний. Прежде лента трогала только новую строку, и
+     * квадратных уголков набиралось подряд столько, сколько сообщений
+     * пришло с открытия экрана.
+     */
+    private void показатьНовое() {
+        chatAdapter.notifyItemInserted(messages.size() - 1);
+        if (messages.size() >= 2) chatAdapter.notifyItemChanged(messages.size() - 2);
     }
 
     private void loadChatHistory() {
@@ -798,7 +812,7 @@ public class OfflineChatActivity extends AppCompatActivity
             OfflineMessage msg = new OfflineMessage(text, false, messageId);
 
             messages.add(msg);
-            chatAdapter.notifyItemInserted(messages.size() - 1);
+            показатьНовое();
             chatRecyclerView.scrollToPosition(messages.size() - 1);
             chatStorage.saveMessage(endpointId, msg);
         });
@@ -844,7 +858,7 @@ public class OfflineChatActivity extends AppCompatActivity
             }
 
             messages.add(msg);
-            chatAdapter.notifyItemInserted(messages.size() - 1);
+            показатьНовое();
             chatRecyclerView.scrollToPosition(messages.size() - 1);
 
             chatStorage.saveMessage(endpointId, msg);
