@@ -152,6 +152,7 @@ public class OfflineChatActivity extends AppCompatActivity
         chatRecyclerView.setAdapter(chatAdapter);
 
         // 6. Теперь можно загружать историю (после создания адаптера!)
+        подтянутьПрежнююИсторию();
         loadChatHistory();
 
         // Глобальный listener сообщений
@@ -544,7 +545,14 @@ public class OfflineChatActivity extends AppCompatActivity
                 isConnected = now;
                 updateConnectionStatus(now);
                 if (now) nearbyManager.flushOutbox(); // связь появилась — отправить накопленное
+                if (now) подтянутьПрежнююИсторию();   // ключ устройства узнаём при соединении
             }
+            /*
+             * Историю могли перенести на наш номер соединения уже после
+             * того, как мы её прочли: переносит её экран офлайн-режима,
+             * и когда именно — нам знать неоткуда. Поэтому просто сверяемся.
+             */
+            сверитьсяСХранилищем();
             statusHandler.postDelayed(this, 2000);
         }
     };
@@ -637,6 +645,52 @@ public class OfflineChatActivity extends AppCompatActivity
         }
 
         return "File";
+    }
+
+    /**
+     * История лежит под endpointId, а его Nearby выдаёт заново при каждой
+     * встрече. Экран, открытый под свежим номером, показывал пустую
+     * переписку, хотя она есть — под прежним номером того же устройства.
+     * Сшиваем по ключу устройства, а для старых записей, у которых ключа
+     * ещё нет, — по имени; ровно так же это делает экран офлайн-режима.
+     */
+    private boolean подтянутьПрежнююИсторию() {
+        if (endpointId == null || isMeshChat()) return false;
+        if (!chatStorage.getMessages(endpointId).isEmpty()) return false;
+        String ключ = NearbyManager.peerIdOf(endpointId);
+        OfflineRecentChats недавние = new OfflineRecentChats(this);
+        for (OfflineRecentChats.RecentChat c : недавние.getRecentChats()) {
+            if (c.endpointId == null || c.endpointId.equals(endpointId)) continue;
+            if (com.example.unlimitedpossibilities12.messenger.offline.mesh.MeshNode.isVirtual(c.endpointId)) continue;
+            boolean поКлючу = ключ != null && ключ.equals(c.peerId);
+            boolean поИмени = c.peerId == null && userName != null && userName.equals(c.name);
+            if (!поКлючу && !поИмени) continue;
+            if (chatStorage.getMessages(c.endpointId).isEmpty()) continue;
+            chatStorage.mergeChat(c.endpointId, endpointId);
+            new OfflineOutbox(this).reassign(c.endpointId, endpointId);
+            недавние.replaceEndpoint(c.endpointId, endpointId, userName != null ? userName : c.name, ключ);
+            Log.d("OfflineChat", "Переписка нашлась под прежним номером " + c.endpointId);
+            return true;
+        }
+        return false;
+    }
+
+
+    /**
+     * Переписку под нас могли сшить со стороны (экран офлайн-режима
+     * переносит историю на новый номер соединения). Если в хранилище
+     * сообщений больше, чем на экране, — показываем их.
+     */
+    private void сверитьсяСХранилищем() {
+        if (endpointId == null || chatAdapter == null) return;
+        final List<OfflineMessage> вХранилище = chatStorage.getMessages(endpointId);
+        if (вХранилище.size() <= messages.size()) return;
+        runOnUiThread(() -> {
+            messages.clear();
+            messages.addAll(вХранилище);
+            chatAdapter.notifyDataSetChanged();
+            chatRecyclerView.scrollToPosition(messages.size() - 1);
+        });
     }
 
     private void loadChatHistory() {
@@ -864,6 +918,15 @@ public class OfflineChatActivity extends AppCompatActivity
         isConnected = true;
         updateConnectionStatus(true);
         nearbyManager.flushOutbox(); // отправить то, что ждало этого собеседника
+        /*
+         * Ключ устройства приходит при соединении — прежнюю переписку
+         * теперь видно. Сшить её мог и экран офлайн-режима, уже после
+         * того как мы прочли историю, поэтому сверяемся с хранилищем и
+         * сразу, и чуть погодя: кто успел первым — неважно.
+         */
+        подтянутьПрежнююИсторию();
+        сверитьсяСХранилищем();
+        statusHandler.postDelayed(this::сверитьсяСХранилищем, 1500);
     }
 
     private void updateConnectionStatus(boolean connected) {
@@ -884,6 +947,8 @@ public class OfflineChatActivity extends AppCompatActivity
         super.onResume();
         // Вернулись из звонка или свернутого состояния — приём сообщений снова наш
         if (chatListener != null) NearbyManager.setGlobalMessageListener(chatListener);
+        подтянутьПрежнююИсторию();
+        сверитьсяСХранилищем();
         statusHandler.removeCallbacks(statusTask);
         statusHandler.post(statusTask);
     }

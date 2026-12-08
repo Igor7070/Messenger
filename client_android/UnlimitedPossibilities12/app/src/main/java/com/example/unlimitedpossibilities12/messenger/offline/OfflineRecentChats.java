@@ -21,10 +21,24 @@ public class OfflineRecentChats {
     public void addRecentChat(String endpointId, String name) {
         List<RecentChat> chats = getRecentChats();
 
-        // Убираем дубликат, если есть
+        /*
+         * Ключ устройства нельзя терять при повторном открытии переписки.
+         * Прежде запись пересоздавалась с нуля, и ключ пропадал: после
+         * этого собеседник, появившийся под новым номером соединения (а
+         * Nearby выдаёт его заново каждую встречу), опознавался только по
+         * имени — стоило имя сменить, и переписка оставалась висеть под
+         * прежним номером, а на экране открывалась пустая.
+         */
+        String прежнийКлюч = null;
+        for (RecentChat c : chats) {
+            if (c.endpointId.equals(endpointId) && c.peerId != null) прежнийКлюч = c.peerId;
+        }
+
         chats.removeIf(chat -> chat.endpointId.equals(endpointId));
 
-        chats.add(0, new RecentChat(endpointId, name)); // Новый сверху
+        RecentChat свежая = new RecentChat(endpointId, name);
+        свежая.peerId = прежнийКлюч != null ? прежнийКлюч : NearbyManager.peerIdOf(endpointId);
+        chats.add(0, свежая); // Новый сверху
 
         // Ограничиваем до 20 последних
         if (chats.size() > 20) chats = chats.subList(0, 20);
