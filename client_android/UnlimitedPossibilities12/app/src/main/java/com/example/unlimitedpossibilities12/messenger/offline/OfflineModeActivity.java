@@ -433,20 +433,24 @@ public class OfflineModeActivity extends AppCompatActivity {
         adapter.notifyDataSetChanged();
         recentAdapter.notifyDataSetChanged();
         TextView пусто = findViewById(R.id.tv_nobody_near);
-        View заголовокРядом = findViewById(R.id.nearby_title);
         if (пусто == null) return;
-        /*
-         * Когда все найденные уже стоят в недавних, раздел «рядом» прячем
-         * целиком: иначе он уверял, что никого не нашёл, а человек в это
-         * время смотрел на собеседника строкой выше.
-         */
-        boolean прятатьРаздел = показываемые.isEmpty() && !foundDevices.isEmpty();
-        if (заголовокРядом != null) заголовокРядом.setVisibility(прятатьРаздел ? View.GONE : View.VISIBLE);
-        if (!показываемые.isEmpty() || прятатьРаздел) {
+        if (!показываемые.isEmpty()) {
             пусто.setVisibility(View.GONE);
             return;
         }
+        /*
+         * Раздел «рядом» не прячем никогда — он объясняет, почему пуст.
+         *
+         * Сперва он уверял, что никого не нашёл, пока собеседник стоял
+         * строкой выше, в недавних. Потом я спрятал раздел целиком — и
+         * стало ещё хуже: человек заходил в переписку, возвращался, а
+         * устройств на экране больше нет, будто их перестали искать.
+         */
         пусто.setVisibility(View.VISIBLE);
+        if (!foundDevices.isEmpty()) {
+            пусто.setText("Everyone nearby is already in your recent chats.");
+            return;
+        }
         пусто.setText(isDiscovering
                 ? "Looking for phones around…\nKeep Bluetooth on and let the other phone stay on this screen."
                 : "Search is off — tap “Find devices”.");
