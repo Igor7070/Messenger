@@ -92,13 +92,34 @@
             android:paddingHorizontal="16dp"
             android:paddingVertical="12dp">
 
-            <ImageView
-                android:id="@+id/iv_avatar"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:contentDescription="Avatar"
-                android:scaleType="centerCrop"
-                android:src="@drawable/default_avatar_offline" />
+            <!-- Снимок меняют прямо на кружке, как в своём профиле -->
+            <FrameLayout
+                android:layout_width="52dp"
+                android:layout_height="52dp">
+
+                <ImageView
+                    android:id="@+id/iv_avatar"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="Avatar"
+                    android:scaleType="centerCrop"
+                    android:src="@drawable/default_avatar_offline" />
+
+                <ImageView
+                    android:id="@+id/avatar_camera"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_gravity="bottom|end"
+                    android:background="@drawable/bg_header_button"
+                    android:clickable="true"
+                    android:contentDescription="Change photo"
+                    android:focusable="true"
+                    android:padding="4dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_camera_outline"
+                    app:tint="#E2E8F0" />
+            </FrameLayout>
 
             <LinearLayout
                 android:layout_width="0dp"

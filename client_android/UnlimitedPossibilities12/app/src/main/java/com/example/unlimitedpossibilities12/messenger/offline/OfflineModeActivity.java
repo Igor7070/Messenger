@@ -188,6 +188,8 @@ public class OfflineModeActivity extends AppCompatActivity {
         if (avatarImageView != null) {
             avatarImageView.setOnClickListener(v -> showChangeNicknameDialog());
         }
+        View значокКамеры = findViewById(R.id.avatar_camera);
+        if (значокКамеры != null) значокКамеры.setOnClickListener(v -> pickAvatar());
 
         checkAndRequestPermissions();
         loadRecentChats();
@@ -242,52 +244,47 @@ public class OfflineModeActivity extends AppCompatActivity {
         }
     }
 
+    /**
+     * Имя, которым тебя видят рядом.
+     *
+     * Прежде это было системное окно с тремя разноцветными кнопками, и
+     * снимок правился кнопкой «Upload avatar» внутри окна про имя.
+     * Теперь окно такое же, как правка имени в профиле, а снимок меняют
+     * с кружка на карточке.
+     */
     private void showChangeNicknameDialog() {
-        final android.widget.EditText input = new android.widget.EditText(this);
-        input.setText(offlinePreferences.getNickname());
-        input.setPadding(60, 40, 60, 40);
-        input.setTextColor(0xFFFFFFFF);
-        input.setHintTextColor(0xFF94A3B8);
-        input.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF334155));
+        View окно = getLayoutInflater().inflate(R.layout.dialog_offline_name, null, false);
+        final android.widget.EditText поле = окно.findViewById(R.id.offline_name_input);
+        String нынешнее = offlinePreferences.getNickname();
+        поле.setText(нынешнее);
+        поле.setSelection(нынешнее == null ? 0 : нынешнее.length());
 
-        androidx.appcompat.app.AlertDialog dialog = new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-                .setTitle("Your nickname")
-                .setView(input)
-                .setPositiveButton("Save nickname", (dialogInterface, which) -> {
-                    String newNick = input.getText().toString().trim();
-                    if (!newNick.isEmpty()) {
-                        offlinePreferences.setNickname(newNick);
-                        nearbyManager.setUserNickname(newNick);
-                        updateNicknameDisplay();
-                        Toast.makeText(this, "Nickname updated", Toast.LENGTH_SHORT).show();
-
-                        if (isAdvertising) {
-                            nearbyManager.stopAdvertising();
-                            nearbyManager.startAdvertising();
-                        }
-                    }
-                })
-                .setNeutralButton("Upload avatar", (dialogInterface, which) -> pickAvatar())
-                .setNegativeButton("Cancel", null)
-                .create();
-
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawableResource(R.drawable.dialog_dark_background);
+        androidx.appcompat.app.AlertDialog окошко =
+                new androidx.appcompat.app.AlertDialog.Builder(this).setView(окно).create();
+        if (окошко.getWindow() != null) {
+            окошко.getWindow().setBackgroundDrawable(
+                    new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+            окошко.getWindow().setSoftInputMode(
+                    android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
         }
 
-        dialog.setOnShowListener(dialogInterface -> {
-            TextView titleView = dialog.findViewById(androidx.appcompat.R.id.alertTitle);
-            if (titleView != null) titleView.setTextColor(0xFFFFFFFF);
-
-            dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE)
-                    .setTextColor(0xFF4ADE80);
-            dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL)
-                    .setTextColor(0xFF60A5FA);
-            dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEGATIVE)
-                    .setTextColor(0xFF94A3B8);
+        окно.findViewById(R.id.offline_name_cancel).setOnClickListener(v -> окошко.dismiss());
+        окно.findViewById(R.id.offline_name_save).setOnClickListener(v -> {
+            String новое = поле.getText().toString().trim();
+            окошко.dismiss();
+            if (новое.isEmpty()) return;
+            offlinePreferences.setNickname(новое);
+            nearbyManager.setUserNickname(новое);
+            updateNicknameDisplay();
+            updateAvatarDisplay();
+            if (isAdvertising) {
+                nearbyManager.stopAdvertising();
+                nearbyManager.startAdvertising();
+            }
         });
 
-        dialog.show();
+        окошко.show();
+        поле.requestFocus();
     }
 
     private void pickAvatar() {
