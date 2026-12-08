@@ -448,11 +448,11 @@ public class OfflineModeActivity extends AppCompatActivity {
          */
         пусто.setVisibility(View.VISIBLE);
         if (!foundDevices.isEmpty()) {
-            пусто.setText("Everyone nearby is already in your recent chats.");
+            пусто.setText("No new phones around — everyone nearby is already in your chats.");
             return;
         }
         пусто.setText(isDiscovering
-                ? "Looking for phones around…\nKeep Bluetooth on and let the other phone stay on this screen."
+                ? "Looking for new phones around…\nKeep Bluetooth on and let the other phone stay on this screen."
                 : "Search is off — tap “Find devices”.");
     }
 
@@ -471,12 +471,8 @@ public class OfflineModeActivity extends AppCompatActivity {
                     ? "Others nearby can see you"
                     : "Hidden from others");
         }
-        TextView пусто = findViewById(R.id.tv_nobody_near);
-        if (пусто != null && пусто.getVisibility() == View.VISIBLE) {
-            пусто.setText(isDiscovering
-                    ? "Looking for phones around…\nKeep Bluetooth on and let the other phone stay on this screen."
-                    : "Search is off — tap “Find devices”.");
-        }
+        /* Слова на пустом месте зависят от того же — пересчитываем их там же */
+        обновитьСписки();
     }
 
     private void toggleAdvertising() {

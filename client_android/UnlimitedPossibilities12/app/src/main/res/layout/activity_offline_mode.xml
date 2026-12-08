@@ -160,7 +160,7 @@
     <TextView
         android:id="@+id/nearby_title"
         style="@style/SettingsSectionTitle"
-        android:text="Nearby devices" />
+        android:text="New devices nearby" />
 
     <FrameLayout
         android:id="@+id/nearby_box"
