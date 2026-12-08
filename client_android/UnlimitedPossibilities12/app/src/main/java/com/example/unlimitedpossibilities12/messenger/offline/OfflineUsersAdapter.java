@@ -52,15 +52,27 @@ public class OfflineUsersAdapter extends RecyclerView.Adapter<OfflineUsersAdapte
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         NearbyUser user = users.get(position);
 
-        holder.nameTextView.setText(user.getName());
-
-        // Сокращённый Endpoint ID
-        String endpointId = user.getEndpointId();
-        String shortId = endpointId.length() > 8
-                ? endpointId.substring(0, 8) + "..."
-                : endpointId;
-
-        holder.endpointTextView.setText("ID: " + shortId);
+        /*
+         * Под именем — человеческая подпись, а не технический номер.
+         *
+         * Прежде там стоял «ID: 53Z8» — для человека это пустой набор
+         * знаков. Теперь говорим то, что ему важно: телефон рядом или
+         * до него достают через чужой телефон.
+         */
+        String имя = user.getName();
+        int черезСеть = имя.indexOf("via mesh");
+        if (черезСеть >= 0) {
+            String хвост = имя.substring(черезСеть);
+            String прыжки = хвост.replaceAll("[^0-9]", "");
+            holder.nameTextView.setText(имя.substring(0, черезСеть).replaceAll("[\\s·]+$", ""));
+            holder.endpointTextView.setText(
+                    прыжки.isEmpty() || "1".equals(прыжки)
+                            ? "Through another phone"
+                            : "Through " + прыжки + " phones");
+        } else {
+            holder.nameTextView.setText(имя);
+            holder.endpointTextView.setText("Nearby");
+        }
 
         // === ЗАГРУЗКА АВАТАРА ===
         loadAvatarIntoView(holder, user);

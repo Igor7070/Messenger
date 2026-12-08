@@ -40,6 +40,8 @@ public class OfflineModeActivity extends AppCompatActivity {
     private RecyclerView recyclerView;
     private OfflineUsersAdapter adapter;
     private final List<NearbyUser> foundDevices = new ArrayList<>();
+    /* Что показываем в «рядом»: найденные за вычетом тех, кто уже в недавних */
+    private final List<NearbyUser> показываемые = new ArrayList<>();
 
     // Список недавних чатов
     private RecyclerView recentChatsRecyclerView;
@@ -63,7 +65,7 @@ public class OfflineModeActivity extends AppCompatActivity {
         getSupportActionBar().setDisplayShowTitleEnabled(false);
 
         TextView title = findViewById(R.id.toolbar_title);
-        title.setText("Messenger UP12");
+        title.setText("Offline mode");
 
         offlineModeButton = findViewById(R.id.offline_mode_button);
         nicknameTextView = findViewById(R.id.tv_nickname);
@@ -72,7 +74,7 @@ public class OfflineModeActivity extends AppCompatActivity {
         // RecyclerView
         recyclerView = findViewById(R.id.offline_users_recycler);
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
-        adapter = new OfflineUsersAdapter(foundDevices, this::onDeviceClicked, avatarStorage);
+        adapter = new OfflineUsersAdapter(показываемые, this::onDeviceClicked, avatarStorage);
         recyclerView.setAdapter(adapter);
 
         recentChatsRecyclerView = findViewById(R.id.recent_chats_recycler);
@@ -80,6 +82,10 @@ public class OfflineModeActivity extends AppCompatActivity {
         recentAdapter = new OfflineRecentChatsAdapter(recentChatList, new OfflineRecentChatsAdapter.OnRecentChatClickListener() {
             @Override public void onRecentChatClick(OfflineRecentChats.RecentChat chat) { onRecentChatClicked(chat); }
             @Override public void onRecentChatLongClick(OfflineRecentChats.RecentChat chat) { showRecentChatMenu(chat); }
+        });
+        recentAdapter.знатьПроДосягаемость(чат -> {
+            for (NearbyUser кто : foundDevices) if (тотЖе(кто, чат)) return true;
+            return false;
         });
         recentChatsRecyclerView.setAdapter(recentAdapter);
 
@@ -191,7 +197,7 @@ public class OfflineModeActivity extends AppCompatActivity {
         for (NearbyUser user : foundDevices) {
             if (user.getEndpointId().equals(endpointId)) {
                 user.setAvatarUri(avatarUri);
-                adapter.notifyDataSetChanged();
+                обновитьСписки();
                 return;
             }
         }
@@ -298,6 +304,7 @@ public class OfflineModeActivity extends AppCompatActivity {
 
         boolean hasRecent = !recentChatList.isEmpty();
         findViewById(R.id.recent_chats_section).setVisibility(hasRecent ? View.VISIBLE : View.GONE);
+        обновитьСписки();
     }
 
     /** Долгое нажатие на недавний чат: убрать из списка или удалить вместе с историей. */
@@ -372,6 +379,62 @@ public class OfflineModeActivity extends AppCompatActivity {
      * одинаково в обоих случаях, и нажавший «найти устройства» на деле
      * останавливал поиск, не понимая, почему соседний телефон пропал.
      */
+
+    /*
+     * Списки и слова на пустом месте пересчитываем вместе.
+     *
+     * Прежде пустой список был просто серым прямоугольником: человек не
+     * понимал, ищет телефон кого-то или уже перестал. И строки недавних
+     * не знали, что собеседник только что появился рядом.
+     */
+
+    /** Тот же ли это человек, что и запись в недавних. */
+    private boolean тотЖе(NearbyUser кто, OfflineRecentChats.RecentChat чат) {
+        if (кто.getEndpointId().equals(чат.endpointId)) return true;
+        String имя = кто.getName();
+        int мост = имя.indexOf("via mesh");
+        if (мост >= 0) имя = имя.substring(0, мост).replaceAll("[\\s·]+$", "");
+        return имя.equals(чат.name);
+    }
+
+    private boolean средиНедавних(NearbyUser кто) {
+        for (OfflineRecentChats.RecentChat чат : recentChatList) if (тотЖе(кто, чат)) return true;
+        return false;
+    }
+
+    private void обновитьСписки() {
+        /*
+         * Один и тот же человек не должен стоять в двух списках сразу.
+         *
+         * Прежде найденный рядом собеседник, с которым уже говорили,
+         * показывался и в «недавних», и в «рядом» — двумя одинаковыми
+         * строками подряд. Теперь он остаётся в «недавних», где под
+         * именем и написано, что он рядом.
+         */
+        показываемые.clear();
+        for (NearbyUser кто : foundDevices) if (!средиНедавних(кто)) показываемые.add(кто);
+        adapter.notifyDataSetChanged();
+        recentAdapter.notifyDataSetChanged();
+        TextView пусто = findViewById(R.id.tv_nobody_near);
+        View заголовокРядом = findViewById(R.id.nearby_title);
+        if (пусто == null) return;
+        /*
+         * Когда все найденные уже стоят в недавних, раздел «рядом» прячем
+         * целиком: иначе он уверял, что никого не нашёл, а человек в это
+         * время смотрел на собеседника строкой выше.
+         */
+        boolean прятатьРаздел = показываемые.isEmpty() && !foundDevices.isEmpty();
+        if (заголовокРядом != null) заголовокРядом.setVisibility(прятатьРаздел ? View.GONE : View.VISIBLE);
+        if (!показываемые.isEmpty() || прятатьРаздел) {
+            пусто.setVisibility(View.GONE);
+            return;
+        }
+        пусто.setVisibility(View.VISIBLE);
+        пусто.setText(isDiscovering
+                ? "Looking for phones around…\nKeep Bluetooth on and let the other phone stay on this screen."
+                : "Search is off — tap “Find devices”.");
+    }
+
     private void показатьСостояниеКнопок() {
         if (кнопкаВидимости != null) {
             кнопкаВидимости.setText(isAdvertising ? "Visible ✓" : "Make me visible");
@@ -380,6 +443,18 @@ public class OfflineModeActivity extends AppCompatActivity {
         if (кнопкаПоиска != null) {
             кнопкаПоиска.setText(isDiscovering ? "Searching ✓" : "Find devices");
             кнопкаПоиска.setAlpha(isDiscovering ? 1f : 0.55f);
+        }
+        TextView своёСостояние = findViewById(R.id.tv_my_state);
+        if (своёСостояние != null) {
+            своёСостояние.setText(isAdvertising
+                    ? "Others nearby can see you"
+                    : "Hidden from others");
+        }
+        TextView пусто = findViewById(R.id.tv_nobody_near);
+        if (пусто != null && пусто.getVisibility() == View.VISIBLE) {
+            пусто.setText(isDiscovering
+                    ? "Looking for phones around…\nKeep Bluetooth on and let the other phone stay on this screen."
+                    : "Search is off — tap “Find devices”.");
         }
     }
 
@@ -480,7 +555,7 @@ public class OfflineModeActivity extends AppCompatActivity {
             // устройства найдутся заново уже в новом режиме)
             nearbyManager.restartWithCurrentStrategy(isAdvertising, isDiscovering);
             foundDevices.clear();
-            adapter.notifyDataSetChanged();
+            обновитьСписки();
             startMeshSync();
             updateMeshIconTint();
             Toast.makeText(this, on ? "Mesh relay on (beta)" : "Mesh relay off", Toast.LENGTH_SHORT).show();
@@ -550,7 +625,7 @@ public class OfflineModeActivity extends AppCompatActivity {
                 }
             }
         }
-        if (changed) adapter.notifyDataSetChanged();
+        if (changed) обновитьСписки();
     }
 
     @Override
@@ -584,7 +659,7 @@ public class OfflineModeActivity extends AppCompatActivity {
                     if (savedAvatar != null) {
                         user.setAvatarUri(savedAvatar);
                     }
-                    adapter.notifyDataSetChanged();
+                    обновитьСписки();
                     return;
                 }
             }
@@ -598,7 +673,7 @@ public class OfflineModeActivity extends AppCompatActivity {
             }
 
             foundDevices.add(newUser);
-            adapter.notifyDataSetChanged();
+            обновитьСписки();
         });
     }
 

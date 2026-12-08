@@ -1,200 +1,222 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!--
+  Офлайн-режим: кто рядом и с кем уже говорили.
+
+  Прежде экран жил по старому образцу: в шапке стояло название
+  приложения, а имя экрана повторялось ниже огромными буквами по
+  центру; оба списка лежали в серых коробках постоянной высоты, и одна
+  строка болталась там, где помещается пять; человек в «недавних» и тот
+  же человек в «рядом» выглядели по-разному. Теперь шапка, заголовки
+  разделов, карточки и строки — те же, что на остальных экранах.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#0F172A">
+    android:background="#0F172A"
+    android:orientation="vertical">
 
-    <LinearLayout
+    <androidx.appcompat.widget.Toolbar
+        android:id="@+id/toolbar"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="vertical">
+        android:layout_height="?attr/actionBarSize"
+        android:background="#1E2A44"
+        android:paddingEnd="8dp"
+        app:contentInsetStart="0dp"
+        app:contentInsetEnd="0dp">
 
-        <!-- Toolbar -->
-        <androidx.appcompat.widget.Toolbar
-            android:id="@+id/toolbar"
-            android:layout_width="match_parent"
-            android:layout_height="?attr/actionBarSize"
-            android:background="#1E2A44"
-            android:paddingEnd="2dp"
-            app:contentInsetStart="0dp"
-            app:contentInsetEnd="0dp">
-
-            <TextView
-                android:id="@+id/toolbar_title"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Messenger UP12"
-                android:textSize="20sp"
-                android:textStyle="bold"
-                android:textColor="#E2E8F0"
-                android:layout_gravity="center" />
-
-            <!-- Настройки mesh — по запросу, экран не занимает -->
-            <ImageView
-                android:id="@+id/mesh_settings_button"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:layout_gravity="end|center_vertical"
-                android:layout_marginEnd="38dp"
-                android:src="@drawable/ic_mesh"
-                android:padding="7dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:clickable="true"
-                android:focusable="true"
-                android:contentDescription="Mesh relay settings"
-                android:tint="#94A3B8" />
-
-            <ImageView
-                android:id="@+id/offline_mode_button"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:layout_gravity="end|center_vertical"
-                android:src="@drawable/ic_offline_mode_active"
-                android:padding="6dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:clickable="true"
-                android:focusable="true"
-                android:contentDescription="Offline mode"
-                android:tint="#60A5FA" />
-        </androidx.appcompat.widget.Toolbar>
-
-        <!-- Основной контент -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:orientation="vertical"
-            android:padding="16dp">
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-            <!-- Блок никнейма + аватар (кликабельный) -->
-            <LinearLayout
-                android:id="@+id/nickname_container"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:background="?attr/selectableItemBackground"
-                android:padding="8dp"
-                android:layout_marginBottom="20dp"
+            <ImageView
+                android:id="@+id/offline_mode_button"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginStart="8dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
                 android:clickable="true"
-                android:focusable="true">
+                android:contentDescription="Back"
+                android:focusable="true"
+                android:padding="8dp"
+                android:src="@drawable/ic_arrow_back"
+                app:tint="#E2E8F0" />
 
-                <ImageView
-                    android:id="@+id/iv_avatar"
-                    android:layout_width="52dp"
-                    android:layout_height="52dp"
-                    android:scaleType="centerCrop"
-                    android:src="@drawable/default_avatar_offline"
-                    android:contentDescription="Avatar" />
+            <TextView
+                android:id="@+id/toolbar_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:text="Offline mode"
+                android:textColor="#E2E8F0"
+                android:textSize="21sp"
+                android:textStyle="bold" />
+
+            <ImageView
+                android:id="@+id/mesh_settings_button"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:contentDescription="Mesh relay settings"
+                android:focusable="true"
+                android:padding="8dp"
+                android:src="@drawable/ic_mesh"
+                app:tint="#94A3B8" />
+        </LinearLayout>
+    </androidx.appcompat.widget.Toolbar>
+
+    <!-- Своё имя: та же карточка, что и сведения в профиле -->
+    <androidx.cardview.widget.CardView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="16dp"
+        app:cardBackgroundColor="#172033"
+        app:cardCornerRadius="16dp"
+        app:cardElevation="0dp">
+
+        <LinearLayout
+            android:id="@+id/nickname_container"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:minHeight="64dp"
+            android:orientation="horizontal"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="12dp">
+
+            <ImageView
+                android:id="@+id/iv_avatar"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="Avatar"
+                android:scaleType="centerCrop"
+                android:src="@drawable/default_avatar_offline" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="14dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
 
                 <TextView
                     android:id="@+id/tv_nickname"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="Your name"
-                    android:textSize="18sp"
-                    android:textStyle="bold"
-                    android:textColor="#60A5FA"
-                    android:layout_marginStart="12dp"
-                    android:drawableEnd="@drawable/ic_edit"
-                    android:drawablePadding="8dp"
-                    android:gravity="center_vertical" />
-
-            </LinearLayout>
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Offline mode"
-                android:textSize="28sp"
-                android:textStyle="bold"
-                android:textColor="#E2E8F0"
-                android:gravity="center"
-                android:layout_marginBottom="20dp"/>
-
-            <!-- Недавние чаты -->
-            <LinearLayout
-                android:id="@+id/recent_chats_section"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:visibility="gone">
+                    android:textColor="#E2E8F0"
+                    android:textSize="17sp"
+                    android:textStyle="bold" />
 
                 <TextView
+                    android:id="@+id/tv_my_state"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Recent chats"
-                    android:textSize="18sp"
+                    android:layout_marginTop="2dp"
+                    android:text="This is how others see you"
                     android:textColor="#94A3B8"
-                    android:layout_marginBottom="8dp"/>
-
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/recent_chats_recycler"
-                    android:layout_width="match_parent"
-                    android:layout_height="180dp"
-                    android:background="#1E2937"
-                    android:padding="8dp"
-                    android:clipToPadding="false"
-                    android:nestedScrollingEnabled="true"
-                    android:scrollbars="vertical"/>
+                    android:textSize="13sp" />
             </LinearLayout>
 
-            <!-- Разделитель -->
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:background="#334155"
-                android:layout_marginVertical="16dp"/>
-
-            <!-- Устройства рядом -->
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Nearby devices"
-                android:textSize="18sp"
-                android:textColor="#94A3B8"
-                android:layout_marginBottom="12dp"/>
-
-            <!-- Список найденных устройств -->
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/offline_users_recycler"
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1"
-                android:background="#1E2937"
-                android:padding="8dp"
-                android:clipToPadding="false"/>
-
-            <!-- Кнопки управления -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:layout_marginTop="16dp"
-                android:gravity="center">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btn_advertise"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="Make me visible"
-                    app:cornerRadius="12dp"
-                    android:layout_marginEnd="8dp"
-                    style="@style/Widget.Material3.Button.TonalButton" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btn_discover"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="Find devices"
-                    app:cornerRadius="12dp"
-                    android:layout_marginStart="8dp" />
-
-            </LinearLayout>
-
-
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:contentDescription="Change name"
+                android:src="@drawable/ic_edit"
+                app:tint="#94A3B8" />
         </LinearLayout>
+    </androidx.cardview.widget.CardView>
+
+    <!-- Недавние переписки -->
+    <LinearLayout
+        android:id="@+id/recent_chats_section"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView
+            style="@style/SettingsSectionTitle"
+            android:text="Recent chats" />
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/recent_chats_recycler"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:maxHeight="220dp"
+            android:nestedScrollingEnabled="true"
+            android:scrollbars="vertical" />
     </LinearLayout>
-</FrameLayout>
+
+    <!-- Кто рядом -->
+    <TextView
+        android:id="@+id/nearby_title"
+        style="@style/SettingsSectionTitle"
+        android:text="Nearby devices" />
+
+    <FrameLayout
+        android:id="@+id/nearby_box"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/offline_users_recycler"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingBottom="8dp" />
+
+        <TextView
+            android:id="@+id/tv_nobody_near"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center"
+            android:lineSpacingExtra="4dp"
+            android:paddingHorizontal="40dp"
+            android:text="Looking for phones around…"
+            android:textColor="#94A3B8"
+            android:textSize="15sp"
+            android:visibility="gone" />
+    </FrameLayout>
+
+    <!-- Два дела: объявлять себя и искать других. Вес у кнопок одинаковый -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="16dp">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_advertise"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:layout_weight="1"
+            android:text="Make me visible"
+            app:cornerRadius="12dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_discover"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:text="Find devices"
+            app:cornerRadius="12dp" />
+    </LinearLayout>
+</LinearLayout>

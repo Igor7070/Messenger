@@ -23,9 +23,20 @@ public class OfflineRecentChatsAdapter extends RecyclerView.Adapter<OfflineRecen
         default void onRecentChatLongClick(OfflineRecentChats.RecentChat chat) {}
     }
 
+    /** Умеет сказать, достаём ли мы сейчас до этого человека. */
+    public interface Досягаемость {
+        boolean рядомЛи(OfflineRecentChats.RecentChat чат);
+    }
+
+    private Досягаемость досягаемость;
+
     public OfflineRecentChatsAdapter(List<OfflineRecentChats.RecentChat> chats, OnRecentChatClickListener listener) {
         this.chats = chats;
         this.listener = listener;
+    }
+
+    public void знатьПроДосягаемость(Досягаемость кто) {
+        this.досягаемость = кто;
     }
 
     @NonNull
@@ -40,6 +51,18 @@ public class OfflineRecentChatsAdapter extends RecyclerView.Adapter<OfflineRecen
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         OfflineRecentChats.RecentChat chat = chats.get(position);
         holder.nameText.setText(chat.name);
+        /*
+         * Под именем — есть ли с кем говорить прямо сейчас.
+         *
+         * Прежде строка молчала, и человек жал на запись, не зная,
+         * рядом ли собеседник: если его нет, остаётся только ждать
+         * отказа в соединении.
+         */
+        if (holder.stateText != null) {
+            boolean рядом = досягаемость != null && досягаемость.рядомЛи(chat);
+            holder.stateText.setText(рядом ? "Nearby" : "Out of range");
+            holder.stateText.setTextColor(рядом ? 0xFF67E8F9 : 0xFF94A3B8);
+        }
         holder.itemView.setOnClickListener(v -> listener.onRecentChatClick(chat));
         holder.itemView.setOnLongClickListener(v -> { listener.onRecentChatLongClick(chat); return true; });
     }
@@ -51,10 +74,12 @@ public class OfflineRecentChatsAdapter extends RecyclerView.Adapter<OfflineRecen
 
     static class ViewHolder extends RecyclerView.ViewHolder {
         TextView nameText;
+        TextView stateText;
 
         ViewHolder(View itemView) {
             super(itemView);
             nameText = itemView.findViewById(R.id.recent_chat_name);
+            stateText = itemView.findViewById(R.id.recent_chat_state);
         }
     }
 }
