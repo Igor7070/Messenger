@@ -25,6 +25,10 @@ import com.example.unlimitedpossibilities12.messenger.LocalTranslationBinder;
 import com.example.unlimitedpossibilities12.messenger.SecretText;
 
 import java.text.SimpleDateFormat;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -46,6 +50,78 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
     private Uri currentlyPlayingUri = null;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Runnable updateSeekBarRunnable;
+
+    private static final DateTimeFormatter ДЕНЬ_ЭТОГО_ГОДА =
+            DateTimeFormatter.ofPattern("d MMMM", Locale.ENGLISH);
+    private static final DateTimeFormatter ДЕНЬ_С_ГОДОМ =
+            DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH);
+
+    /**
+     * Просветы между репликами — как в обычной переписке.
+     *
+     * Подряд идущие от одного стоят почти вплотную (2dp), при смене
+     * говорящего просвет больше (10dp): так видно, где кончилась одна
+     * череда и началась другая. Половину просвета держит верхняя
+     * строка, половину нижняя. Прежде в офлайне у всех был один и тот
+     * же отступ, и череды сливались.
+     */
+    private void развестиСтроки(View строка, int место) {
+        if (строка == null || место < 0 || место >= messages.size()) return;
+        boolean тотЖеСверху = место > 0
+                && messages.get(место - 1).isMine() == messages.get(место).isMine();
+        boolean тотЖеСнизу = место + 1 < messages.size()
+                && messages.get(место + 1).isMine() == messages.get(место).isMine();
+        float плотность = строка.getResources().getDisplayMetrics().density;
+        int сверху = Math.round((тотЖеСверху ? 1 : 5) * плотность);
+        int снизу = Math.round((тотЖеСнизу ? 1 : 5) * плотность);
+        if (строка.getPaddingTop() != сверху || строка.getPaddingBottom() != снизу) {
+            строка.setPadding(строка.getPaddingLeft(), сверху, строка.getPaddingRight(), снизу);
+        }
+    }
+
+    /** День реплики по часам этого телефона или null, если метки нет. */
+    private LocalDate деньРеплики(int место) {
+        if (место < 0 || место >= messages.size()) return null;
+        long метка = messages.get(место).getTimestamp();
+        if (метка <= 0) return null;
+        return Instant.ofEpochMilli(метка).atZone(ZoneId.systemDefault()).toLocalDate();
+    }
+
+    /** Плашка с датой — над первой репликой дня, и отступ под ней. */
+    private void плашкаДня(ViewHolder holder, int место) {
+        TextView плашка = holder.daySeparator;
+        if (плашка == null) return;
+        LocalDate мой = деньРеплики(место);
+        LocalDate прежний = место > 0 ? деньРеплики(место - 1) : null;
+        if (мой == null || мой.equals(прежний)) {
+            плашка.setVisibility(View.GONE);
+        } else {
+            LocalDate нынче = LocalDate.now();
+            String подпись;
+            if (мой.equals(нынче)) подпись = "Today";
+            else if (мой.equals(нынче.minusDays(1))) подпись = "Yesterday";
+            else подпись = мой.format(мой.getYear() == нынче.getYear() ? ДЕНЬ_ЭТОГО_ГОДА : ДЕНЬ_С_ГОДОМ);
+            плашка.setText(подпись);
+            плашка.setVisibility(View.VISIBLE);
+        }
+        отступПодДатой(holder, плашка.getVisibility() == View.VISIBLE);
+    }
+
+    /** Под плашкой отступ задаёт сам пузырь: её нижнее поле тут никто не слушает. */
+    private void отступПодДатой(ViewHolder holder, boolean естьПлашка) {
+        float плотность = holder.itemView.getResources().getDisplayMetrics().density;
+        int отступ = естьПлашка ? Math.round(10 * плотность) : 0;
+        View[] пузыри = { holder.outgoingBubble, holder.incomingBubble };
+        for (View пузырь : пузыри) {
+            if (пузырь == null) continue;
+            if (!(пузырь.getLayoutParams() instanceof ViewGroup.MarginLayoutParams)) continue;
+            ViewGroup.MarginLayoutParams мера = (ViewGroup.MarginLayoutParams) пузырь.getLayoutParams();
+            if (мера.topMargin != отступ) {
+                мера.topMargin = отступ;
+                пузырь.setLayoutParams(мера);
+            }
+        }
+    }
 
     /**
      * Прямой уголок у последней реплики череды — как в обычной переписке:
@@ -175,6 +251,8 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
         уголокЧереды(holder, message, position);
         пометкаДоставки(holder, message);
         подвалРядом(holder, message.isMine());
+        развестиСтроки(holder.itemView, position);
+        плашкаДня(holder, position);
 
         // Долгое нажатие
         holder.itemView.setOnLongClickListener(v -> {
@@ -412,6 +490,7 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
     static class ViewHolder extends RecyclerView.ViewHolder {
         // ... твой текущий ViewHolder без изменений ...
         View outgoingBubble, incomingBubble;
+        TextView daySeparator;                 // плашка с датой над первой репликой дня
         View outgoingColumn, incomingColumn;   // содержимое пузыря
         View outgoingFooter, incomingFooter;   // время и галочки накладкой
 
@@ -431,6 +510,7 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
             super(itemView);
             outgoingBubble = itemView.findViewById(R.id.bubble_outgoing);
             incomingBubble = itemView.findViewById(R.id.bubble_incoming);
+            daySeparator = itemView.findViewById(R.id.day_separator);
             outgoingColumn = itemView.findViewById(R.id.outgoing_column);
             incomingColumn = itemView.findViewById(R.id.incoming_column);
             outgoingFooter = itemView.findViewById(R.id.footer_out);

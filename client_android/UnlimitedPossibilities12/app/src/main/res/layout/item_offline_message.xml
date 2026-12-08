@@ -15,8 +15,28 @@
     android:layout_height="wrap_content"
     android:paddingStart="8dp"
     android:paddingEnd="8dp"
-    android:paddingTop="3dp"
-    android:paddingBottom="3dp">
+    android:paddingTop="5dp"
+    android:paddingBottom="5dp">
+
+    <!--
+      Плашка с датой: стоит один раз над первой репликой дня, как в
+      обычной переписке. Прежде в офлайне даты не было вовсе — только
+      часы у каждой реплики, и вчерашняя беседа ничем не отличалась от
+      сегодняшней.
+    -->
+    <TextView
+        android:id="@+id/day_separator"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="3dp"
+        android:background="@drawable/day_separator_background"
+        android:textSize="12sp"
+        android:textColor="#94A3B8"
+        android:visibility="gone"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
 
     <!-- ==================== ВХОДЯЩЕЕ СООБЩЕНИЕ ==================== -->
     <FrameLayout
@@ -24,9 +44,12 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:background="@drawable/bg_message_incoming"
+        android:layout_marginStart="5dp"
+        android:layout_marginEnd="64dp"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintWidth_max="300dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/day_separator"
+        app:layout_constrainedWidth="true"
         app:layout_constraintHorizontal_bias="0.0">
 
         <LinearLayout
@@ -144,9 +167,12 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:background="@drawable/bg_message_outgoing"
+        android:layout_marginStart="64dp"
+        android:layout_marginEnd="5dp"
+        app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintWidth_max="300dp"
+        app:layout_constraintTop_toBottomOf="@id/day_separator"
+        app:layout_constrainedWidth="true"
         app:layout_constraintHorizontal_bias="1.0">
 
         <LinearLayout
