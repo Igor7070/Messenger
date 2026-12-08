@@ -659,7 +659,8 @@ public class OfflineChatActivity extends AppCompatActivity
         if (!chatStorage.getMessages(endpointId).isEmpty()) return false;
         String ключ = NearbyManager.peerIdOf(endpointId);
         OfflineRecentChats недавние = new OfflineRecentChats(this);
-        for (OfflineRecentChats.RecentChat c : недавние.getRecentChats()) {
+        boolean нашлось = false;
+        for (OfflineRecentChats.RecentChat c : new java.util.ArrayList<>(недавние.getRecentChats())) {
             if (c.endpointId == null || c.endpointId.equals(endpointId)) continue;
             if (com.example.unlimitedpossibilities12.messenger.offline.mesh.MeshNode.isVirtual(c.endpointId)) continue;
             boolean поКлючу = ключ != null && ключ.equals(c.peerId);
@@ -670,9 +671,11 @@ public class OfflineChatActivity extends AppCompatActivity
             new OfflineOutbox(this).reassign(c.endpointId, endpointId);
             недавние.replaceEndpoint(c.endpointId, endpointId, userName != null ? userName : c.name, ключ);
             Log.d("OfflineChat", "Переписка нашлась под прежним номером " + c.endpointId);
-            return true;
+            нашлось = true;
+            // не останавливаемся: у одного устройства могло остаться несколько
+            // брошенных записей — с прежних встреч и с прежних имён
         }
-        return false;
+        return нашлось;
     }
 
 
