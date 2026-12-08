@@ -58,6 +58,13 @@ public class OfflineRecentChatsAdapter extends RecyclerView.Adapter<OfflineRecen
          * рядом ли собеседник: если его нет, остаётся только ждать
          * отказа в соединении.
          */
+        if (holder.avatar != null) {
+            /* Кружок с буквой — такой же, как в списке найденных рядом */
+            String имя = chat.name == null ? "" : chat.name.trim();
+            String буква = имя.isEmpty() ? "?" : имя.substring(0, 1).toUpperCase();
+            holder.avatar.setImageDrawable(
+                    new com.example.unlimitedpossibilities12.messenger.LetterAvatarDrawable(буква));
+        }
         if (holder.stateText != null) {
             boolean рядом = досягаемость != null && досягаемость.рядомЛи(chat);
             holder.stateText.setText(рядом ? "Nearby" : "Out of range");
@@ -75,11 +82,13 @@ public class OfflineRecentChatsAdapter extends RecyclerView.Adapter<OfflineRecen
     static class ViewHolder extends RecyclerView.ViewHolder {
         TextView nameText;
         TextView stateText;
+        android.widget.ImageView avatar;
 
         ViewHolder(View itemView) {
             super(itemView);
             nameText = itemView.findViewById(R.id.recent_chat_name);
             stateText = itemView.findViewById(R.id.recent_chat_state);
+            avatar = itemView.findViewById(R.id.recent_chat_avatar);
         }
     }
 }

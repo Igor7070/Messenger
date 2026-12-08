@@ -99,8 +99,15 @@ public class OfflineUsersAdapter extends RecyclerView.Adapter<OfflineUsersAdapte
             }
         }
 
-        // Если аватара нет вообще — показываем плейсхолдер
-        holder.avatarImageView.setImageResource(R.drawable.default_avatar_offline);
+        // Снимка нет вовсе — кружок с первой буквой имени
+        holder.avatarImageView.setImageDrawable(букваДля(user));
+    }
+
+    /** Кружок с первой буквой имени — тот же, что в переписках и звонках. */
+    private android.graphics.drawable.Drawable букваДля(NearbyUser user) {
+        String имя = user.getName() == null ? "" : user.getName().trim();
+        String буква = имя.isEmpty() ? "?" : имя.substring(0, 1).toUpperCase();
+        return new com.example.unlimitedpossibilities12.messenger.LetterAvatarDrawable(буква);
     }
 
     private void loadWithGlide(ViewHolder holder, Uri avatarUri) {

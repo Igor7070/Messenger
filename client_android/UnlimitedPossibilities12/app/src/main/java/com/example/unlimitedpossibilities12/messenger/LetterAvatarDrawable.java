@@ -22,13 +22,24 @@ public class LetterAvatarDrawable extends Drawable {
         paint.setTextAlign(Paint.Align.CENTER);
     }
 
+    /*
+     * Цвет назначаем на каждой отрисовке, а размер буквы считаем от
+     * кружка. Прежде после первой отрисовки в краске оставался белый,
+     * и на второй круг заглушка выходила белым пятном с белой буквой;
+     * а буква в 48 точек на крупном кружке терялась.
+     */
     @Override
     public void draw(@NonNull Canvas canvas) {
         int width = getBounds().width();
         int height = getBounds().height();
-        canvas.drawCircle(width / 2f, height / 2f, width / 2f, paint);
+        float сторона = Math.min(width, height);
+        paint.setColor(Color.parseColor("#334155"));
+        canvas.drawCircle(width / 2f, height / 2f, сторона / 2f, paint);
         paint.setColor(Color.WHITE);
-        canvas.drawText(letter, width / 2f, height / 2f + 16f, paint);
+        paint.setTextSize(сторона * 0.42f);
+        Paint.FontMetrics мерка = paint.getFontMetrics();
+        float основание = height / 2f - (мерка.ascent + мерка.descent) / 2f;
+        canvas.drawText(letter, width / 2f, основание, paint);
     }
 
     @Override

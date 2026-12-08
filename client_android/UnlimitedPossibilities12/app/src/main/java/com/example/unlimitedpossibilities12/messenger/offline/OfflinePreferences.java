@@ -12,16 +12,29 @@ public class OfflinePreferences {
     private static final String KEY_AVATAR_URI = "user_avatar_uri";   // ← Новое
 
     private final SharedPreferences prefs;
+    private final SharedPreferences общие;
 
     public OfflinePreferences(Context context) {
         prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        общие = context.getSharedPreferences("prefs", Context.MODE_PRIVATE);
     }
 
     // ====================== НИКНЕЙМ ======================
 
+    /*
+     * Имя для соседей по умолчанию — то, под которым человек вошёл.
+     *
+     * Прежде подставлялась модель телефона, и в списке рядом стояли
+     * «SM-M205FN» и «SM-M215F»: догадаться, кто из них кто, нельзя.
+     * Модель остаётся запасным вариантом, если имя учётной записи
+     * почему-то неизвестно.
+     */
     public String getNickname() {
-        String defaultName = android.os.Build.MODEL;
-        return prefs.getString(KEY_NICKNAME, defaultName);
+        String учётное = общие.getString("username", null);
+        String запасное = (учётное == null || учётное.trim().isEmpty())
+                ? android.os.Build.MODEL
+                : учётное;
+        return prefs.getString(KEY_NICKNAME, запасное);
     }
 
     public void setNickname(String nickname) {

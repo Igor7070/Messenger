@@ -210,18 +210,35 @@ public class OfflineModeActivity extends AppCompatActivity {
         }
     }
 
+
+    /** Первая буква имени для кружка-заглушки. */
+    static String перваяБуква(String имя) {
+        if (имя == null) return "?";
+        String чистое = имя.trim();
+        return чистое.isEmpty() ? "?" : чистое.substring(0, 1).toUpperCase();
+    }
+
     private void updateAvatarDisplay() {
         if (avatarImageView == null) return;
 
+        /*
+         * Нет снимка — показываем букву имени, как на остальных экранах.
+         * Прежде здесь и в списках висели одинаковые пустые кружки, и
+         * отличить людей друг от друга было нельзя.
+         */
+        android.graphics.drawable.Drawable буква =
+                new com.example.unlimitedpossibilities12.messenger.LetterAvatarDrawable(
+                        перваяБуква(offlinePreferences.getNickname()));
         Uri avatarUri = offlinePreferences.getAvatarUri();
         if (avatarUri != null) {
             Glide.with(this)
                     .load(avatarUri)
                     .circleCrop()
-                    .placeholder(R.drawable.default_avatar_offline)
+                    .placeholder(буква)
+                    .error(буква)
                     .into(avatarImageView);
         } else {
-            avatarImageView.setImageResource(R.drawable.default_avatar_offline);
+            avatarImageView.setImageDrawable(буква);
         }
     }
 
