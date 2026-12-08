@@ -1,59 +1,110 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Передача через соседние телефоны.
+
+  Окно собрано как остальные окна приложения: тёмная карточка с тем же
+  скруглением, заголовок, строки «название — пояснение — переключатель»
+  как в настройках, и сдержанная подпись «Done» вместо лиловой кнопки.
+  Прежде карточка была почти чёрной и просвечивала насквозь, а белые
+  переключатели выглядели так, будто их забыли дорисовать.
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:layout_marginHorizontal="24dp"
+    android:background="@drawable/popup_menu_background"
     android:orientation="vertical"
-    android:padding="20dp"
-    android:background="@drawable/translate_dialog_background">
+    android:padding="20dp">
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Mesh relay"
+        android:text="Relay through other phones"
         android:textColor="#E2E8F0"
         android:textSize="18sp"
         android:textStyle="bold" />
 
-    <Switch
-        android:id="@+id/switch_mesh"
+    <!-- Сама передача через посредников -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="14dp"
-        android:text="Relay through nearby devices"
-        android:textColor="#E2E8F0"
-        android:textSize="15sp" />
+        android:layout_marginTop="16dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:paddingEnd="12dp"
+            android:text="Relay through nearby devices"
+            android:textColor="#E2E8F0"
+            android:textSize="16sp" />
+
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/switch_mesh"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+    </LinearLayout>
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
+        android:layout_marginTop="6dp"
         android:text="Beta. Messages reach people who are not in direct range by hopping through other phones that have this option on. Text is end-to-end encrypted — relays cannot read it.\n\nUses Bluetooth-only mode: calls, files and voice messages stay direct-only, and transfers are slower. Everyone in the chain needs this app version."
         android:textColor="#94A3B8"
         android:textSize="13sp" />
 
-    <Switch
-        android:id="@+id/switch_test_node"
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="16dp"
+        android:background="#25334A" />
+
+    <!-- Поддельный узел для проверки без третьего телефона -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="14dp"
-        android:text="Test: virtual relay node"
-        android:textColor="#FBBF24"
-        android:textSize="14sp" />
+        android:layout_marginTop="16dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:paddingEnd="12dp"
+            android:text="Test: virtual relay node"
+            android:textColor="#FBBF24"
+            android:textSize="16sp" />
+
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/switch_test_node"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+    </LinearLayout>
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="6dp"
         android:text="For testing without a third phone: this phone hosts a fake node behind itself. Other phones see it as Relay-test · via mesh (2 hops), and it echoes messages back through this phone."
         android:textColor="#94A3B8"
-        android:textSize="12sp" />
+        android:textSize="13sp" />
 
-    <Button
+    <TextView
         android:id="@+id/close_button"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="end"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="14dp"
+        android:background="?attr/selectableItemBackground"
+        android:clickable="true"
+        android:focusable="true"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="10dp"
         android:text="Done"
-        android:textAllCaps="false" />
+        android:textColor="#A5B4FC"
+        android:textSize="15sp"
+        android:textStyle="bold" />
 </LinearLayout>

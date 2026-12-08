@@ -559,7 +559,7 @@ public class OfflineModeActivity extends AppCompatActivity {
 
     private void showMeshDialog() {
         View v = getLayoutInflater().inflate(R.layout.dialog_mesh_settings, null);
-        android.widget.Switch sw = v.findViewById(R.id.switch_mesh);
+        com.google.android.material.switchmaterial.SwitchMaterial sw = v.findViewById(R.id.switch_mesh);
         sw.setChecked(NearbyManager.isMeshEnabled());
         androidx.appcompat.app.AlertDialog dialog = new androidx.appcompat.app.AlertDialog.Builder(this).setView(v).create();
         if (dialog.getWindow() != null) dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
@@ -574,7 +574,7 @@ public class OfflineModeActivity extends AppCompatActivity {
             updateMeshIconTint();
             Toast.makeText(this, on ? "Mesh relay on (beta)" : "Mesh relay off", Toast.LENGTH_SHORT).show();
         });
-        android.widget.Switch swTest = v.findViewById(R.id.switch_test_node);
+        com.google.android.material.switchmaterial.SwitchMaterial swTest = v.findViewById(R.id.switch_test_node);
         swTest.setChecked(NearbyManager.isTestNodeEnabled());
         swTest.setOnCheckedChangeListener((btn, on) -> {
             if (on && !NearbyManager.isMeshEnabled()) {

@@ -102,29 +102,37 @@ public class OfflineVoiceCallActivity extends AppCompatActivity {
         callName.setText(userName != null ? userName : "Peer");
 
         avatarStorage = new OfflineAvatarStorage(this);
+        android.graphics.drawable.Drawable буква =
+                new com.example.unlimitedpossibilities12.messenger.LetterAvatarDrawable(
+                        userName == null || userName.trim().isEmpty()
+                                ? "?" : userName.trim().substring(0, 1).toUpperCase());
         Uri avatarUri = avatarStorage.getAvatar(endpointId);
         if (avatarUri != null) {
             Glide.with(this)
                     .load(avatarUri)
                     .circleCrop()
-                    .placeholder(R.drawable.default_avatar_offline)
+                    .placeholder(буква)
+                    .error(буква)
                     .into(callAvatar);
         } else {
-            callAvatar.setImageResource(R.drawable.default_avatar_offline);
+            callAvatar.setImageDrawable(буква);
         }
     }
 
     private void updateUiForCallType() {
+        View приём = findViewById(R.id.accept_block);
+        TextView подписьСброса = findViewById(R.id.end_label);
         if (isOutgoing) {
-            callStatus.setText("Calling...");
-            if (btnAcceptCall != null) {
-                btnAcceptCall.setVisibility(View.GONE);
-            }
+            callStatus.setText("Calling…");
+            if (приём != null) приём.setVisibility(View.GONE);
+            if (btnAcceptCall != null) btnAcceptCall.setVisibility(View.GONE);
+            if (подписьСброса != null) подписьСброса.setText("End");
         } else {
             callStatus.setText("Incoming call");
-            if (btnAcceptCall != null) {
-                btnAcceptCall.setVisibility(View.VISIBLE);
-            }
+            if (приём != null) приём.setVisibility(View.VISIBLE);
+            if (btnAcceptCall != null) btnAcceptCall.setVisibility(View.VISIBLE);
+            /* Пока звонок не принят, красная кнопка отказывает, а не кладёт трубку */
+            if (подписьСброса != null) подписьСброса.setText("Decline");
         }
     }
 
@@ -270,6 +278,10 @@ public class OfflineVoiceCallActivity extends AppCompatActivity {
 
         isCallActive = true;
         callStatus.setText("In call");
+        View приёмПринято = findViewById(R.id.accept_block);
+        if (приёмПринято != null) приёмПринято.setVisibility(View.GONE);
+        TextView подписьПосле = findViewById(R.id.end_label);
+        if (подписьПосле != null) подписьПосле.setText("End");
         callTimer.setVisibility(View.VISIBLE);
 
         if (btnAcceptCall != null) {
