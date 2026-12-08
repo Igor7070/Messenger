@@ -380,7 +380,16 @@ public class OfflineModeActivity extends AppCompatActivity {
             Toast.makeText(this, "Reconnecting to " + chat.name + "…", Toast.LENGTH_SHORT).show();
             pendingReconnectEndpoint = newEp;
             pendingReconnectName = chat.name;
-            nearbyManager.requestConnection(newEp);
+            final String зовут = chat.name;
+            nearbyManager.requestConnection(newEp, () -> неДозвались(newEp, зовут));
+            /*
+             * Страховка по времени. Зов может не дойти и без отказа —
+             * сосед выключил экран, ушёл из комнаты, сменил номер
+             * соединения. Прежде экран в этом случае просто оставался на
+             * месте, и нажавший не понимал, случилось ли хоть что-нибудь.
+             */
+            new android.os.Handler(android.os.Looper.getMainLooper())
+                    .postDelayed(() -> неДозвались(newEp, зовут), 15000);
         }
     }
 
@@ -737,6 +746,20 @@ public class OfflineModeActivity extends AppCompatActivity {
             nearbyManager.flushOutbox(); // накопленное в старом чате уходит сразу
             break;
         }
+    }
+
+    /**
+     * Связаться не вышло: открываем переписку так, сообщения подождут
+     * встречи в очереди. Молча оставлять человека на прежнем экране
+     * нельзя — непонятно, нажалось ли.
+     */
+    private void неДозвались(String endpointId, String name) {
+        if (!endpointId.equals(pendingReconnectEndpoint)) return;   // уже соединились
+        pendingReconnectEndpoint = null;
+        pendingReconnectName = null;
+        if (isFinishing() || isDestroyed()) return;
+        Toast.makeText(this, name + " is not nearby — messages will be queued", Toast.LENGTH_SHORT).show();
+        openChat(endpointId, name);
     }
 
     private void onConnectionEstablished(String endpointId) {

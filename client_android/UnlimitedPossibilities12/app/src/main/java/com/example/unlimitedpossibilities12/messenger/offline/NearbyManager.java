@@ -221,7 +221,39 @@ public class NearbyManager {
             }
             return;
         }
-        connectionsClient.requestConnection(userNickname, endpointId, connectionLifecycleCallback);
+        requestConnection(endpointId, null);
+    }
+
+    /**
+     * Позвать собеседника, зная, что зов может не дойти.
+     *
+     * Прежде неудача сюда не возвращалась вовсе: соседа могли уже не
+     * слышать (его номер соединения устарел), Nearby отвечал отказом, и
+     * этот ответ никто не слушал — экран, ждавший соединения, оставался
+     * ждать молча.
+     *
+     * @param приНеудаче что сделать, если позвать не вышло; вызывается в
+     *                   главном потоке
+     */
+    public void requestConnection(String endpointId, Runnable приНеудаче) {
+        if (MeshNode.isVirtual(endpointId)) {
+            if (isConnectedTo(endpointId)) {
+                if (connectionListener != null) connectionListener.onConnected(endpointId);
+                if (connectionSuccessListener != null) connectionSuccessListener.onConnectionSuccess(endpointId);
+            }
+            return;
+        }
+        connectionsClient.requestConnection(userNickname, endpointId, connectionLifecycleCallback)
+                .addOnFailureListener(беда -> {
+                    Log.e(TAG, "Не дозвались до " + endpointId + ": " + беда.getMessage());
+                    /* Отказ «уже соединены» — не беда: сообщаем как об удаче */
+                    if (isConnectedTo(endpointId)) {
+                        if (connectionListener != null) connectionListener.onConnected(endpointId);
+                        if (connectionSuccessListener != null) connectionSuccessListener.onConnectionSuccess(endpointId);
+                        return;
+                    }
+                    if (приНеудаче != null) new Handler(Looper.getMainLooper()).post(приНеудаче);
+                });
     }
 
     /** @return true, если сообщение ушло в транспорт; false — собеседник недоступен. */
