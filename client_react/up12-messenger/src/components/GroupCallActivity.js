@@ -918,21 +918,23 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
             return newSet;
           });
         } else if (peerConnection.iceConnectionState === 'failed') {
-          console.error(`WebRTC connection failed for user ${userId}`);
-          console.warn('Связь не сложилась с', userId);
-          endCall();
+          console.warn('Связь не сложилась с', userId, '— даём ей время пересобраться');
+          if (disconnectTimeout) clearTimeout(disconnectTimeout);
+          disconnectTimeout = setTimeout(() => {
+            const теперь = peerConnections.current.get(String(userId));
+            if (!теперь || теперь.iceConnectionState === 'failed' || теперь.iceConnectionState === 'closed') {
+              проводить(userId, 'связь так и не сложилась');
+            } else {
+              console.log(`Связь с ${userId} пересобралась: ${теперь.iceConnectionState}`);
+            }
+          }, 15000);
         } else if (peerConnection.iceConnectionState === 'disconnected') {
           console.warn(`WebRTC connection disconnected for user ${userId}`);
           console.warn('Связь с', userId, 'прервалась — пробуем снова');
           disconnectTimeout = setTimeout(() => {
             if (peerConnection.iceConnectionState === 'disconnected') {
               console.log(`User ${userId} still disconnected after 10 seconds, removing from call`);
-              //setCallParticipants((prev) => prev.filter((u) => u.id !== Number(userId)));
-              //peerConnections.current.delete(userId);
-              if (callParticipants.length < 2) {
-                console.log('Ending call: initiator or less than 2 participants remain');
-                endCall();
-              }
+              проводить(userId, 'связь прервалась и не вернулась');
             } else {
               console.log(`User ${userId} reconnected or state changed, skipping removal: iceConnectionState=${peerConnection.iceConnectionState}`);
             }
@@ -1111,6 +1113,42 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
           handleSignal(signal);
         }
       });
+    }
+  };
+
+  /*
+   * Проводить одного человека и не трогать остальных.
+   *
+   * В общем разговоре все соединены со всеми напрямую, поэтому
+   * оборвавшаяся связь с одним — ещё не конец: прочие слышат друг
+   * друга. Прежде на такой обрыв клали трубку сразу всем, и разговор
+   * рассыпался целиком из-за одного отвалившегося собеседника.
+   */
+  const проводить = (кто, повод) => {
+    const номер = String(кто);
+    if (ушедшие.current.has(номер)) return;
+    ушедшие.current.add(номер);
+    console.warn(`Провожаем ${номер}: ${повод}`);
+    const связь = peerConnections.current.get(номер);
+    if (связь) {
+      try {
+        связь.close();
+      } catch (ошибка) {
+        console.warn('Связь не закрылась', ошибка);
+      }
+      peerConnections.current.delete(номер);
+    }
+    pendingCandidates.current.delete(номер);
+    живыеУчастники.current = живыеУчастники.current.filter((ч) => String(ч.id) !== номер);
+    setCallParticipants((prev) => prev.filter((ч) => String(ч.id) !== номер));
+    const остались = живыеУчастники.current.filter(
+      (ч) => String(ч.id) !== String(currentUserId) && !ушедшие.current.has(String(ч.id))
+    );
+    if (остались.length === 0) {
+      console.log('Никого не осталось — кладём трубку');
+      endCall();
+    } else {
+      console.log(`Разговор продолжается, собеседников: ${остались.length}`);
     }
   };
 
