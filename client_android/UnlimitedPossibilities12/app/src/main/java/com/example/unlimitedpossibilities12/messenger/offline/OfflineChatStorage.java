@@ -19,6 +19,21 @@ import java.util.List;
 public class OfflineChatStorage {
 
     private static final String PREF_NAME = "offline_chats";
+
+    /*
+     * Общий замок на всё хранилище.
+     *
+     * Каждое действие здесь — «прочитать список, изменить, записать
+     * обратно». Два таких действия, начатых одновременно с разных
+     * экранов, затирали друг друга: экран офлайн-режима переносил
+     * историю на новый номер соединения, экран переписки в тот же миг
+     * переносил её в другую сторону — и тот, кто писал вторым, писал
+     * то, что прочёл до чужой записи. Так пропали восемь сообщений.
+     *
+     * Замок один на все заводимые объекты (их создают где придётся),
+     * оттого он статический.
+     */
+    private static final Object ЗАМОК = new Object();
     private final SharedPreferences prefs;
     private final Gson gson;
 
@@ -35,11 +50,11 @@ public class OfflineChatStorage {
      * Сохранение нового сообщения
      */
     public void saveMessage(String endpointId, OfflineMessage message) {
-        List<OfflineMessage> chatHistory = getMessages(endpointId);
-        chatHistory.add(message);
-
-        String json = gson.toJson(chatHistory);
-        prefs.edit().putString("chat_" + endpointId, json).apply();
+        synchronized (ЗАМОК) {
+            List<OfflineMessage> chatHistory = getMessages(endpointId);
+            chatHistory.add(message);
+            prefs.edit().putString("chat_" + endpointId, gson.toJson(chatHistory)).apply();
+        }
     }
 
     /**
@@ -67,16 +82,12 @@ public class OfflineChatStorage {
      */
     public void deleteMessage(String endpointId, String messageId) {
         if (messageId == null) return;
-
-        List<OfflineMessage> chatHistory = getMessages(endpointId);
-
-        boolean removed = chatHistory.removeIf(msg ->
-                messageId.equals(msg.getMessageId())
-        );
-
-        if (removed) {
-            String json = gson.toJson(chatHistory);
-            prefs.edit().putString("chat_" + endpointId, json).apply();
+        synchronized (ЗАМОК) {
+            List<OfflineMessage> chatHistory = getMessages(endpointId);
+            boolean removed = chatHistory.removeIf(msg -> messageId.equals(msg.getMessageId()));
+            if (removed) {
+                prefs.edit().putString("chat_" + endpointId, gson.toJson(chatHistory)).apply();
+            }
         }
     }
 
@@ -86,18 +97,17 @@ public class OfflineChatStorage {
     public void updateMessage(String endpointId, OfflineMessage updatedMessage) {
         if (updatedMessage == null || updatedMessage.getMessageId() == null) return;
 
-        List<OfflineMessage> chatHistory = getMessages(endpointId);
-        String targetId = updatedMessage.getMessageId();
-
-        for (int i = 0; i < chatHistory.size(); i++) {
-            if (targetId.equals(chatHistory.get(i).getMessageId())) {
-                chatHistory.set(i, updatedMessage);
-                break;
+        synchronized (ЗАМОК) {
+            List<OfflineMessage> chatHistory = getMessages(endpointId);
+            String targetId = updatedMessage.getMessageId();
+            for (int i = 0; i < chatHistory.size(); i++) {
+                if (targetId.equals(chatHistory.get(i).getMessageId())) {
+                    chatHistory.set(i, updatedMessage);
+                    break;
+                }
             }
+            prefs.edit().putString("chat_" + endpointId, gson.toJson(chatHistory)).apply();
         }
-
-        String json = gson.toJson(chatHistory);
-        prefs.edit().putString("chat_" + endpointId, json).apply();
     }
 
     /**
@@ -107,36 +117,40 @@ public class OfflineChatStorage {
      */
     public void mergeChat(String oldEndpointId, String newEndpointId) {
         if (oldEndpointId == null || oldEndpointId.equals(newEndpointId)) return;
-        List<OfflineMessage> oldMessages = getMessages(oldEndpointId);
-        if (oldMessages.isEmpty()) return;
-        List<OfflineMessage> merged = getMessages(newEndpointId);
-        for (OfflineMessage m : oldMessages) {
-            boolean dup = false;
-            for (OfflineMessage e : merged) {
-                if (m.getMessageId() != null && m.getMessageId().equals(e.getMessageId())) { dup = true; break; }
+        synchronized (ЗАМОК) {
+            List<OfflineMessage> oldMessages = getMessages(oldEndpointId);
+            if (oldMessages.isEmpty()) return;
+            List<OfflineMessage> merged = getMessages(newEndpointId);
+            for (OfflineMessage m : oldMessages) {
+                boolean dup = false;
+                for (OfflineMessage e : merged) {
+                    if (m.getMessageId() != null && m.getMessageId().equals(e.getMessageId())) { dup = true; break; }
+                }
+                if (!dup) merged.add(m);
             }
-            if (!dup) merged.add(m);
+            merged.sort((a, b) -> Long.compare(a.getTimestamp(), b.getTimestamp()));
+            prefs.edit()
+                    .putString("chat_" + newEndpointId, gson.toJson(merged))
+                    .remove("chat_" + oldEndpointId)
+                    .apply();
         }
-        merged.sort((a, b) -> Long.compare(a.getTimestamp(), b.getTimestamp()));
-        prefs.edit()
-                .putString("chat_" + newEndpointId, gson.toJson(merged))
-                .remove("chat_" + oldEndpointId)
-                .apply();
     }
 
     /** Меняет статус своего сообщения (в очереди / отправлено / доставлено). */
     public boolean updateStatus(String endpointId, String messageId, int status) {
         if (messageId == null) return false;
-        List<OfflineMessage> chatHistory = getMessages(endpointId);
-        for (OfflineMessage m : chatHistory) {
-            if (messageId.equals(m.getMessageId())) {
-                if (m.getStatus() >= status) return false; // статус только растёт
-                m.setStatus(status);
-                prefs.edit().putString("chat_" + endpointId, gson.toJson(chatHistory)).apply();
-                return true;
+        synchronized (ЗАМОК) {
+            List<OfflineMessage> chatHistory = getMessages(endpointId);
+            for (OfflineMessage m : chatHistory) {
+                if (messageId.equals(m.getMessageId())) {
+                    if (m.getStatus() >= status) return false; // статус только растёт
+                    m.setStatus(status);
+                    prefs.edit().putString("chat_" + endpointId, gson.toJson(chatHistory)).apply();
+                    return true;
+                }
             }
+            return false;
         }
-        return false;
     }
 
     /**

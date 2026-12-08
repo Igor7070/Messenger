@@ -705,6 +705,22 @@ public class OfflineChatActivity extends AppCompatActivity
      * квадратных уголков набиралось подряд столько, сколько сообщений
      * пришло с открытия экрана.
      */
+    /**
+     * Убрать реплику из ленты.
+     *
+     * Вместе с ней перерисовываем соседей: уголок череды зависит от
+     * того, кто стоит рядом, а после удаления рядом оказываются уже
+     * другие. Прежде лента трогала только исчезнувшую строку, и
+     * последняя оставшаяся реплика сидела без уголка.
+     */
+    private void убратьСтроку(int позиция) {
+        if (позиция < 0 || позиция >= messages.size()) return;
+        messages.remove(позиция);
+        chatAdapter.notifyItemRemoved(позиция);
+        if (позиция - 1 >= 0) chatAdapter.notifyItemChanged(позиция - 1);
+        if (позиция < messages.size()) chatAdapter.notifyItemChanged(позиция);
+    }
+
     private void показатьНовое() {
         chatAdapter.notifyItemInserted(messages.size() - 1);
         if (messages.size() >= 2) chatAdapter.notifyItemChanged(messages.size() - 2);
@@ -1066,8 +1082,7 @@ public class OfflineChatActivity extends AppCompatActivity
                 + " | Текст: " + msg.getText());
 
         // Удаляем локально
-        messages.remove(position);
-        chatAdapter.notifyItemRemoved(position);
+        убратьСтроку(position);
 
         // Удаляем из хранилища
         chatStorage.deleteMessage(endpointId, messageId);
@@ -1177,8 +1192,7 @@ public class OfflineChatActivity extends AppCompatActivity
                 Log.d("DELETE", "✅ Сообщение найдено! Удаляем позицию " + i);
 
                 String text = msg.getText();
-                messages.remove(i);
-                chatAdapter.notifyItemRemoved(i);
+                убратьСтроку(i);
                 chatStorage.deleteMessage(endpointId, messageId);
 
                 Toast.makeText(this, "Message deleted", Toast.LENGTH_SHORT).show();
