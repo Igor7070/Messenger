@@ -47,14 +47,19 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Runnable updateSeekBarRunnable;
 
-    /** Пометка доставки у своих сообщений: ожидает / отправлено / доставлено. */
-    private static String statusMark(com.example.unlimitedpossibilities12.messenger.offline.OfflineMessage m) {
-        if (!m.isMine()) return "";
-        switch (m.getStatus()) {
-            case OfflineMessage.STATUS_QUEUED: return "  ⏳";
-            case OfflineMessage.STATUS_DELIVERED: return "  ✓✓";
-            default: return "  ✓";
-        }
+    /**
+     * Доставка своего сообщения — значками, как в обычной переписке:
+     * часики (ждёт встречи), одна галочка (ушло), две (получено).
+     * Прежде это были знаки «⏳ ✓ ✓✓» прямо в строке времени, и
+     * рисовал их шрифт телефона — белые, чужие остальному.
+     */
+    private static void пометкаДоставки(ViewHolder holder, OfflineMessage m) {
+        boolean ждёт = m.isMine() && m.getStatus() == OfflineMessage.STATUS_QUEUED;
+        boolean дошло = m.isMine() && m.getStatus() == OfflineMessage.STATUS_DELIVERED;
+        boolean ушло = m.isMine() && !ждёт && !дошло;
+        if (holder.statusWaiting != null) holder.statusWaiting.setVisibility(ждёт ? View.VISIBLE : View.GONE);
+        if (holder.statusSent != null) holder.statusSent.setVisibility(ушло ? View.VISIBLE : View.GONE);
+        if (holder.statusDelivered != null) holder.statusDelivered.setVisibility(дошло ? View.VISIBLE : View.GONE);
     }
     private LocalTranslationBinder translationBinder; // перевод на устройстве (null = выключен)
 
@@ -123,7 +128,7 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
                 SecretText st = SecretText.parse(message.getText());
                 holder.outgoingText.setVisibility(View.VISIBLE);
                 holder.outgoingText.setText(st.text);
-                holder.outgoingTime.setText(time + statusMark(message));
+                holder.outgoingTime.setText(time);
                 if (translationBinder != null) translationBinder.bind(holder.outgoingTranslation, message.getMessageId(), st);
             }
         } else {
@@ -148,6 +153,7 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
             }
         }
 
+        пометкаДоставки(holder, message);
         подвалРядом(holder, message.isMine());
 
         // Долгое нажатие
@@ -394,6 +400,7 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
         TextView outgoingTranslation, incomingTranslation; // перевод на устройстве
 
         ImageView outgoingImage, incomingImage;
+        ImageView statusWaiting, statusSent, statusDelivered;   // доставка своего сообщения
 
         LinearLayout outgoingAudioLayout, incomingAudioLayout;
         ImageView outgoingAudioPlay, incomingAudioPlay;
@@ -418,6 +425,10 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
             incomingText = itemView.findViewById(R.id.message_text_in);
             incomingTime = itemView.findViewById(R.id.message_time_in);
             incomingCaption = itemView.findViewById(R.id.message_caption_in);
+
+            statusWaiting = itemView.findViewById(R.id.status_waiting);
+            statusSent = itemView.findViewById(R.id.status_sent);
+            statusDelivered = itemView.findViewById(R.id.status_delivered);
 
             outgoingImage = itemView.findViewById(R.id.outgoing_image);
             incomingImage = itemView.findViewById(R.id.incoming_image);

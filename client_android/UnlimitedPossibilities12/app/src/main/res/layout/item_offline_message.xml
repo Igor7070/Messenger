@@ -248,6 +248,39 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
+            <!--
+                Доставка: часики — ждёт встречи, одна галочка — ушло,
+                две — собеседник получил. Те же значки, что в обычной
+                переписке; прежде здесь стояли знаки «⏳ ✓ ✓✓» прямо в
+                строке времени, и выглядели они шрифтом телефона.
+            -->
+            <ImageView
+                android:id="@+id/status_waiting"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:layout_marginEnd="6dp"
+                android:contentDescription="Waiting"
+                android:src="@drawable/ic_waiting_clock"
+                android:visibility="gone" />
+
+            <ImageView
+                android:id="@+id/status_sent"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_marginEnd="6dp"
+                android:contentDescription="Sent"
+                android:src="@drawable/ic_delivered"
+                android:visibility="gone" />
+
+            <ImageView
+                android:id="@+id/status_delivered"
+                android:layout_width="21dp"
+                android:layout_height="16dp"
+                android:layout_marginEnd="6dp"
+                android:contentDescription="Delivered"
+                android:src="@drawable/ic_ticks_read"
+                android:visibility="gone" />
+
             <TextView
                 android:id="@+id/message_time"
                 android:layout_width="wrap_content"
