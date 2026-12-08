@@ -1201,28 +1201,30 @@ public class OfflineChatActivity extends AppCompatActivity
         Log.w("EDIT", "❌ Сообщение с messageId = " + messageId + " НЕ НАЙДЕНО!");
     }
 
+    /**
+     * Снимок собеседника в шапке, а если его нет — буква имени в кружке,
+     * как везде в приложении. Прежде здесь оставался пустой серый круг:
+     * букву собирались нарисовать, да так и не нарисовали.
+     */
     private void loadPartnerAvatar() {
         if (partnerAvatarView == null || endpointId == null) return;
 
-        Uri avatarUri = avatarStorage.getAvatar(endpointId);
+        android.graphics.drawable.Drawable буква =
+                new com.example.unlimitedpossibilities12.messenger.LetterAvatarDrawable(
+                        userName == null || userName.trim().isEmpty()
+                                ? "?" : userName.trim().substring(0, 1).toUpperCase());
 
+        Uri avatarUri = avatarStorage.getAvatar(endpointId);
+        partnerAvatarView.setBackground(null);
         if (avatarUri != null) {
             Glide.with(this)
                     .load(avatarUri)
                     .circleCrop()
-                    .placeholder(R.drawable.default_avatar_offline)
+                    .placeholder(буква)
+                    .error(буква)
                     .into(partnerAvatarView);
         } else {
-            // Если аватара нет — показываем первую букву имени
-            String firstLetter = (userName != null && !userName.isEmpty())
-                    ? userName.substring(0, 1).toUpperCase()
-                    : "?";
-
-            // Можно сделать красивый плейсхолдер с буквой
-            partnerAvatarView.setImageDrawable(null); // очищаем
-            partnerAvatarView.setBackgroundResource(R.drawable.circle_background); // создай этот drawable
-            // Или просто поставь дефолтную картинку
-            partnerAvatarView.setImageResource(R.drawable.default_avatar_offline);
+            partnerAvatarView.setImageDrawable(буква);
         }
     }
 

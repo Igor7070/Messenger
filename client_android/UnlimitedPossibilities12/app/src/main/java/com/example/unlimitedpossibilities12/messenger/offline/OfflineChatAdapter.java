@@ -10,6 +10,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+
+import com.example.unlimitedpossibilities12.messenger.BubbleFooter;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -103,7 +105,6 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
         holder.incomingCaption.setVisibility(View.GONE);
         holder.outgoingTranslation.setVisibility(View.GONE);
         holder.incomingTranslation.setVisibility(View.GONE);
-        holder.messageAvatar.setVisibility(View.GONE);
 
         if (message.isMine()) {
             holder.outgoingBubble.setVisibility(View.VISIBLE);
@@ -128,9 +129,6 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
         } else {
             // Входящее сообщение
             holder.incomingBubble.setVisibility(View.VISIBLE);
-            holder.messageAvatar.setVisibility(View.VISIBLE);
-
-            loadAvatar(holder);   // ← Загрузка аватара
 
             if (message.isAudio() && message.getFileUri() != null) {
                 setupAudioHolder(holder, message, false);
@@ -150,6 +148,8 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
             }
         }
 
+        подвалРядом(holder, message.isMine());
+
         // Долгое нажатие
         holder.itemView.setOnLongClickListener(v -> {
             if (longClickListener != null && !message.isSystemMessage()) {
@@ -159,21 +159,53 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
         });
     }
 
-    // ==================== ЗАГРУЗКА АВАТАРА ====================
-    private void loadAvatar(ViewHolder holder) {
-        holder.messageAvatar.setVisibility(View.VISIBLE);
+    /**
+     * Время рядом с текстом, как в обычной переписке.
+     *
+     * Подвал лежит накладкой в правом нижнем углу пузыря, а к последней
+     * строке дописывается хвост под его ширину — пока хвост влезает,
+     * время стоит в одной строке с текстом. У пузыря со снимком, файлом
+     * или голосовым хвост не помогает: там колонке добавляется запас
+     * снизу, и время встаёт под содержимым.
+     */
+    private void подвалРядом(ViewHolder holder, boolean моё) {
+        final View колонка = моё ? holder.outgoingColumn : holder.incomingColumn;
+        final View подвал = моё ? holder.outgoingFooter : holder.incomingFooter;
+        if (колонка == null || подвал == null) return;
 
-        if (partnerAvatarUri != null) {
-            Glide.with(holder.itemView.getContext())
-                    .load(partnerAvatarUri)
-                    .circleCrop()
-                    .placeholder(R.drawable.default_avatar_offline)
-                    .into(holder.messageAvatar);
+        final float плотность = колонка.getResources().getDisplayMetrics().density;
+        final int поле = (int) (12 * плотность);
+        final int высотаПодвала = (int) (20 * плотность);
+
+        ImageView снимок = моё ? holder.outgoingImage : holder.incomingImage;
+        View звук = моё ? holder.outgoingAudioLayout : holder.incomingAudioLayout;
+        boolean сВложением = (снимок != null && снимок.getVisibility() == View.VISIBLE)
+                || (звук != null && звук.getVisibility() == View.VISIBLE);
+
+        TextView текст = моё ? holder.outgoingText : holder.incomingText;
+        TextView перевод = моё ? holder.outgoingTranslation : holder.incomingTranslation;
+        final TextView последняя;
+        if (перевод != null && перевод.getVisibility() == View.VISIBLE) последняя = перевод;
+        else if (текст != null && текст.getVisibility() == View.VISIBLE
+                && текст.getText() != null && текст.getText().length() > 0) последняя = текст;
+        else последняя = null;
+
+        BubbleFooter.keepTailOnly(последняя, текст, перевод);
+
+        if (сВложением || последняя == null) {
+            if (последняя != null) последняя.setText(BubbleFooter.stripTail(последняя.getText()));
+            BubbleFooter.reserveBelow(колонка, !BubbleFooter.isEmpty(подвал), поле, высотаПодвала);
+            return;
+        }
+
+        BubbleFooter.reserveBelow(колонка, false, поле, высотаПодвала);
+        int свободно = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
+        подвал.measure(свободно, свободно);
+        int ширина = подвал.getMeasuredWidth();
+        if (ширина > 0) {
+            BubbleFooter.applyTail(последняя, ширина + 12 * плотность);
         } else {
-            Glide.with(holder.itemView.getContext())
-                    .load(R.drawable.default_avatar_offline)
-                    .circleCrop()
-                    .into(holder.messageAvatar);
+            подвал.post(() -> BubbleFooter.applyTail(последняя, подвал.getWidth() + 12 * плотность));
         }
     }
 
@@ -353,14 +385,15 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
     // ====================== ViewHolder ======================
     static class ViewHolder extends RecyclerView.ViewHolder {
         // ... твой текущий ViewHolder без изменений ...
-        LinearLayout outgoingBubble, incomingBubble;
+        View outgoingBubble, incomingBubble;
+        View outgoingColumn, incomingColumn;   // содержимое пузыря
+        View outgoingFooter, incomingFooter;   // время и галочки накладкой
 
         TextView outgoingText, outgoingTime, outgoingCaption;
         TextView incomingText, incomingTime, incomingCaption;
         TextView outgoingTranslation, incomingTranslation; // перевод на устройстве
 
         ImageView outgoingImage, incomingImage;
-        ImageView messageAvatar;
 
         LinearLayout outgoingAudioLayout, incomingAudioLayout;
         ImageView outgoingAudioPlay, incomingAudioPlay;
@@ -371,6 +404,10 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
             super(itemView);
             outgoingBubble = itemView.findViewById(R.id.bubble_outgoing);
             incomingBubble = itemView.findViewById(R.id.bubble_incoming);
+            outgoingColumn = itemView.findViewById(R.id.outgoing_column);
+            incomingColumn = itemView.findViewById(R.id.incoming_column);
+            outgoingFooter = itemView.findViewById(R.id.footer_out);
+            incomingFooter = itemView.findViewById(R.id.footer_in);
 
             outgoingText = itemView.findViewById(R.id.message_text);
             outgoingTime = itemView.findViewById(R.id.message_time);
@@ -384,8 +421,6 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
 
             outgoingImage = itemView.findViewById(R.id.outgoing_image);
             incomingImage = itemView.findViewById(R.id.incoming_image);
-
-            messageAvatar = itemView.findViewById(R.id.message_avatar);
 
             outgoingAudioLayout = itemView.findViewById(R.id.outgoing_audio_layout);
             incomingAudioLayout = itemView.findViewById(R.id.incoming_audio_layout);

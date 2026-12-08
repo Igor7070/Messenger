@@ -1,226 +1,259 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Реплика в офлайн-переписке.
+
+  Собрана как в обычной переписке: те же цвета пузырей, то же скругление,
+  а время с галочками лежит накладкой в правом нижнем углу — к последней
+  строке текста дописывается хвост под его ширину, и время встаёт рядом с
+  текстом, а не отдельной строкой (BubbleFooter). Кружка с лицом у каждой
+  входящей реплики больше нет: собеседник в переписке один, и его снимок
+  стоит в шапке — ровно так же, как в онлайне.
+-->
 <androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:paddingStart="2dp"
+    android:paddingStart="8dp"
     android:paddingEnd="8dp"
-    android:paddingTop="4dp"
-    android:paddingBottom="4dp">
-
-    <!-- ==================== АВАТАР ДЛЯ ВХОДЯЩИХ СООБЩЕНИЙ ==================== -->
-    <ImageView
-        android:id="@+id/message_avatar"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
-        android:scaleType="centerCrop"
-        android:visibility="gone"
-        android:background="@android:color/transparent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        android:layout_marginStart="0dp"
-        android:layout_marginTop="4dp"
-        android:contentDescription="Avatar" />
+    android:paddingTop="3dp"
+    android:paddingBottom="3dp">
 
     <!-- ==================== ВХОДЯЩЕЕ СООБЩЕНИЕ ==================== -->
-    <LinearLayout
+    <FrameLayout
         android:id="@+id/bubble_incoming"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
         android:background="@drawable/bg_message_incoming"
-        android:padding="12dp"
-        app:layout_constraintStart_toEndOf="@id/message_avatar"
+        app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintWidth_max="280dp"
-        app:layout_constraintHorizontal_bias="0.0"
-        android:layout_marginStart="6dp">
+        app:layout_constraintWidth_max="300dp"
+        app:layout_constraintHorizontal_bias="0.0">
 
-        <!-- Аудиосообщение (входящее) -->
         <LinearLayout
-            android:id="@+id/incoming_audio_layout"
+            android:id="@+id/incoming_column"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:visibility="gone"
-            android:paddingVertical="8dp">
+            android:orientation="vertical"
+            android:padding="12dp">
 
-            <ImageView
-                android:id="@+id/incoming_audio_play"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
-                android:src="@drawable/ic_play"
-                android:tint="#E2E8F0"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:clickable="true"
-                android:focusable="true"
-                android:contentDescription="Play" />
-
-            <SeekBar
-                android:id="@+id/incoming_audio_seekbar"
-                android:layout_width="160dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_marginEnd="8dp"
-                android:progressTint="#67E8F9" />
-
-            <TextView
-                android:id="@+id/incoming_audio_duration"
+            <!-- Голосовое -->
+            <LinearLayout
+                android:id="@+id/incoming_audio_layout"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="0:00"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:visibility="gone"
+                android:paddingVertical="4dp">
+
+                <ImageView
+                    android:id="@+id/incoming_audio_play"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:src="@drawable/ic_play"
+                    app:tint="#E2E8F0"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:contentDescription="Play" />
+
+                <SeekBar
+                    android:id="@+id/incoming_audio_seekbar"
+                    android:layout_width="160dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_marginEnd="8dp"
+                    android:progressTint="#67E8F9" />
+
+                <TextView
+                    android:id="@+id/incoming_audio_duration"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="0:00"
+                    android:textColor="#94A3B8"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <!-- Снимок -->
+            <ImageView
+                android:id="@+id/incoming_image"
+                android:layout_width="220dp"
+                android:layout_height="220dp"
+                android:scaleType="centerCrop"
+                android:visibility="gone"
+                android:background="@drawable/bg_message_image_placeholder"
+                android:contentDescription="Image" />
+
+            <!-- Подпись к снимку -->
+            <TextView
+                android:id="@+id/message_caption_in"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:textSize="14sp"
                 android:textColor="#E2E8F0"
-                android:textSize="13sp" />
+                android:visibility="gone" />
+
+            <!-- Текст -->
+            <TextView
+                android:id="@+id/message_text_in"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#E2E8F0"
+                android:textSize="16sp"
+                android:breakStrategy="simple"
+                android:lineSpacingExtra="2dp" />
+
+            <!-- Перевод на устройстве -->
+            <TextView
+                android:id="@+id/message_translation_in"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textColor="#94A3B8"
+                android:textStyle="italic"
+                android:textSize="14sp"
+                android:breakStrategy="simple"
+                android:visibility="gone" />
         </LinearLayout>
 
-        <!-- Изображение -->
-        <ImageView
-            android:id="@+id/incoming_image"
-            android:layout_width="220dp"
-            android:layout_height="220dp"
-            android:scaleType="centerCrop"
-            android:visibility="gone"
-            android:background="@drawable/bg_message_image_placeholder"
-            android:contentDescription="Image" />
-
-        <!-- Подпись к изображению -->
-        <TextView
-            android:id="@+id/message_caption_in"
+        <!-- Подвал: время (и галочки у своих) в правом нижнем углу -->
+        <LinearLayout
+            android:id="@+id/footer_in"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textSize="14sp"
-            android:textColor="#E2E8F0"
-            android:layout_marginTop="4dp"
-            android:visibility="gone" />
+            android:layout_gravity="bottom|end"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="12dp"
+            android:layout_marginBottom="10dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <!-- Текст -->
-        <TextView
-            android:id="@+id/message_text_in"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="#E2E8F0"
-            android:textSize="16sp"
-            android:lineSpacingExtra="2dp" />
-
-        <TextView
-            android:id="@+id/message_translation_in"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:textColor="#94A3B8"
-            android:textStyle="italic"
-            android:textSize="14sp"
-            android:visibility="gone" />
-
-        <TextView
-            android:id="@+id/message_time_in"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textSize="11sp"
-            android:textColor="#94A3B8"
-            android:layout_gravity="end"
-            android:layout_marginTop="4dp" />
-    </LinearLayout>
+            <TextView
+                android:id="@+id/message_time_in"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#94A3B8"
+                android:textSize="12sp" />
+        </LinearLayout>
+    </FrameLayout>
 
     <!-- ==================== ИСХОДЯЩЕЕ СООБЩЕНИЕ ==================== -->
-    <LinearLayout
+    <FrameLayout
         android:id="@+id/bubble_outgoing"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
         android:background="@drawable/bg_message_outgoing"
-        android:padding="12dp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintWidth_max="280dp"
+        app:layout_constraintWidth_max="300dp"
         app:layout_constraintHorizontal_bias="1.0">
 
-        <!-- Аудиосообщение (исходящее) -->
         <LinearLayout
-            android:id="@+id/outgoing_audio_layout"
+            android:id="@+id/outgoing_column"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:visibility="gone"
-            android:paddingVertical="8dp">
+            android:orientation="vertical"
+            android:padding="12dp">
 
-            <ImageView
-                android:id="@+id/outgoing_audio_play"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
-                android:src="@drawable/ic_play"
-                android:tint="#FFFFFF"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:clickable="true"
-                android:focusable="true"
-                android:contentDescription="Play" />
-
-            <SeekBar
-                android:id="@+id/outgoing_audio_seekbar"
-                android:layout_width="160dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_marginEnd="8dp"
-                android:progressTint="#67E8F9" />
-
-            <TextView
-                android:id="@+id/outgoing_audio_duration"
+            <!-- Голосовое -->
+            <LinearLayout
+                android:id="@+id/outgoing_audio_layout"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="0:00"
-                android:textColor="#FFFFFF"
-                android:textSize="13sp" />
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:visibility="gone"
+                android:paddingVertical="4dp">
+
+                <ImageView
+                    android:id="@+id/outgoing_audio_play"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:src="@drawable/ic_play"
+                    app:tint="#E2E8F0"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:contentDescription="Play" />
+
+                <SeekBar
+                    android:id="@+id/outgoing_audio_seekbar"
+                    android:layout_width="160dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_marginEnd="8dp"
+                    android:progressTint="#BFDBFE" />
+
+                <TextView
+                    android:id="@+id/outgoing_audio_duration"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="0:00"
+                    android:textColor="#CBD5E1"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <!-- Снимок -->
+            <ImageView
+                android:id="@+id/outgoing_image"
+                android:layout_width="220dp"
+                android:layout_height="220dp"
+                android:scaleType="centerCrop"
+                android:visibility="gone"
+                android:background="@drawable/bg_message_image_placeholder"
+                android:contentDescription="Image" />
+
+            <!-- Подпись к снимку -->
+            <TextView
+                android:id="@+id/message_caption_out"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:textSize="14sp"
+                android:textColor="#E2E8F0"
+                android:visibility="gone" />
+
+            <!-- Текст -->
+            <TextView
+                android:id="@+id/message_text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#E2E8F0"
+                android:textSize="16sp"
+                android:breakStrategy="simple"
+                android:lineSpacingExtra="2dp" />
+
+            <!-- Перевод на устройстве -->
+            <TextView
+                android:id="@+id/message_translation_out"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textColor="#CBD5E1"
+                android:textStyle="italic"
+                android:textSize="14sp"
+                android:breakStrategy="simple"
+                android:visibility="gone" />
         </LinearLayout>
 
-        <!-- Изображение -->
-        <ImageView
-            android:id="@+id/outgoing_image"
-            android:layout_width="220dp"
-            android:layout_height="220dp"
-            android:scaleType="centerCrop"
-            android:visibility="gone"
-            android:background="@drawable/bg_message_image_placeholder"
-            android:contentDescription="Image" />
-
-        <!-- Подпись к изображению -->
-        <TextView
-            android:id="@+id/message_caption_out"
+        <LinearLayout
+            android:id="@+id/footer_out"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textSize="14sp"
-            android:textColor="#B0C4FF"
-            android:layout_marginTop="4dp"
-            android:visibility="gone" />
+            android:layout_gravity="bottom|end"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="12dp"
+            android:layout_marginBottom="10dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <!-- Текст -->
-        <TextView
-            android:id="@+id/message_text"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="#FFFFFF"
-            android:textSize="16sp"
-            android:lineSpacingExtra="2dp" />
-
-        <TextView
-            android:id="@+id/message_translation_out"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:textColor="#C7D2FE"
-            android:textStyle="italic"
-            android:textSize="14sp"
-            android:visibility="gone" />
-
-        <TextView
-            android:id="@+id/message_time"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textSize="11sp"
-            android:textColor="#B0C4FF"
-            android:layout_gravity="end"
-            android:layout_marginTop="4dp" />
-    </LinearLayout>
-
+            <TextView
+                android:id="@+id/message_time"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#CBD5E1"
+                android:textSize="12sp" />
+        </LinearLayout>
+    </FrameLayout>
 </androidx.constraintlayout.widget.ConstraintLayout>
