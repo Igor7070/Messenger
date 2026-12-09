@@ -88,7 +88,7 @@ public final class Waveforms {
         POOL.execute(() -> {
             byte[] levels = null;
             try {
-                levels = decode(url);
+                levels = decode(app, url, null);
             } catch (Throwable e) {
                 Log.w(TAG, "Волну для " + url + " посчитать не вышло: " + e);
             } finally {
@@ -143,11 +143,46 @@ public final class Waveforms {
      * столбиков и приводится к шкале 0..100 — тихая запись тоже должна
      * выглядеть волной, а не ниткой.
      */
-    private static byte[] decode(String url) throws Exception {
+    /**
+     * Волна для файла на этом телефоне: офлайн-переписка хранит записи
+     * своими ссылками content://, а им нужен не путь, а разрешение.
+     */
+    public static void load(Context context, android.net.Uri uri, Listener listener) {
+        if (context == null || uri == null || listener == null) return;
+        String ключ = uri.toString();
+        byte[] known = cached(context, ключ);
+        if (known != null) {
+            listener.onWaveform(known);
+            return;
+        }
+        final Context app = context.getApplicationContext();
+        synchronized (IN_FLIGHT) {
+            if (!IN_FLIGHT.add(ключ)) return;
+        }
+        POOL.execute(() -> {
+            byte[] levels = null;
+            try {
+                levels = decode(app, null, uri);
+            } catch (Throwable e) {
+                Log.w(TAG, "Волну для " + ключ + " посчитать не вышло: " + e);
+            } finally {
+                synchronized (IN_FLIGHT) {
+                    IN_FLIGHT.remove(ключ);
+                }
+            }
+            if (levels == null) return;
+            remember(app, ключ, levels);
+            final byte[] ready = levels;
+            MAIN.post(() -> listener.onWaveform(ready));
+        });
+    }
+
+    private static byte[] decode(Context context, String url, android.net.Uri uri) throws Exception {
         MediaExtractor extractor = new MediaExtractor();
         MediaCodec codec = null;
         try {
-            extractor.setDataSource(url);
+            if (uri != null) extractor.setDataSource(context, uri, null);
+            else extractor.setDataSource(url);
             int track = -1;
             MediaFormat format = null;
             for (int i = 0; i < extractor.getTrackCount(); i++) {

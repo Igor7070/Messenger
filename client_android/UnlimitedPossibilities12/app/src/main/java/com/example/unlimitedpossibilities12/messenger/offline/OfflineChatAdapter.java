@@ -347,13 +347,35 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
     private void setupAudioHolder(ViewHolder holder, OfflineMessage message, boolean isMine) {
         LinearLayout audioLayout = isMine ? holder.outgoingAudioLayout : holder.incomingAudioLayout;
         ImageView playButton = isMine ? holder.outgoingAudioPlay : holder.incomingAudioPlay;
-        SeekBar seekBar = isMine ? holder.outgoingAudioSeekbar : holder.incomingAudioSeekbar;
+        com.example.unlimitedpossibilities12.messenger.WaveformSeekBar seekBar =
+                isMine ? holder.outgoingAudioSeekbar : holder.incomingAudioSeekbar;
         TextView durationTv = isMine ? holder.outgoingAudioDuration : holder.incomingAudioDuration;
 
         audioLayout.setVisibility(View.VISIBLE);
         playButton.setImageResource(R.drawable.ic_play);
         seekBar.setProgress(0);
-        durationTv.setText("0:00 / 0:00");
+
+        /* Волна записи — как в обычной переписке: у своих белая, у чужих
+           бирюзовая, прослушанная часть ярче. Пока волна не посчитана,
+           столбики ровные. */
+        final Uri запись = message.getFileUri();
+        seekBar.setWaveColors(isMine ? 0xFFFFFFFF : 0xFF67E8F9,
+                isMine ? 0x66FFFFFF : 0xFF64748B);
+        seekBar.setTag(R.id.outgoing_audio_seekbar, запись == null ? "" : запись.toString());
+        seekBar.setLevels(запись == null ? null
+                : com.example.unlimitedpossibilities12.messenger.Waveforms.cached(
+                        holder.itemView.getContext(), запись.toString()));
+        if (запись != null) {
+            com.example.unlimitedpossibilities12.messenger.Waveforms.load(
+                    holder.itemView.getContext(), запись, уровни -> {
+                        if (запись.toString().equals(seekBar.getTag(R.id.outgoing_audio_seekbar))) {
+                            seekBar.setLevels(уровни);
+                        }
+                    });
+            длительность(holder.itemView.getContext(), запись, durationTv);
+        } else {
+            durationTv.setText("0:00");
+        }
 
         playButton.setOnClickListener(v -> {
             if (mediaPlayer != null && currentlyPlayingUri != null &&
@@ -375,6 +397,41 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
         if (message.getFileUri() == null) {
             playButton.setEnabled(false);
         }
+    }
+
+    /** Длина записи: меряем раз на запись и запоминаем, как в обычной переписке. */
+    private static final java.util.Map<String, Integer> ДЛИНЫ =
+            java.util.Collections.synchronizedMap(new java.util.HashMap<>());
+
+    private void длительность(android.content.Context где, Uri запись, TextView куда) {
+        String ключ = запись.toString();
+        Integer готовое = ДЛИНЫ.get(ключ);
+        if (готовое != null) {
+            куда.setText(formatDuration(готовое));
+            return;
+        }
+        куда.setText("0:00");
+        куда.setTag(ключ);
+        final android.content.Context приложение = где.getApplicationContext();
+        new Thread(() -> {
+            int мс = 0;
+            android.media.MediaMetadataRetriever щуп = new android.media.MediaMetadataRetriever();
+            try {
+                щуп.setDataSource(приложение, запись);
+                String строка = щуп.extractMetadata(
+                        android.media.MediaMetadataRetriever.METADATA_KEY_DURATION);
+                if (строка != null) мс = Integer.parseInt(строка);
+            } catch (Exception ignored) {
+            } finally {
+                try { щуп.release(); } catch (Exception ignored) {}
+            }
+            if (мс <= 0) return;
+            ДЛИНЫ.put(ключ, мс);
+            final int готово = мс;
+            handler.post(() -> {
+                if (ключ.equals(куда.getTag())) куда.setText(formatDuration(готово));
+            });
+        }).start();
     }
 
     private void playAudio(Uri uri, ViewHolder holder, ImageView playButton,
@@ -399,8 +456,8 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
                 playButton.setImageResource(R.drawable.ic_pause);
                 seekBar.setMax(mp.getDuration());
 
-                String totalDuration = formatDuration(mp.getDuration());
-                durationTv.setText("0:00 / " + totalDuration);
+                ДЛИНЫ.put(uri.toString(), mp.getDuration());
+                durationTv.setText("0:00");
 
                 startSeekBarUpdate(holder, seekBar, durationTv);
             });
@@ -408,15 +465,14 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
             mediaPlayer.setOnCompletionListener(mp -> {
                 playButton.setImageResource(R.drawable.ic_play);
                 stopSeekBarUpdate();
-                String total = formatDuration(mp.getDuration());
-                durationTv.setText(total + " / " + total);
+                durationTv.setText(formatDuration(mp.getDuration()));
             });
 
             mediaPlayer.setOnErrorListener((mp, what, extra) -> {
                 Log.e("Audio", "MediaPlayer error: " + what + ", " + extra);
                 releaseMediaPlayer();
                 playButton.setImageResource(R.drawable.ic_play);
-                durationTv.setText("0:00 / 0:00");
+                durationTv.setText("0:00");
                 return true;
             });
 
@@ -436,9 +492,9 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
                     int currentPos = mediaPlayer.getCurrentPosition();
                     seekBar.setProgress(currentPos);
 
-                    String current = formatDuration(currentPos);
-                    String total = formatDuration(mediaPlayer.getDuration());
-                    durationTv.setText(current + " / " + total);
+                    /* Идёт запись — показываем прошедшее, как в обычной
+                       переписке; дослушали — снова всю длину. */
+                    durationTv.setText(formatDuration(currentPos));
 
                     handler.postDelayed(this, 200);
                 }
@@ -577,7 +633,7 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
 
         LinearLayout outgoingAudioLayout, incomingAudioLayout;
         ImageView outgoingAudioPlay, incomingAudioPlay;
-        SeekBar outgoingAudioSeekbar, incomingAudioSeekbar;
+        com.example.unlimitedpossibilities12.messenger.WaveformSeekBar outgoingAudioSeekbar, incomingAudioSeekbar;
         TextView outgoingAudioDuration, incomingAudioDuration;
 
         ViewHolder(View itemView) {

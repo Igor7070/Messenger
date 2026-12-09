@@ -102,6 +102,7 @@ public class OfflineModeActivity extends AppCompatActivity {
         updateAvatarDisplay();
 
         nearbyManager.setOnDeviceFoundListener(this::onDeviceFound);
+        nearbyManager.setOnDeviceLostListener(this::onDeviceLost);
         nearbyManager.setOnConnectionListener(this::onConnectionEstablished);
         nearbyManager.setOnIncomingConnectionListener(this::onIncomingConnection);
 
@@ -348,6 +349,14 @@ public class OfflineModeActivity extends AppCompatActivity {
                 .show();
     }
 
+    /** Устройство пропало из слышимости — убираем его из списка. */
+    private void onDeviceLost(String endpointId) {
+        runOnUiThread(() -> {
+            boolean убрали = foundDevices.removeIf(u -> endpointId.equals(u.getEndpointId()));
+            if (убрали) обновитьСписки();
+        });
+    }
+
     private void onRecentChatClicked(OfflineRecentChats.RecentChat chat) {
         // Nearby выдаёт новый endpointId при каждом подключении, поэтому запись в
         // «недавних» может указывать на несуществующее соединение. Ищем этого же
@@ -356,6 +365,7 @@ public class OfflineModeActivity extends AppCompatActivity {
             openChat(chat.endpointId, chat.name);
             return;
         }
+        звалиПовторно = false;
         NearbyUser live = null;
         for (NearbyUser u : foundDevices) {
             if (u.getEndpointId().equals(chat.endpointId)) { live = u; break; }
@@ -721,6 +731,7 @@ public class OfflineModeActivity extends AppCompatActivity {
 
     /** endpointId, к которому переподключаемся по нажатию в «недавних». */
     private String pendingReconnectEndpoint;
+    private boolean звалиПовторно;   // на один зов — одна попытка по свежему номеру
     private String pendingReconnectName;
 
     /**
@@ -758,6 +769,32 @@ public class OfflineModeActivity extends AppCompatActivity {
         pendingReconnectEndpoint = null;
         pendingReconnectName = null;
         if (isFinishing() || isDestroyed()) return;
+
+        /*
+         * Номер соединения мог устареть: собеседник перезапустил
+         * приложение, и Nearby выдал ему новый. Выбрасываем мёртвый и,
+         * если тот же собеседник слышен под другим номером, зовём ещё
+         * раз — но только однажды, чтобы не ходить по кругу.
+         */
+        foundDevices.removeIf(u -> endpointId.equals(u.getEndpointId()));
+        if (!звалиПовторно) {
+            for (NearbyUser u : foundDevices) {
+                if (name != null && name.equals(u.getName())) {
+                    звалиПовторно = true;
+                    String свежий = u.getEndpointId();
+                    new OfflineChatStorage(this).mergeChat(endpointId, свежий);
+                    new OfflineOutbox(this).reassign(endpointId, свежий);
+                    recentChats.replaceEndpoint(endpointId, свежий, name);
+                    loadRecentChats();
+                    pendingReconnectEndpoint = свежий;
+                    pendingReconnectName = name;
+                    nearbyManager.requestConnection(свежий, () -> неДозвались(свежий, name));
+                    new android.os.Handler(android.os.Looper.getMainLooper())
+                            .postDelayed(() -> неДозвались(свежий, name), 15000);
+                    return;
+                }
+            }
+        }
         Toast.makeText(this, name + " is not nearby — messages will be queued", Toast.LENGTH_SHORT).show();
         openChat(endpointId, name);
     }

@@ -431,6 +431,15 @@ public class NearbyManager {
         @Override
         public void onEndpointLost(String endpointId) {
             Log.d(TAG, "onEndpointLost: " + endpointId);
+            /*
+             * Потерянное устройство надо и вправду забыть. Прежде о потере
+             * только писали в журнал: собеседник уходил или перезапускал
+             * приложение, а в списке он оставался «рядом» — и нажатие на
+             * него звало по мёртвому номеру, на что Nearby отвечал
+             * STATUS_ENDPOINT_UNKNOWN.
+             */
+            endpointNames.remove(endpointId);
+            if (deviceLostListener != null) deviceLostListener.onDeviceLost(endpointId);
         }
     };
 
@@ -608,6 +617,12 @@ public class NearbyManager {
         this.deviceFoundListener = listener;
     }
 
+    private OnDeviceLostListener deviceLostListener;
+
+    public void setOnDeviceLostListener(OnDeviceLostListener listener) {
+        this.deviceLostListener = listener;
+    }
+
     public void setOnConnectionListener(OnConnectionListener listener) {
         this.connectionListener = listener;
     }
@@ -626,6 +641,10 @@ public class NearbyManager {
     }
 
     // ====================== ИНТЕРФЕЙСЫ ======================
+    public interface OnDeviceLostListener {
+        void onDeviceLost(String endpointId);
+    }
+
     public interface OnDeviceFoundListener {
         void onDeviceFound(String endpointId, String name);
     }
