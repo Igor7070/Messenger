@@ -211,6 +211,8 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
         holder.incomingCaption.setVisibility(View.GONE);
         holder.outgoingTranslation.setVisibility(View.GONE);
         holder.incomingTranslation.setVisibility(View.GONE);
+        if (holder.outgoingUnavailable != null) holder.outgoingUnavailable.setVisibility(View.GONE);
+        if (holder.incomingUnavailable != null) holder.incomingUnavailable.setVisibility(View.GONE);
 
         if (message.isMine()) {
             holder.outgoingBubble.setVisibility(View.VISIBLE);
@@ -293,6 +295,7 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
         float плотность = колонка.getResources().getDisplayMetrics().density;
         int поле = Math.round(12 * плотность);
         PhotoBubble.flushToEdges(колонка, сФотографией, false, поле,
+                моё ? holder.outgoingUnavailable : holder.incomingUnavailable,
                 моё ? holder.outgoingCaption : holder.incomingCaption,
                 моё ? holder.outgoingText : holder.incomingText,
                 моё ? holder.outgoingTranslation : holder.incomingTranslation);
@@ -489,8 +492,34 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
         PhotoBubble.matchBubbleCorner(imageView, !последняя ? PhotoBubble.SQUARE_NONE
                 : (isMine ? PhotoBubble.SQUARE_BOTTOM_RIGHT : PhotoBubble.SQUARE_BOTTOM_LEFT));
 
+        final TextView нечемПоказать = isMine ? holder.outgoingUnavailable : holder.incomingUnavailable;
+        if (нечемПоказать != null) нечемПоказать.setVisibility(View.GONE);
+
         Glide.with(holder.itemView.getContext())
                 .load(message.getFileUri())
+                .listener(new com.bumptech.glide.request.RequestListener<android.graphics.drawable.Drawable>() {
+                    @Override
+                    public boolean onLoadFailed(@androidx.annotation.Nullable com.bumptech.glide.load.engine.GlideException беда,
+                                                Object модель,
+                                                com.bumptech.glide.request.target.Target<android.graphics.drawable.Drawable> куда,
+                                                boolean первый) {
+                        /* Файла больше нет — присланного до того, как мы стали
+                           забирать файлы себе, или удалённого вручную. Пустой
+                           прямоугольник на его месте ничего не объяснял. */
+                        imageView.setVisibility(View.GONE);
+                        if (нечемПоказать != null) нечемПоказать.setVisibility(View.VISIBLE);
+                        снимокВоВсюШирину(holder, message);
+                        подвалРядом(holder, isMine);
+                        return false;
+                    }
+
+                    @Override
+                    public boolean onResourceReady(android.graphics.drawable.Drawable что, Object модель,
+                                                   com.bumptech.glide.request.target.Target<android.graphics.drawable.Drawable> куда,
+                                                   com.bumptech.glide.load.DataSource откуда, boolean первый) {
+                        return false;
+                    }
+                })
                 .into(imageView);
 
         imageView.setOnClickListener(v ->
@@ -541,6 +570,7 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
         TextView outgoingText, outgoingTime, outgoingCaption;
         TextView incomingText, incomingTime, incomingCaption;
         TextView outgoingTranslation, incomingTranslation; // перевод на устройстве
+        TextView outgoingUnavailable, incomingUnavailable;  // «файла больше нет»
 
         ImageView outgoingImage, incomingImage;
         ImageView statusWaiting, statusSent, statusDelivered;   // доставка своего сообщения
@@ -569,6 +599,8 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
             incomingText = itemView.findViewById(R.id.message_text_in);
             incomingTime = itemView.findViewById(R.id.message_time_in);
             incomingCaption = itemView.findViewById(R.id.message_caption_in);
+            outgoingUnavailable = itemView.findViewById(R.id.unavailable_out);
+            incomingUnavailable = itemView.findViewById(R.id.unavailable_in);
 
             statusWaiting = itemView.findViewById(R.id.status_waiting);
             statusSent = itemView.findViewById(R.id.status_sent);

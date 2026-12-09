@@ -125,6 +125,17 @@
                 android:textColor="#E2E8F0"
                 android:visibility="gone" />
 
+            <!-- Нечем показать: файла больше нет -->
+            <TextView
+                android:id="@+id/unavailable_in"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Image unavailable"
+                android:textColor="#94A3B8"
+                android:textSize="14sp"
+                android:textStyle="italic"
+                android:visibility="gone" />
+
             <!-- Текст -->
             <TextView
                 android:id="@+id/message_text_in"
@@ -254,6 +265,17 @@
                 android:layout_marginTop="6dp"
                 android:textSize="14sp"
                 android:textColor="#E2E8F0"
+                android:visibility="gone" />
+
+            <!-- Нечем показать: файла больше нет -->
+            <TextView
+                android:id="@+id/unavailable_out"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Image unavailable"
+                android:textColor="#CBD5E1"
+                android:textSize="14sp"
+                android:textStyle="italic"
                 android:visibility="gone" />
 
             <!-- Текст -->
