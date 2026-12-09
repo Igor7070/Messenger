@@ -550,7 +550,9 @@ public class SecretMessageAdapter extends RecyclerView.Adapter<SecretMessageAdap
         TextView daySeparator;
         TextView attachmentUnavailable;
         TextView translatedContentTextView; // перевод на устройстве (секретный чат)
-        TextView fileLinkContainer;
+        TextView fileLinkContainer;      // строка о ходе дела: «идёт расшифровка», «недоступен»
+        View fileCard;                   // сама карточка вложения
+        TextView fileNameText, fileSizeText;
         LinearLayout indicatorsContainer;
         ImageView deliveryIndicator, readIndicator;
         LinearLayout audioContainer;
@@ -586,7 +588,10 @@ public class SecretMessageAdapter extends RecyclerView.Adapter<SecretMessageAdap
             messageContainer = itemView.findViewById(R.id.message_container);
             contentTextView = itemView.findViewById(R.id.content_text_view);
             translatedContentTextView = itemView.findViewById(R.id.translated_content_text_view);
-            fileLinkContainer = itemView.findViewById(R.id.file_link_container);
+            fileLinkContainer = itemView.findViewById(R.id.file_status);
+            fileCard = itemView.findViewById(R.id.file_link_container);
+            fileNameText = itemView.findViewById(R.id.file_name);
+            fileSizeText = itemView.findViewById(R.id.file_size);
             timestampTextView = itemView.findViewById(R.id.timestamp_text_view);
             attachmentUnavailable = itemView.findViewById(R.id.attachment_unavailable);
             daySeparator = itemView.findViewById(R.id.day_separator);
@@ -866,6 +871,7 @@ public class SecretMessageAdapter extends RecyclerView.Adapter<SecretMessageAdap
             // Обработка сообщений
             contentTextView.setVisibility(View.GONE);
             fileLinkContainer.setVisibility(View.GONE);
+            if (fileCard != null) fileCard.setVisibility(View.GONE);
             audioContainer.setVisibility(View.GONE);
             if (message.isTemporary()) {
                 // Временное сообщение. Если это ещё не отправленная картинка — показываем
@@ -890,9 +896,11 @@ public class SecretMessageAdapter extends RecyclerView.Adapter<SecretMessageAdap
                             .dontAnimate()
                             .into(imagePreview);
                     fileLinkContainer.setVisibility(View.VISIBLE);
+                    if (fileCard != null) fileCard.setVisibility(View.GONE);
                     fileLinkContainer.setText("⏳ Sending…");
                 } else {
                     fileLinkContainer.setVisibility(View.VISIBLE);
+                    if (fileCard != null) fileCard.setVisibility(View.GONE);
                     fileLinkContainer.setText(message.getContent() != null && !message.getContent().isEmpty()
                             ? message.getContent() : "📄 Uploading...");
                 }
@@ -960,6 +968,7 @@ public class SecretMessageAdapter extends RecyclerView.Adapter<SecretMessageAdap
             } else if ("error".equalsIgnoreCase(messageType)) {
                 // Сообщение с ошибкой
                 fileLinkContainer.setVisibility(View.VISIBLE);
+                if (fileCard != null) fileCard.setVisibility(View.GONE);
                 fileLinkContainer.setText(message.getContent() != null ? "📄 " + message.getContent() : "📄 Failed to send");
                 Log.d(TAG, "Binding error message id=" + message.getId() + ", content=" + message.getContent());
             } else if ("file".equalsIgnoreCase(messageType)) {
@@ -1057,6 +1066,7 @@ public class SecretMessageAdapter extends RecyclerView.Adapter<SecretMessageAdap
 
                 if (message.isBeingProcessed()) {
                     fileLinkContainer.setVisibility(View.VISIBLE);
+                    if (fileCard != null) fileCard.setVisibility(View.GONE);
                     fileLinkContainer.setText("📄 Loading " + fileName + "...");
                     Log.d(TAG, "File message id=" + message.getId() + " is being processed, skipping");
                     showStatusAndTime(message, isSentByCurrentUser, position);
@@ -1068,9 +1078,9 @@ public class SecretMessageAdapter extends RecyclerView.Adapter<SecretMessageAdap
                     final File finalLocalFile = localFile;
                     final String finalFileName = fileName;
                     final String finalMimeType = mimeType;
-                    fileLinkContainer.setVisibility(View.VISIBLE);
-                    fileLinkContainer.setText("📄 " + fileName);
-                    fileLinkContainer.setOnClickListener(v -> {
+                    fileLinkContainer.setVisibility(View.GONE);
+                    FileCard.показать(fileCard, fileNameText, fileSizeText, fileName, finalLocalFile.length());
+                    fileCard.setOnClickListener(v -> {
                         Log.d(TAG, "Opening local file for messageId=" + message.getId());
                         openDecryptedFile(finalLocalFile, finalMimeType);
                         saveToDownloads(finalLocalFile, finalFileName, finalMimeType);
@@ -1078,10 +1088,12 @@ public class SecretMessageAdapter extends RecyclerView.Adapter<SecretMessageAdap
                     Log.d(TAG, "Using local file for messageId=" + message.getId() + ": " + fileName);
                 } else if (message.getFileUrl() != null && !message.getFileUrl().isEmpty() && !message.isFileDownloaded()) {
                     fileLinkContainer.setVisibility(View.VISIBLE);
+                    if (fileCard != null) fileCard.setVisibility(View.GONE);
                     fileLinkContainer.setText("📄 Loading " + fileName + "...");
                     downloadFileFromServer(message, fileName, mimeType, position);
                 } else {
                     fileLinkContainer.setVisibility(View.VISIBLE);
+                    if (fileCard != null) fileCard.setVisibility(View.GONE);
                     fileLinkContainer.setText("📄 File not available: " + fileName);
                     Log.w(TAG, "No local file or fileUrl for messageId=" + message.getId());
                 }
@@ -1111,6 +1123,7 @@ public class SecretMessageAdapter extends RecyclerView.Adapter<SecretMessageAdap
                 Log.d(TAG, "Processing audio message id=" + message.getId() + ", fileUrl=" + message.getFileUrl() + ", isBeingProcessed=" + message.isBeingProcessed());
                 if (message.isBeingProcessed()) {
                     fileLinkContainer.setVisibility(View.VISIBLE);
+                    if (fileCard != null) fileCard.setVisibility(View.GONE);
                     fileLinkContainer.setText("📄 Loading audio...");
                     Log.d(TAG, "Audio message id=" + message.getId() + " is being processed, skipping");
                     showStatusAndTime(message, isSentByCurrentUser, position);
@@ -1134,6 +1147,7 @@ public class SecretMessageAdapter extends RecyclerView.Adapter<SecretMessageAdap
                     }
                 } else {
                     fileLinkContainer.setVisibility(View.VISIBLE);
+                    if (fileCard != null) fileCard.setVisibility(View.GONE);
                     fileLinkContainer.setText("📄 Loading audio...");
                     downloadAudioFromServer(message, fileName, mimeType, position);
                 }
@@ -1141,6 +1155,7 @@ public class SecretMessageAdapter extends RecyclerView.Adapter<SecretMessageAdap
                 // Неизвестный тип сообщения
                 Log.w(TAG, "Unknown messageType for messageId=" + message.getId() + ": " + messageType);
                 fileLinkContainer.setVisibility(View.VISIBLE);
+                if (fileCard != null) fileCard.setVisibility(View.GONE);
                 fileLinkContainer.setText("📄 Invalid message type");
                 Toast.makeText(adapter.context, "Unknown message type: " + messageType, Toast.LENGTH_LONG).show();
             }
@@ -1386,9 +1401,9 @@ public class SecretMessageAdapter extends RecyclerView.Adapter<SecretMessageAdap
                 if (localFile != null && localFile.exists()) {
                     Log.d(TAG, "Using existing local file for messageId=" + message.getId() + ": " + localFile.getAbsolutePath());
                     adapter.activity.runOnUiThread(() -> {
-                        fileLinkContainer.setVisibility(View.VISIBLE);
-                        fileLinkContainer.setText("📄 " + fileName);
-                        fileLinkContainer.setOnClickListener(v -> {
+                        fileLinkContainer.setVisibility(View.GONE);
+                        FileCard.показать(fileCard, fileNameText, fileSizeText, fileName, localFile.length());
+                        fileCard.setOnClickListener(v -> {
                             openDecryptedFile(localFile, mimeType);
                             saveToDownloads(localFile, fileName, mimeType);
                         });
@@ -1454,8 +1469,10 @@ public class SecretMessageAdapter extends RecyclerView.Adapter<SecretMessageAdap
                                                 ", mimeType=" + fetchedMimeType + ", extension=" + extension);
 
                                         adapter.activity.runOnUiThread(() -> {
-                                            fileLinkContainer.setText("📄 " + fetchedFileName);
-                                            fileLinkContainer.setOnClickListener(v -> {
+                                            fileLinkContainer.setVisibility(View.GONE);
+                                            FileCard.показать(fileCard, fileNameText, fileSizeText,
+                                                    fetchedFileName, decryptedFile.length());
+                                            fileCard.setOnClickListener(v -> {
                                                 openDecryptedFile(decryptedFile, fetchedMimeType);
                                                 saveToDownloads(decryptedFile, fetchedFileName, fetchedMimeType);
                                             });

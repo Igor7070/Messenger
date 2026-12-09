@@ -31,6 +31,7 @@ import { getChatById } from '../api/chats';
 import { getCachedPreview, loadPreview, shortLinkLabel } from '../utils/linkPreviewCache';
 import { isMissingAttachment, rememberMissingAttachment } from '../utils/missingAttachments';
 import { loadCachedMessages, cacheMessages } from '../utils/messageCache';
+import AttachmentCard from './AttachmentCard';
 
 const getChatName = async (chatId) => {
     const response = await fetch(`https://unlimitedpossibilities12.org/api/chats/${chatId}`);
@@ -2536,15 +2537,12 @@ const Messenger = () => {
 
                             {/* Ссылка на скачивание — показываем ТОЛЬКО если НЕ изображение */}
                             {msg.fileUrl && !/\.(jpg|jpeg|png|gif|webp)$/i.test(msg.fileUrl) && msg.messageType !== 'audio' && (
-                                <a
-                                    href={msg.fileUrl}
-                                    download
-                                    className={`file-link ${
+                                <AttachmentCard
+                                    url={msg.fileUrl}
+                                    className={`${
                                         isTranslationEnabled && msg.messageType !== 'audio' ? 'translate-enabled' : ''
                                     } ${isTTSEnabled && msg.messageType !== 'audio' ? 'tts-enabled' : ''}`}
-                                >
-                                    📥 Download file
-                                </a>
+                                />
                             )}
 
                             {/*

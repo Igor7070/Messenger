@@ -119,6 +119,42 @@ public class FileDownloadController {
         }
     }
 
+    /**
+     * Сведения о файле без самого файла: имя, вес, вид. Переписке нужно
+     * показать карточку вложения — «1.3 MB · PDF», — а тянуть ради веса
+     * весь файл расточительно, да и Content-Length через прокси до
+     * браузера не доходит.
+     */
+    @GetMapping({"/info/{filename:.+}", "/download/info/{filename:.+}"})
+    public ResponseEntity<java.util.Map<String, Object>> fileInfo(@PathVariable String filename) {
+        return сведения(com.example.unl_pos12.service.StoragePaths.uploads(), filename);
+    }
+
+    /** То же, но для секретных переписок: файлы там лежат отдельно. */
+    @GetMapping({"/info/encrypted/{filename:.+}", "/download/info/encrypted/{filename:.+}"})
+    public ResponseEntity<java.util.Map<String, Object>> encryptedFileInfo(@PathVariable String filename) {
+        return сведения(com.example.unl_pos12.service.StoragePaths.encrypted(), filename);
+    }
+
+    private ResponseEntity<java.util.Map<String, Object>> сведения(Path где, String filename) {
+        try {
+            String имя = URLDecoder.decode(filename, StandardCharsets.UTF_8.toString());
+            Path путь = где.resolve(имя).normalize();
+            if (!путь.startsWith(где) || !Files.exists(путь) || !Files.isReadable(путь)) {
+                return ResponseEntity.status(404).body(null);
+            }
+            java.util.Map<String, Object> ответ = new java.util.HashMap<>();
+            ответ.put("name", имя);
+            ответ.put("size", Files.size(путь));
+            String вид = Files.probeContentType(путь);
+            ответ.put("contentType", вид != null ? вид : determineMimeType(имя));
+            return ResponseEntity.ok(ответ);
+        } catch (Exception e) {
+            System.err.println("Не вышло рассказать о файле " + filename + ": " + e.getMessage());
+            return ResponseEntity.status(500).body(null);
+        }
+    }
+
     private String determineMimeType(String fileName) {
         String extension = fileName.substring(fileName.lastIndexOf(".") + 1).toLowerCase();
         switch (extension) {

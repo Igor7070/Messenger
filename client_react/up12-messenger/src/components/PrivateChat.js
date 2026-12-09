@@ -28,6 +28,7 @@ import AiMessageGeneratorDialog from './AiMessageGeneratorDialog';
 import { getCachedPreview, loadPreview, shortLinkLabel } from '../utils/linkPreviewCache';
 import { isMissingAttachment, rememberMissingAttachment } from '../utils/missingAttachments';
 import { loadCachedMessages, cacheMessages } from '../utils/messageCache';
+import AttachmentCard from './AttachmentCard';
 
 
 /**
@@ -2949,13 +2950,10 @@ const PrivateChat = () => {
 
                         {/* Ссылка на скачивание — только если НЕ картинка */}
                         {msg.fileUrl && !/\.(jpg|jpeg|png|gif|webp)$/i.test(msg.fileUrl) && (
-                          <a
-                            href={msg.fileUrl}
-                            download
-                            className={`private-file-link ${isTranslationEnabled && msg.messageType !== 'audio' ? 'translate-enabled' : ''} ${isTTSEnabled && msg.messageType !== 'audio' ? 'tts-enabled' : ''}`}
-                          >
-                            📥 Download file
-                          </a>
+                          <AttachmentCard
+                            url={msg.fileUrl}
+                            className={`${isTranslationEnabled && msg.messageType !== 'audio' ? 'translate-enabled' : ''} ${isTTSEnabled && msg.messageType !== 'audio' ? 'tts-enabled' : ''}`}
+                          />
                         )}
 
                         {/* Превью ссылок (оставляем как было) */}

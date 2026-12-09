@@ -257,20 +257,53 @@
                 android:textColor="#94A3B8"
                 android:visibility="gone" />
 
-            <!-- Ссылка на файл -->
-            <TextView
+            <!-- Карточка файла: значок, имя, вес -->
+            <LinearLayout
                 android:id="@+id/file_link_container"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="📄 Download file"
-                android:textSize="14sp"
-                android:textColor="#60A5FA"
                 android:layout_marginTop="4dp"
-                android:paddingHorizontal="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
                 android:paddingVertical="4dp"
-                android:background="@drawable/file_link_background"
-                android:visibility="gone" />
+                android:visibility="gone">
 
+                <ImageView
+                    android:id="@+id/file_icon"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="@drawable/bg_file_icon"
+                    android:contentDescription="File"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_file"
+                    app:tint="#C7D2FE" />
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:minWidth="150dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/file_name"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:maxWidth="230dp"
+                        android:textColor="#E2E8F0"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:id="@+id/file_size"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:textColor="#94A3B8"
+                        android:textSize="12sp" />
+                </LinearLayout>
+            </LinearLayout>
             <!-- Аудио контейнер -->
             <LinearLayout
                 android:id="@+id/audio_container"

@@ -25,6 +25,7 @@ import { usePrivateMessageNotification } from '../context/PrivateMessageNotifica
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import * as sodium from 'libsodium-wrappers';
 import AssistantIcon from './AssistantIcon';
+import AttachmentCard from './AttachmentCard';
 
 const saveOwnMessageContent = (chatId, userId, clientMessageId, content) => {
   try {
@@ -4168,9 +4169,9 @@ const SecretPrivateChat = () => {
                             просмотрщика. */}
                         {msg.messageType === 'file' && msg.fileUrl
                           && !(decryptedImageBlobs[msg.id] || msg.fileUrl.startsWith('blob:')) && (
-                          <a
-                            href="#"
-                            className="secret-file-link"
+                          <AttachmentCard
+                            url={msg.fileUrl}
+                            name={msg.fileName}
                             onClick={async (e) => {
                               e.preventDefault();
                               if (msg.sender.id === userId) {
@@ -4179,9 +4180,7 @@ const SecretPrivateChat = () => {
                                 await downloadFile(msg);
                               }
                             }}
-                          >
-                            Download {msg.fileName || 'Download file'}
-                          </a>
+                          />
                         )}
                       </>
                     )}

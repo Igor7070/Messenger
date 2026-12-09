@@ -612,6 +612,7 @@ public class GroupMessageAdapter extends RecyclerView.Adapter<GroupMessageAdapte
         TextView daySeparator;
         TextView attachmentUnavailable;
         View fileLinkContainer;
+        TextView fileNameText, fileSizeText;
         LinearLayout indicatorsContainer;
         ImageView groupStatusView; // галочки у своего сообщения
         LinearLayout audioContainer;
@@ -652,6 +653,8 @@ public class GroupMessageAdapter extends RecyclerView.Adapter<GroupMessageAdapte
             senderNameTextView = itemView.findViewById(R.id.sender_name_text_view);
             contentTextView = itemView.findViewById(R.id.content_text_view);
             fileLinkContainer = itemView.findViewById(R.id.file_link_container);
+            fileNameText = itemView.findViewById(R.id.file_name);
+            fileSizeText = itemView.findViewById(R.id.file_size);
             timestampTextView = itemView.findViewById(R.id.timestamp_text_view);
             attachmentUnavailable = itemView.findViewById(R.id.attachment_unavailable);
             daySeparator = itemView.findViewById(R.id.day_separator);
@@ -1551,7 +1554,9 @@ public class GroupMessageAdapter extends RecyclerView.Adapter<GroupMessageAdapte
                     Log.d(TAG, "Image preview shown for group message id=" + message.getId());
                 } else {
                     // Всё остальное (включая любые MP3, PDF и т.д.) — обычная ссылка
-                    fileLinkContainer.setVisibility(View.VISIBLE);
+                    /* Карточка вложения: значок, имя, вес — вместо прежней
+                       светло-голубой плашки «Download file» без имени. */
+                    FileCard.показать(fileLinkContainer, fileNameText, fileSizeText, fileUrl);
                     audioContainer.setVisibility(View.GONE);
                     imagePreview.setVisibility(View.GONE);
                     if (imageCard != null) imageCard.setVisibility(View.GONE);

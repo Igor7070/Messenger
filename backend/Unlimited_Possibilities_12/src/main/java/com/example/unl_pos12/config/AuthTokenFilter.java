@@ -36,6 +36,7 @@ public class AuthTokenFilter extends OncePerRequestFilter {
     );
     private static final String[] PUBLIC_PREFIXES = {
             "/api/files/download/",
+            "/api/files/info/",     // вес и вид файла для карточки вложения
             "/api/preview",
             "/api/client-log"      // логи клиента должны доходить и без токена (ошибки до логина)
     };
