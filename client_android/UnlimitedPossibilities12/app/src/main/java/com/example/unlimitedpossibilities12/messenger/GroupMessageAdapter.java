@@ -829,7 +829,9 @@ public class GroupMessageAdapter extends RecyclerView.Adapter<GroupMessageAdapte
 
         public void setContentText(String text) {
             contentTextView.setText(text);
-            contentTextView.setVisibility(View.VISIBLE);
+            /* Пустую строку текста не показываем: невидимая строка всё равно
+               занимала высоту и оставляла в пузыре с файлом пустоту сверху. */
+            contentTextView.setVisibility(TextUtils.isEmpty(text) ? View.GONE : View.VISIBLE);
             applyFooterLayout(); // текст сменился — хвост под подвал надо дописать заново
             Log.d(TAG, "Set content text: " + text);
         }
@@ -1073,7 +1075,11 @@ public class GroupMessageAdapter extends RecyclerView.Adapter<GroupMessageAdapte
                     translatedContentTextView.setVisibility(View.GONE);
                     Log.d(TAG, "Message id=" + message.getId() + ": no translation or transcription available, translatedContentTextView=GONE");
                 }
-                contentTextView.setVisibility(View.VISIBLE);
+                /* Пустую строку текста не показываем вовсе: невидимая строка
+                   всё равно занимала высоту и оставляла в пузыре с файлом
+                   пустоту над карточкой. */
+                contentTextView.setVisibility(
+                        TextUtils.isEmpty(contentTextView.getText()) ? View.GONE : View.VISIBLE);
             }
 
             // Условия для показа иконок перевода и TTS для текстовых сообщений

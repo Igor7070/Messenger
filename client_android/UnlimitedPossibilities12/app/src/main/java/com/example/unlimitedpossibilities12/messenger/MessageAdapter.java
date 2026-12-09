@@ -1712,7 +1712,11 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.MessageV
                     translatedContentTextView.setVisibility(View.GONE);
                     Log.d(TAG, "Message id=" + message.getId() + ": no translation or transcription available, translatedContentTextView=GONE");
                 }
-                contentTextView.setVisibility(View.VISIBLE);
+                /* Пустую строку текста не показываем вовсе: невидимая строка
+                   всё равно занимала высоту и оставляла в пузыре с файлом
+                   пустоту над карточкой. */
+                contentTextView.setVisibility(
+                        TextUtils.isEmpty(contentTextView.getText()) ? View.GONE : View.VISIBLE);
             }
 
             // Индикаторы доставки и прочтения
