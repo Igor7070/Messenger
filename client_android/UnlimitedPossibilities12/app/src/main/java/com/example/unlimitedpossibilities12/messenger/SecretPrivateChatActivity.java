@@ -1030,10 +1030,31 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
                 throw new Exception("Private key not found");
             }
 
-            String publicKeyStr = getCachedPublicKey(senderId);
-            if (publicKeyStr == null && publicKeyId != null) {
+            /* Своё же сообщение открывается тем же общим секретом, каким его
+               закрывали: наш личный ключ и открытый ключ собеседника. Так же
+               поступает decryptFile со своими файлами. */
+            long чейКлюч = senderId;
+            if (senderId == currentUserId) {
+                if (partnerId == -1) {
+                    throw new Exception("Partner ID not available for decrypting own message");
+                }
+                чейКлюч = partnerId;
+            }
+
+            String publicKeyStr = getCachedPublicKey(чейКлюч);
+            /* publicKeyId у сообщения — ключ отправителя, то есть в своём
+               сообщении наш собственный; искать по нему ключ собеседника
+               нельзя, берём его текущий. */
+            if (publicKeyStr == null && senderId == currentUserId) {
+                CompletableFuture<String> keyFuture = fetchPublicKeyAsync(чейКлюч);
+                publicKeyStr = keyFuture.get(5, java.util.concurrent.TimeUnit.SECONDS);
+                if (publicKeyStr == null) {
+                    throw new Exception("Failed to fetch public key for partnerId=" + чейКлюч);
+                }
+                cachePublicKey(чейКлюч, publicKeyStr);
+            } else if (publicKeyStr == null && publicKeyId != null) {
                 // Кэш пуст, пробуем получить ключ по publicKeyId
-                Log.w(TAG, "Public key not found in cache for senderId=" + senderId + ", attempting to fetch by publicKeyId=" + publicKeyId);
+                Log.w(TAG, "Public key not found in cache for peerId=" + чейКлюч + ", attempting to fetch by publicKeyId=" + publicKeyId);
                 publicKeyStr = getCachedPublicKeyById(publicKeyId);
                 if (publicKeyStr == null) {
                     CompletableFuture<String> keyFuture = fetchPublicKeyByIdAsync(publicKeyId);
@@ -1041,30 +1062,30 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
                     if (publicKeyStr == null) {
                         Log.e(TAG, "Failed to fetch public key for publicKeyId=" + publicKeyId);
                         // Пробуем текущий ключ отправителя как запасной вариант
-                        CompletableFuture<String> fallbackFuture = fetchPublicKeyAsync(senderId);
+                        CompletableFuture<String> fallbackFuture = fetchPublicKeyAsync(чейКлюч);
                         publicKeyStr = fallbackFuture.get(5, java.util.concurrent.TimeUnit.SECONDS);
                         if (publicKeyStr == null) {
-                            throw new Exception("Failed to fetch public key for senderId=" + senderId);
+                            throw new Exception("Failed to fetch public key for peerId=" + чейКлюч);
                         }
                     }
                     // Кэшируем ключ по senderId и publicKeyId
-                    cachePublicKey(senderId, publicKeyStr);
+                    cachePublicKey(чейКлюч, publicKeyStr);
                     cachePublicKeyById(publicKeyId, publicKeyStr);
                     Log.d(TAG, "Fetched and cached public key for senderId=" + senderId + ", publicKeyId=" + publicKeyId + ": " + publicKeyStr);
                 } else {
                     // Ключ найден в кэше по publicKeyId, кэшируем также по senderId
-                    cachePublicKey(senderId, publicKeyStr);
+                    cachePublicKey(чейКлюч, publicKeyStr);
                     Log.d(TAG, "Using cached public key for publicKeyId=" + publicKeyId + ": " + publicKeyStr);
                 }
             } else if (publicKeyStr == null) {
                 // Кэш пуст, и нет publicKeyId, используем текущую логику
-                Log.w(TAG, "Public key not found in cache for senderId=" + senderId + ", attempting to fetch");
-                CompletableFuture<String> keyFuture = fetchPublicKeyAsync(senderId);
+                Log.w(TAG, "Public key not found in cache for peerId=" + чейКлюч + ", attempting to fetch");
+                CompletableFuture<String> keyFuture = fetchPublicKeyAsync(чейКлюч);
                 publicKeyStr = keyFuture.get(5, java.util.concurrent.TimeUnit.SECONDS);
                 if (publicKeyStr == null) {
-                    throw new Exception("Failed to fetch public key for senderId=" + senderId);
+                    throw new Exception("Failed to fetch public key for peerId=" + чейКлюч);
                 }
-                cachePublicKey(senderId, publicKeyStr);
+                cachePublicKey(чейКлюч, publicKeyStr);
                 Log.d(TAG, "Fetched and cached public key for senderId=" + senderId + ": " + publicKeyStr);
             }
 
@@ -1505,6 +1526,15 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
                         if (msg.getSender().getId() == currentUserId) {
                             // Для собственных сообщений
                             String localContent = getLocalMessageContent(msg.getId(), msg.getNonce(), true);
+                            boolean файлИлиГолос = "file".equals(msg.getMessageType())
+                                    || "audio".equals(msg.getMessageType());
+                            if (localContent == null && файлИлиГолос && msg.getEncryptedContent() != null) {
+                                /* Подпись к своему файлу лежит в зашифрованных метаданных на
+                                   сервере — местной копии может и не быть, а она там есть. */
+                                if (applyDecryptedFileMetadata(msg)) {
+                                    localContent = getLocalMessageContent(msg.getId(), msg.getNonce(), true);
+                                }
+                            }
                             if (localContent != null) {
                                 msg.setContent(localContent);
                                 Log.d(TAG, "Restored local content for own message id=" + msg.getId() + ": " + localContent);
@@ -1839,13 +1869,14 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
     }
 
     /**
-     * Расшифровывает метаданные чужого файлового/аудио сообщения (имя, MIME,
-     * подпись) и сохраняет их локально. Подпись кладётся в кэш текста и в
+     * Расшифровывает метаданные файлового/аудио сообщения (имя, MIME,
+     * подпись) и сохраняет их локально. Со своими сообщениями работает тоже:
+     * общий секрет у отправителя тот же, что у получателя. Подпись кладётся в кэш текста и в
      * content сообщения — адаптер показывает её под картинкой.
      * Возвращает true, если метаданные удалось разобрать.
      */
     public boolean applyDecryptedFileMetadata(Message msg) {
-        if (msg == null || msg.getSender() == null || msg.getSender().getId() == currentUserId) return false;
+        if (msg == null || msg.getSender() == null) return false;
         if (msg.getEncryptedContent() == null || msg.getNonce() == null) return false;
         String decryptedMetadata = decryptMessage(
                 msg.getEncryptedContent(), msg.getNonce(), msg.getSender().getId(), msg.getPublicKeyId());
