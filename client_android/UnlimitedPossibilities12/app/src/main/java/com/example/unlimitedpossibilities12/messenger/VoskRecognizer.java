@@ -35,7 +35,9 @@ import java.util.zip.ZipInputStream;
 public class VoskRecognizer {
     private static final String TAG = "VoskRecognizer";
     /** Модели лежат рядом с моделями перевода для веба — раздаём со своего сайта. */
-    private static final String MODELS_BASE = "https://igor7070.github.io/Messenger/models/vosk/";
+    /* Модели речи переехали с сайта на наш сервер: 685 МБ моделей в
+       публикуемой сборке GitHub Pages собирать перестал. */
+    private static final String MODELS_BASE = "https://unlimitedpossibilities12.org/models/vosk/";
 
     public interface Listener {
         /** Распознана законченная фраза. */

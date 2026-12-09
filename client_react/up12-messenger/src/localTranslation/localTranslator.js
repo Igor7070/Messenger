@@ -6,8 +6,9 @@
 //    что не на целевом языке;
 //  - в шифртекст уходит обёртка {"text","translated","lang"}.
 //
-// Движок — Transformers.js в Web Worker, модели OPUS-MT с нашего хостинга
-// (public/models). Первая загрузка пары — по явному согласию пользователя.
+// Движок — Transformers.js в Web Worker, модели OPUS-MT с нашего сервера
+// (unlimitedpossibilities12.org/models). Первая загрузка пары — по явному
+// согласию пользователя.
 
 export const SUPPORTED = [
   { code: 'en', label: 'English' },
@@ -18,7 +19,11 @@ export const SUPPORTED = [
 /** Примерный размер одного направления (encoder + decoder, q8), МБ. */
 export const DIRECTION_SIZE_MB = 110;
 
-const MODELS_BASE = `${process.env.PUBLIC_URL || '/Messenger'}/models/`;
+/* Модели лежат на нашем сервере, а не на сайте: 685 МБ в публикуемой
+   сборке GitHub Pages перестал тянуть и бросил собирать сайт вовсе.
+   Адрес можно переопределить переменной REACT_APP_MODELS_BASE. */
+const MODELS_BASE =
+  process.env.REACT_APP_MODELS_BASE || 'https://unlimitedpossibilities12.org/models/';
 
 let worker = null;
 let seq = 0;

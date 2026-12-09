@@ -9,7 +9,9 @@ public class WebConfig implements WebMvcConfigurer {
     @Override
     public void addCorsMappings(CorsRegistry registry) {
         registry.addMapping("/**") // Позволяет запросы ко всем эндпоинтам
-                .allowedOrigins("https://unlimitedpossibilities12.org") // Укажите ваш источник https://unlimitedpossibilities12.org
+                .allowedOrigins("https://unlimitedpossibilities12.org",
+                        "https://igor7070.github.io",   // сайт на Pages: иначе fetch к /models/ упирался в 403
+                        "http://localhost:3000")
                 .allowedMethods("DELETE", "GET", "POST", "PUT", "OPTIONS")
                 .allowedHeaders("*")
                 .allowCredentials(true);

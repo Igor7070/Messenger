@@ -1,8 +1,9 @@
 /* eslint-disable no-restricted-globals */
 // Web Worker локального перевода (Transformers.js + OPUS-MT).
 //
-// Работает целиком в браузере: модель скачивается один раз с нашего сайта
-// (public/models/…), кэшируется браузером и дальше используется офлайн.
+// Работает целиком в браузере: модель скачивается один раз с нашего сервера
+// (unlimitedpossibilities12.org/models/…), кэшируется браузером и дальше
+// используется офлайн.
 // Текст сообщений никуда не отправляется — это условие, при котором перевод
 // в секретном чате не ломает сквозное шифрование.
 
@@ -11,7 +12,7 @@ import { pipeline, env } from '@huggingface/transformers';
 // Модели берём только с нашего хостинга, не с Hugging Face
 env.allowRemoteModels = false;
 env.allowLocalModels = true;
-env.localModelPath = self.__MODELS_BASE__ || '/Messenger/models/';
+env.localModelPath = self.__MODELS_BASE__ || 'https://unlimitedpossibilities12.org/models/';
 env.useBrowserCache = true;
 
 // WASM-бэкенд ONNX Runtime — с CDN (единственная внешняя загрузка, и это код, не данные)

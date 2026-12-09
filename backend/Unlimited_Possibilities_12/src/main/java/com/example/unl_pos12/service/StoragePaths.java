@@ -37,6 +37,16 @@ public final class StoragePaths {
         return ensure(root().resolve("avatars"));
     }
 
+    /** Модели перевода и распознавания речи: их отдаёт сам сервис. */
+    public static Path models() {
+        return ensure(root().resolve("models"));
+    }
+
+    /** Папка моделей для отдачи статики: Spring ждёт адрес вида file:/путь/. */
+    public static String modelsLocation() {
+        return models().toUri().toString();
+    }
+
     public static Path uploads() {
         return ensure(root().resolve("uploads"));
     }
