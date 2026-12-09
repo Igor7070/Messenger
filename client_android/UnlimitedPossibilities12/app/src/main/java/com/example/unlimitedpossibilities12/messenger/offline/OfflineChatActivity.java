@@ -583,6 +583,9 @@ public class OfflineChatActivity extends AppCompatActivity
            собственный же снимок переставал открываться. */
         OfflineMessage fileMsg = new OfflineMessage(
                 OfflineFiles.keep(this, fileUri, originalFileName), true, isImage);
+        /* Имя держим человеческое: у своей копии оно с меткой времени
+           впереди, и в переписке у отправителя стояло именно оно. */
+        fileMsg.setFileName(originalFileName);
         String messageId = fileMsg.getMessageId();
 
         // 1. Отправляем мета-информацию о файле (ID + имя)

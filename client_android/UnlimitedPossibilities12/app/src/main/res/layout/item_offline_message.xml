@@ -135,6 +135,53 @@
                 android:textColor="#E2E8F0"
                 android:visibility="gone" />
 
+            <!-- Обычный файл: значок, имя и вес — строкой, а не во весь пузырь -->
+            <LinearLayout
+                android:id="@+id/file_row_in"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingVertical="4dp"
+                android:visibility="gone">
+
+                <ImageView
+                    android:id="@+id/file_icon_in"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="@drawable/bg_file_icon"
+                    android:contentDescription="File"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_file"
+                    app:tint="#C7D2FE" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="10dp"
+                    android:minWidth="150dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/file_name_in"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:textColor="#E2E8F0"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:id="@+id/file_size_in"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:textColor="#94A3B8"
+                        android:textSize="12sp" />
+                </LinearLayout>
+            </LinearLayout>
+
             <!-- Нечем показать: файла больше нет -->
             <TextView
                 android:id="@+id/unavailable_in"
@@ -286,6 +333,53 @@
                 android:textSize="14sp"
                 android:textColor="#E2E8F0"
                 android:visibility="gone" />
+
+            <!-- Обычный файл: значок, имя и вес — строкой, а не во весь пузырь -->
+            <LinearLayout
+                android:id="@+id/file_row_out"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingVertical="4dp"
+                android:visibility="gone">
+
+                <ImageView
+                    android:id="@+id/file_icon_out"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="@drawable/bg_file_icon"
+                    android:contentDescription="File"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_file"
+                    app:tint="#C7D2FE" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="10dp"
+                    android:minWidth="150dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/file_name_out"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:textColor="#E2E8F0"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:id="@+id/file_size_out"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:textColor="#CBD5E1"
+                        android:textSize="12sp" />
+                </LinearLayout>
+            </LinearLayout>
 
             <!-- Нечем показать: файла больше нет -->
             <TextView

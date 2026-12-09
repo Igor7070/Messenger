@@ -560,30 +560,56 @@ public class NearbyManager {
                 }
             }
             else if (payload.getType() == Payload.Type.FILE) {
-                Uri fileUri = payload.asFile().asUri();
-                Log.d(TAG, "Получен файл от " + endpointId);
-
-                if (expectingAvatar && avatarStorage != null) {
-                    Log.d(TAG, "→ Это АВАТАР (по метке)");
-                    avatarStorage.saveAvatar(endpointId, fileUri);
-
-                    if (globalMessageListener != null) {
-                        globalMessageListener.onAvatarReceived(endpointId, fileUri);
-                    }
-                    expectingAvatar = false; // сбрасываем флаг
-                } else {
-                    Log.d(TAG, "→ Это ОБЫЧНЫЙ ФАЙЛ");
-                    if (globalMessageListener != null) {
-                        globalMessageListener.onFileReceived(endpointId, fileUri);
-                    }
-                }
+                /* Nearby отдаёт посылку с файлом в тот миг, когда та
+                   только пошла, а не когда дошла. Если забрать файл
+                   сразу, в руках окажется огрызок — так полуторамегабайтный
+                   документ приезжал ровно мегабайтом. Поэтому ждём отбоя
+                   о доставке и только тогда отдаём файл в переписку. */
+                Log.d(TAG, "Файл пошёл от " + endpointId + ", ждём конца");
+                недошедшие.put(payload.getId(), payload);
+                аватарнаяПосылка.put(payload.getId(), expectingAvatar && avatarStorage != null);
+                expectingAvatar = false;
             }
         }
 
         @Override
         public void onPayloadTransferUpdate(String endpointId, PayloadTransferUpdate update) {
-            // Можно добавить прогресс позже
+            Payload посылка = недошедшие.get(update.getPayloadId());
+            if (посылка == null) return;  // наши же отправки сюда тоже заходят
+
+            int как = update.getStatus();
+            if (как == PayloadTransferUpdate.Status.IN_PROGRESS) return;
+
+            недошедшие.remove(update.getPayloadId());
+            Boolean аватар = аватарнаяПосылка.remove(update.getPayloadId());
+
+            if (как != PayloadTransferUpdate.Status.SUCCESS) {
+                Log.w(TAG, "Файл не дошёл от " + endpointId + " (" + как + ")");
+                return;
+            }
+
+            Uri fileUri = посылка.asFile().asUri();
+            Log.d(TAG, "Файл дошёл целиком от " + endpointId);
+
+            if (Boolean.TRUE.equals(аватар)) {
+                Log.d(TAG, "→ Это АВАТАР (по метке)");
+                avatarStorage.saveAvatar(endpointId, fileUri);
+                if (globalMessageListener != null) {
+                    globalMessageListener.onAvatarReceived(endpointId, fileUri);
+                }
+            } else {
+                Log.d(TAG, "→ Это ОБЫЧНЫЙ ФАЙЛ");
+                if (globalMessageListener != null) {
+                    globalMessageListener.onFileReceived(endpointId, fileUri);
+                }
+            }
         }
+
+        /** Посылки с файлами, что ещё в пути: отдаём их по приходу отбоя. */
+        private final java.util.Map<Long, Payload> недошедшие =
+                new java.util.concurrent.ConcurrentHashMap<>();
+        private final java.util.Map<Long, Boolean> аватарнаяПосылка =
+                new java.util.concurrent.ConcurrentHashMap<>();
     };
 
     private void flushOutboxSafely() {

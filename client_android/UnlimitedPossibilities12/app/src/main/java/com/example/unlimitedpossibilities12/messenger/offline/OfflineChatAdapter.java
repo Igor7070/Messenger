@@ -213,6 +213,8 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
         holder.incomingTranslation.setVisibility(View.GONE);
         if (holder.outgoingUnavailable != null) holder.outgoingUnavailable.setVisibility(View.GONE);
         if (holder.incomingUnavailable != null) holder.incomingUnavailable.setVisibility(View.GONE);
+        if (holder.outgoingFileRow != null) holder.outgoingFileRow.setVisibility(View.GONE);
+        if (holder.incomingFileRow != null) holder.incomingFileRow.setVisibility(View.GONE);
 
         if (message.isMine()) {
             holder.outgoingBubble.setVisibility(View.VISIBLE);
@@ -582,32 +584,90 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
                 FullScreenImageOfflineActivity.open(holder.itemView.getContext(), message.getFileUri()));
     }
 
+    /**
+     * Обычный файл — строкой, как и положено вложению: значок на
+     * подложке, имя и вес рядом. Прежде под него брали тот же вид, что
+     * под снимок, и значок раздувался на весь пузырь, а имя шло под ним
+     * в четыре строки.
+     */
     private void setupFileHolder(ViewHolder holder, OfflineMessage message, boolean isMine) {
-        ImageView imageView = isMine ? holder.outgoingImage : holder.incomingImage;
-        TextView textView = isMine ? holder.outgoingText : holder.incomingText;
+        View строка = isMine ? holder.outgoingFileRow : holder.incomingFileRow;
+        TextView имя = isMine ? holder.outgoingFileName : holder.incomingFileName;
+        TextView вес = isMine ? holder.outgoingFileSize : holder.incomingFileSize;
+        if (строка == null || имя == null || вес == null) return;
 
-        imageView.setVisibility(View.VISIBLE);
-        textView.setVisibility(View.VISIBLE);
-
-        imageView.setImageResource(R.drawable.ic_file);
-        /* Точки, а не пиксели: на нынешних экранах 56 пикселей — крупинка.
-           И размер задаём сами, иначе переиспользованный вид приходит с
-           мерками прежнего снимка. */
-        float плотность = imageView.getResources().getDisplayMetrics().density;
-        imageView.getLayoutParams().width = Math.round(56 * плотность);
-        imageView.getLayoutParams().height = Math.round(56 * плотность);
-        imageView.setLayoutParams(imageView.getLayoutParams());
-
-        String displayName = message.getFileName() != null ? message.getFileName() : "[File]";
-        textView.setText(displayName);
+        строка.setVisibility(View.VISIBLE);
+        имя.setText(имяФайла(message));
+        вес.setText("");
+        размерФайла(holder.itemView.getContext(), message.getFileUri(), вес, имяФайла(message));
 
         if (fileClickListener != null) {
-            View.OnClickListener listener = v ->
-                    fileClickListener.onFileClick(message.getFileUri(), message.getFileName(), message.getMimeType());
-
-            imageView.setOnClickListener(listener);
-            textView.setOnClickListener(listener);
+            строка.setOnClickListener(v -> fileClickListener.onFileClick(
+                    message.getFileUri(), имяФайла(message), message.getMimeType()));
         }
+    }
+
+    /** Имя для показа: присланное собеседником, иначе из самой ссылки. */
+    private static String имяФайла(OfflineMessage message) {
+        if (message.getFileName() != null && !message.getFileName().isEmpty()) {
+            return message.getFileName();
+        }
+        Uri ссылка = message.getFileUri();
+        if (ссылка == null) return "[File]";
+        String последний = ссылка.getLastPathSegment();
+        return последний == null ? "[File]" : последний;
+    }
+
+    private static final java.util.Map<String, Long> ВЕСА =
+            java.util.Collections.synchronizedMap(new java.util.HashMap<>());
+
+    /** Вес файла: меряем раз и запоминаем — на каждой перерисовке незачем. */
+    private void размерФайла(android.content.Context где, Uri файл, TextView куда, String имя) {
+        if (файл == null) return;
+        String ключ = файл.toString();
+        Long готовый = ВЕСА.get(ключ);
+        if (готовый != null) {
+            куда.setText(весИВид(готовый, имя));
+            return;
+        }
+        куда.setTag(ключ);
+        final android.content.Context приложение = где.getApplicationContext();
+        new Thread(() -> {
+            long сколько = -1;
+            try {
+                if ("file".equals(файл.getScheme()) && файл.getPath() != null) {
+                    сколько = new java.io.File(файл.getPath()).length();
+                } else {
+                    try (android.database.Cursor к = приложение.getContentResolver().query(
+                            файл, new String[]{android.provider.OpenableColumns.SIZE}, null, null, null)) {
+                        if (к != null && к.moveToFirst() && !к.isNull(0)) сколько = к.getLong(0);
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+            if (сколько < 0) return;
+            ВЕСА.put(ключ, сколько);
+            final long готово = сколько;
+            handler.post(() -> {
+                if (ключ.equals(куда.getTag())) куда.setText(весИВид(готово, имя));
+            });
+        }).start();
+    }
+
+    /** «1.3 MB · PDF»: вес и чем открывать — в одну строку. */
+    private static String весИВид(long байт, String имя) {
+        String вид = "";
+        int точка = имя == null ? -1 : имя.lastIndexOf('.');
+        if (точка > 0 && точка < имя.length() - 1 && имя.length() - точка <= 6) {
+            вид = " · " + имя.substring(точка + 1).toUpperCase(Locale.US);
+        }
+        return человечно(байт) + вид;
+    }
+
+    private static String человечно(long байт) {
+        if (байт < 1024) return байт + " B";
+        if (байт < 1024 * 1024) return String.format(Locale.US, "%.0f KB", байт / 1024f);
+        return String.format(Locale.US, "%.1f MB", байт / (1024f * 1024f));
     }
 
     @Override
@@ -627,6 +687,10 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
         TextView incomingText, incomingTime, incomingCaption;
         TextView outgoingTranslation, incomingTranslation; // перевод на устройстве
         TextView outgoingUnavailable, incomingUnavailable;  // «файла больше нет»
+        View outgoingFileRow, incomingFileRow;              // обычный файл: значок, имя, вес
+        ImageView outgoingFileIcon, incomingFileIcon;
+        TextView outgoingFileName, incomingFileName;
+        TextView outgoingFileSize, incomingFileSize;
 
         ImageView outgoingImage, incomingImage;
         ImageView statusWaiting, statusSent, statusDelivered;   // доставка своего сообщения
@@ -657,6 +721,14 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
             incomingCaption = itemView.findViewById(R.id.message_caption_in);
             outgoingUnavailable = itemView.findViewById(R.id.unavailable_out);
             incomingUnavailable = itemView.findViewById(R.id.unavailable_in);
+            outgoingFileRow = itemView.findViewById(R.id.file_row_out);
+            incomingFileRow = itemView.findViewById(R.id.file_row_in);
+            outgoingFileIcon = itemView.findViewById(R.id.file_icon_out);
+            incomingFileIcon = itemView.findViewById(R.id.file_icon_in);
+            outgoingFileName = itemView.findViewById(R.id.file_name_out);
+            incomingFileName = itemView.findViewById(R.id.file_name_in);
+            outgoingFileSize = itemView.findViewById(R.id.file_size_out);
+            incomingFileSize = itemView.findViewById(R.id.file_size_in);
 
             statusWaiting = itemView.findViewById(R.id.status_waiting);
             statusSent = itemView.findViewById(R.id.status_sent);
