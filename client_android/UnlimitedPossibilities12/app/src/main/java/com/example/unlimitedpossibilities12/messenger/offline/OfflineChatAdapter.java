@@ -22,6 +22,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.bumptech.glide.Glide;
 import com.example.unlimitedpossibilities12.R;
 import com.example.unlimitedpossibilities12.messenger.LocalTranslationBinder;
+import com.example.unlimitedpossibilities12.messenger.PhotoBubble;
 import com.example.unlimitedpossibilities12.messenger.SecretText;
 
 import java.text.SimpleDateFormat;
@@ -128,9 +129,14 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
      * он будто указывает на говорящего. У своих прямым становится правый
      * нижний угол, у чужих — левый; у всех остальных реплик углы круглые.
      */
+    private boolean последняяВЧереде(int position) {
+        if (position < 0 || position >= messages.size()) return true;
+        return position + 1 >= messages.size()
+                || messages.get(position + 1).isMine() != messages.get(position).isMine();
+    }
+
     private void уголокЧереды(ViewHolder holder, OfflineMessage message, int position) {
-        boolean последняя = position + 1 >= messages.size()
-                || messages.get(position + 1).isMine() != message.isMine();
+        boolean последняя = последняяВЧереде(position);
         View пузырь = message.isMine() ? holder.outgoingBubble : holder.incomingBubble;
         if (пузырь == null) return;
         if (message.isMine()) {
@@ -213,7 +219,7 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
                 setupAudioHolder(holder, message, true);
                 holder.outgoingTime.setText(time);
             } else if (message.isImage() && message.getFileUri() != null) {
-                setupImageHolder(holder, message, true);
+                setupImageHolder(holder, message, true, последняяВЧереде(position));
                 holder.outgoingTime.setText(time);
             } else if (message.isFile() && message.getFileUri() != null) {
                 setupFileHolder(holder, message, true);
@@ -234,7 +240,7 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
                 setupAudioHolder(holder, message, false);
                 holder.incomingTime.setText(time);
             } else if (message.isImage() && message.getFileUri() != null) {
-                setupImageHolder(holder, message, false);
+                setupImageHolder(holder, message, false, последняяВЧереде(position));
                 holder.incomingTime.setText(time);
             } else if (message.isFile() && message.getFileUri() != null) {
                 setupFileHolder(holder, message, false);
@@ -248,6 +254,7 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
             }
         }
 
+        снимокВоВсюШирину(holder, message);
         уголокЧереды(holder, message, position);
         пометкаДоставки(holder, message);
         подвалРядом(holder, message.isMine());
@@ -272,6 +279,25 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
      * или голосовым хвост не помогает: там колонке добавляется запас
      * снизу, и время встаёт под содержимым.
      */
+    /**
+     * Снимок во всю ширину пузыря: поля в 12 точек обрезали бы фотографию
+     * с боков, и выходила бы рамка. Подпись свои поля держит сама.
+     */
+    private void снимокВоВсюШирину(ViewHolder holder, OfflineMessage message) {
+        boolean моё = message.isMine();
+        View колонка = моё ? holder.outgoingColumn : holder.incomingColumn;
+        ImageView снимок = моё ? holder.outgoingImage : holder.incomingImage;
+        if (колонка == null) return;
+        boolean сФотографией = message.isImage() && снимок != null
+                && снимок.getVisibility() == View.VISIBLE;
+        float плотность = колонка.getResources().getDisplayMetrics().density;
+        int поле = Math.round(12 * плотность);
+        PhotoBubble.flushToEdges(колонка, сФотографией, false, поле,
+                моё ? holder.outgoingCaption : holder.incomingCaption,
+                моё ? holder.outgoingText : holder.incomingText,
+                моё ? holder.outgoingTranslation : holder.incomingTranslation);
+    }
+
     private void подвалРядом(ViewHolder holder, boolean моё) {
         final View колонка = моё ? holder.outgoingColumn : holder.incomingColumn;
         final View подвал = моё ? holder.outgoingFooter : holder.incomingFooter;
@@ -445,13 +471,26 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
         return minutes + ":" + String.format(Locale.getDefault(), "%02d", seconds);
     }
 
-    private void setupImageHolder(ViewHolder holder, OfflineMessage message, boolean isMine) {
+    /**
+     * Карточка снимка — как в обычной переписке.
+     *
+     * Ширина у всех снимков одна, высота по пропорциям (PhotoBubble), углы
+     * повторяют пузырь, поля пузыря под снимком снимаются, чтобы не
+     * выходила рамка. Прежде здесь стоял квадрат 220dp с обрезкой по
+     * центру: от вертикальной фотографии оставалась середина, а вокруг
+     * шла полоса пузыря.
+     */
+    private void setupImageHolder(ViewHolder holder, OfflineMessage message,
+                                  boolean isMine, boolean последняя) {
         ImageView imageView = isMine ? holder.outgoingImage : holder.incomingImage;
         imageView.setVisibility(View.VISIBLE);
+        imageView.setBackground(null);
+        PhotoBubble.keepInShape(imageView);
+        PhotoBubble.matchBubbleCorner(imageView, !последняя ? PhotoBubble.SQUARE_NONE
+                : (isMine ? PhotoBubble.SQUARE_BOTTOM_RIGHT : PhotoBubble.SQUARE_BOTTOM_LEFT));
 
         Glide.with(holder.itemView.getContext())
                 .load(message.getFileUri())
-                .centerCrop()
                 .into(imageView);
 
         imageView.setOnClickListener(v ->
@@ -466,8 +505,13 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
         textView.setVisibility(View.VISIBLE);
 
         imageView.setImageResource(R.drawable.ic_file);
-        imageView.getLayoutParams().width = 56;
-        imageView.getLayoutParams().height = 56;
+        /* Точки, а не пиксели: на нынешних экранах 56 пикселей — крупинка.
+           И размер задаём сами, иначе переиспользованный вид приходит с
+           мерками прежнего снимка. */
+        float плотность = imageView.getResources().getDisplayMetrics().density;
+        imageView.getLayoutParams().width = Math.round(56 * плотность);
+        imageView.getLayoutParams().height = Math.round(56 * плотность);
+        imageView.setLayoutParams(imageView.getLayoutParams());
 
         String displayName = message.getFileName() != null ? message.getFileName() : "[File]";
         textView.setText(displayName);

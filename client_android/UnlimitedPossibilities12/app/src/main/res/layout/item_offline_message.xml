@@ -98,10 +98,18 @@
             </LinearLayout>
 
             <!-- Снимок -->
-            <ImageView
+            <!-- ShapeableImageView, а не ImageView: ей можно задать каждый
+                 угол отдельно — снимок повторяет уголок пузыря. Размер
+                 считает PhotoBubble по пропорциям снимка, как в обычной
+                 переписке; прежде здесь стоял квадрат 220dp, и от
+                 вертикальной фотографии оставалась середина. -->
+            <com.google.android.material.imageview.ShapeableImageView
                 android:id="@+id/incoming_image"
-                android:layout_width="220dp"
-                android:layout_height="220dp"
+                android:layout_width="252dp"
+                android:layout_height="wrap_content"
+                android:adjustViewBounds="true"
+                android:maxHeight="420dp"
+                android:minHeight="120dp"
                 android:scaleType="centerCrop"
                 android:visibility="gone"
                 android:background="@drawable/bg_message_image_placeholder"
@@ -221,10 +229,18 @@
             </LinearLayout>
 
             <!-- Снимок -->
-            <ImageView
+            <!-- ShapeableImageView, а не ImageView: ей можно задать каждый
+                 угол отдельно — снимок повторяет уголок пузыря. Размер
+                 считает PhotoBubble по пропорциям снимка, как в обычной
+                 переписке; прежде здесь стоял квадрат 220dp, и от
+                 вертикальной фотографии оставалась середина. -->
+            <com.google.android.material.imageview.ShapeableImageView
                 android:id="@+id/outgoing_image"
-                android:layout_width="220dp"
-                android:layout_height="220dp"
+                android:layout_width="252dp"
+                android:layout_height="wrap_content"
+                android:adjustViewBounds="true"
+                android:maxHeight="420dp"
+                android:minHeight="120dp"
                 android:scaleType="centerCrop"
                 android:visibility="gone"
                 android:background="@drawable/bg_message_image_placeholder"

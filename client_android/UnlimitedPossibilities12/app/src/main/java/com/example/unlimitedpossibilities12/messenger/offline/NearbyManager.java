@@ -320,6 +320,11 @@ public class NearbyManager {
     }
 
     /** Подтверждение доставки отправителю (работает и напрямую, и через сеть). */
+    /** Подтвердить получение — для файла: его присылают не строкой, а грузом. */
+    public void подтвердить(String endpointId, String messageId) {
+        if (messageId != null) sendAck(endpointId, messageId);
+    }
+
     private void sendAck(String endpointId, String messageId) {
         if (messageId == null || messageId.isEmpty()) return;
         sendMessage(endpointId, ACK_PREFIX + messageId);

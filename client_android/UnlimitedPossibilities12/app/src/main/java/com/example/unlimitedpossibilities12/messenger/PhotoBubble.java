@@ -19,7 +19,7 @@ import com.example.unlimitedpossibilities12.R;
  * — по пропорциям, с потолком, за которым вертикальная фотография обрезается,
  * а не растягивает переписку на весь экран.
  */
-final class PhotoBubble {
+public final class PhotoBubble {
 
     private static final int WIDTH_DP = 252;
     private static final int MAX_HEIGHT_DP = 440;
@@ -27,17 +27,17 @@ final class PhotoBubble {
     private static final int CORNER_DP = 12;
 
     /** Какой угол снимка оставить прямым — под стать пузырю. */
-    static final int SQUARE_NONE = 0;
-    static final int SQUARE_TOP_LEFT = 1;
-    static final int SQUARE_TOP_RIGHT = 2;
-    static final int SQUARE_BOTTOM_LEFT = 3;
-    static final int SQUARE_BOTTOM_RIGHT = 4;
+    public static final int SQUARE_NONE = 0;
+    public static final int SQUARE_TOP_LEFT = 1;
+    public static final int SQUARE_TOP_RIGHT = 2;
+    public static final int SQUARE_BOTTOM_LEFT = 3;
+    public static final int SQUARE_BOTTOM_RIGHT = 4;
 
     private PhotoBubble() {
     }
 
     /** Один раз на держателя строки: дальше вид сам держит себя в размере. */
-    static void keepInShape(final ImageView view) {
+    public static void keepInShape(final ImageView view) {
         if (view == null || view.getTag(R.id.image_preview) != null) return;
         view.setTag(R.id.image_preview, Boolean.TRUE);
         // Подгонка, а не обрезка: при обрезке Glide резал сам рисунок под
@@ -87,7 +87,7 @@ final class PhotoBubble {
      * место. У сообщения со снимком поля снимаем, а подписи отдаём их сами,
      * чтобы текст не прилипал к краю.
      */
-    static void flushToEdges(View column, boolean hasPhoto, boolean keepTop, int padding,
+    public static void flushToEdges(View column, boolean hasPhoto, boolean keepTop, int padding,
                              android.widget.TextView... texts) {
         if (column == null) return;
         int side = hasPhoto ? 0 : padding;
@@ -111,7 +111,7 @@ final class PhotoBubble {
      * сообщения в череде срезан с той стороны, откуда он «растёт»:
      * у своих — сверху справа, у чужих — сверху слева.
      */
-    static void matchBubbleCorner(ImageView view, int square) {
+    public static void matchBubbleCorner(ImageView view, int square) {
         if (!(view instanceof com.google.android.material.imageview.ShapeableImageView)) return;
         Object was = view.getTag(R.id.image_card);
         if (was instanceof Integer && (Integer) was == square) return;

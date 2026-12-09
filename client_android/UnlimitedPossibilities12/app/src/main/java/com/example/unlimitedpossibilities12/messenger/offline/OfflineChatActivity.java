@@ -578,7 +578,11 @@ public class OfflineChatActivity extends AppCompatActivity
         boolean isImage = (mimeType != null && mimeType.startsWith("image/")) ||
                 originalFileName.toLowerCase().matches(".*\\.(jpg|jpeg|png|webp|gif|bmp)$");
 
-        OfflineMessage fileMsg = new OfflineMessage(fileUri, true, isImage);
+        /* В своей переписке держим собственную копию: разрешение на
+           ссылку из галереи выдаётся на один сеанс, и после перезапуска
+           собственный же снимок переставал открываться. */
+        OfflineMessage fileMsg = new OfflineMessage(
+                OfflineFiles.keep(this, fileUri, originalFileName), true, isImage);
         String messageId = fileMsg.getMessageId();
 
         // 1. Отправляем мета-информацию о файле (ID + имя)
@@ -861,10 +865,16 @@ public class OfflineChatActivity extends AppCompatActivity
                 }
             }
 
-            OfflineMessage msg = new OfflineMessage(fileUri, false, isImage);
+            /* Забираем файл себе: ссылка Nearby ведёт во временное хранилище
+               сервисов Google и после перезапуска перестаёт открываться. */
+            Uri своя = OfflineFiles.keep(this, fileUri, fileName);
+            OfflineMessage msg = new OfflineMessage(своя, false, isImage);
 
             if (fileMessageId != null) {
                 msg.setMessageId(fileMessageId);   // ← Самое важное для удаления
+                /* Подтверждаем получение, чтобы у отправителя встали две
+                   галочки: у файлов подтверждения прежде не было вовсе. */
+                if (nearbyManager != null) nearbyManager.подтвердить(fromEndpointId, fileMessageId);
             }
             if (fileName != null) {
                 msg.setFileName(fileName);
