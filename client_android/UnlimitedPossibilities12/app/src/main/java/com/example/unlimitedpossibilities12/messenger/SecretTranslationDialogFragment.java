@@ -36,7 +36,7 @@ public class SecretTranslationDialogFragment extends DialogFragment {
     private final Listener listener;
     private final String note; // подпись под заголовком; null = по умолчанию (секретный чат)
 
-    private Switch enabledSwitch;
+    private com.google.android.material.switchmaterial.SwitchMaterial enabledSwitch;
     private Spinner sourceSpinner, targetSpinner;
     private CheckBox wifiOnly;
     private TextView statusText;
@@ -122,7 +122,7 @@ public class SecretTranslationDialogFragment extends DialogFragment {
             if (missing.isEmpty()) {
                 statusText.setText("Language packs are on this device ✓ — translation works offline");
                 downloadButton.setVisibility(View.GONE);
-                saveButton.setEnabled(true);
+                готовность(true);
             } else {
                 StringBuilder names = new StringBuilder();
                 for (String m : missing) { if (names.length() > 0) names.append(", "); names.append(LocalTranslator.label(m)); }
@@ -130,9 +130,21 @@ public class SecretTranslationDialogFragment extends DialogFragment {
                         + " MB, downloaded once). Your messages are never sent anywhere for translation.");
                 downloadButton.setVisibility(View.VISIBLE);
                 downloadButton.setEnabled(true);
-                saveButton.setEnabled(false);
+                готовность(false);
             }
         });
+    }
+
+    /**
+     * «Save» ждёт языковых пакетов.
+     *
+     * Пока их нет, подпись гасим наполовину, но оставляем читаемой:
+     * обычная серость выключенной кнопки на тёмной карточке пропадала
+     * вовсе, и соседняя «Cancel» казалась сдвинутой неизвестно куда.
+     */
+    private void готовность(boolean можно) {
+        saveButton.setEnabled(можно);
+        saveButton.setAlpha(можно ? 1f : 0.45f);
     }
 
     private void download() {
