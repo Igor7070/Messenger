@@ -1510,9 +1510,17 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
                                 Log.d(TAG, "Restored local content for own message id=" + msg.getId() + ": " + localContent);
                             } else {
                                 Log.w(TAG, "No local content found for own message id=" + msg.getId());
-                                // Свой текст хранится только здесь, на устройстве: если его нет,
-                                // пузырь выходил пустым — с одними галочками и временем
-                                msg.setContent(OWN_TEXT_GONE_NOTICE);
+                                /* Свой текст хранится только здесь, на устройстве: если его нет,
+                                   пузырь выходил пустым — с одними галочками и временем.
+                                   Но подпись к файлу или к голосовому чаще всего не писали
+                                   вовсе, и надпись над карточкой читалась так, будто на
+                                   устройстве нет самого файла. Ставим её только тексту. */
+                                String вид = msg.getMessageType();
+                                if (вид == null || "text".equalsIgnoreCase(вид)) {
+                                    msg.setContent(OWN_TEXT_GONE_NOTICE);
+                                } else {
+                                    msg.setContent("");
+                                }
                             }
                             if ("file".equals(msg.getMessageType()) || "audio".equals(msg.getMessageType())) {
                                 JSONObject localMetadata = getValidLocalFileMetadata(msg);
