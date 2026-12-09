@@ -1,8 +1,8 @@
 {
   "files": {
     "main.css": "/Messenger/static/css/main.4ee1c4bc.css",
-    "main.js": "/Messenger/static/js/main.8b260506.js",
-    "static/js/49.73bc6a59.chunk.js": "/Messenger/static/js/49.73bc6a59.chunk.js",
+    "main.js": "/Messenger/static/js/main.4dce1295.js",
+    "static/js/49.cb678c4b.chunk.js": "/Messenger/static/js/49.cb678c4b.chunk.js",
     "static/js/726.63e59fed.chunk.js": "/Messenger/static/js/726.63e59fed.chunk.js",
     "static/js/453.d3aabf12.chunk.js": "/Messenger/static/js/453.d3aabf12.chunk.js",
     "static/js/141.97d335d5.chunk.js": "/Messenger/static/js/141.97d335d5.chunk.js",
@@ -10,14 +10,14 @@
     "static/media/ort.bundle.min.mjs": "/Messenger/static/media/ort.bundle.min.875cdaab3e5b7d87f3bd.mjs",
     "index.html": "/Messenger/index.html",
     "main.4ee1c4bc.css.map": "/Messenger/static/css/main.4ee1c4bc.css.map",
-    "main.8b260506.js.map": "/Messenger/static/js/main.8b260506.js.map",
-    "49.73bc6a59.chunk.js.map": "/Messenger/static/js/49.73bc6a59.chunk.js.map",
+    "main.4dce1295.js.map": "/Messenger/static/js/main.4dce1295.js.map",
+    "49.cb678c4b.chunk.js.map": "/Messenger/static/js/49.cb678c4b.chunk.js.map",
     "726.63e59fed.chunk.js.map": "/Messenger/static/js/726.63e59fed.chunk.js.map",
     "453.d3aabf12.chunk.js.map": "/Messenger/static/js/453.d3aabf12.chunk.js.map",
     "141.97d335d5.chunk.js.map": "/Messenger/static/js/141.97d335d5.chunk.js.map"
   },
   "entrypoints": [
     "static/css/main.4ee1c4bc.css",
-    "static/js/main.8b260506.js"
+    "static/js/main.4dce1295.js"
   ]
 }
