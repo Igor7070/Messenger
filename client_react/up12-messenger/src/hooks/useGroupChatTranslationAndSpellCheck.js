@@ -291,7 +291,14 @@ const useGroupChatTranslationAndSpellCheck = ({
           (isAudio && transcribedContentMap[msg.id]?.translatedContent && transcribedContentMap[msg.id]?.translationLanguage === translationLanguage) ||
           (!isAudio && msg.translatedContent && msg.translationLanguage === translationLanguage);
         const hasFailed = failedTranslations.current.has(msg.id);
-        const isValid = (!isAudio || hasTranscription) && !isDeleted && !isTranslated && !hasFailed;
+        /* У файла без подписи переводить нечего. Пустую строку всё равно
+           отправляли переводчику, и тот отвечал извинением, а оно оседало
+           в поле перевода и выходило в ленту вместо подписи. */
+        const естьЧтоПереводить = isAudio
+          ? Boolean(String(transcribedContentMap[msg.id]?.content || '').trim())
+          : Boolean(String(msg.content || '').trim());
+        const isValid = (!isAudio || hasTranscription) && естьЧтоПереводить
+          && !isDeleted && !isTranslated && !hasFailed;
         if (!isValid) {
           console.log(`Message at index ${index} skipped from translation queue:`, {
             id: msg.id,
@@ -342,6 +349,14 @@ const useGroupChatTranslationAndSpellCheck = ({
         setIsTranslating(false);
         return;
       }
+      if (!String(contentToTranslate || '').trim()) {
+        // Переводить нечего — иначе в ответ придёт извинение модели
+        console.log('Nothing to translate for message:', message.id);
+        setTranslationQueue((prevQueue) => prevQueue.slice(1));
+        setIsTranslating(false);
+        return;
+      }
+
       try {
         console.log('Translating message:', { id: message.id, content: contentToTranslate });
         const translatedContent = await translateMessage(contentToTranslate, translationLanguage);

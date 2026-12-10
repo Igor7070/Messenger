@@ -108,8 +108,22 @@ const isLinkOnly = (text) => {
  * появлялась полоса пустоты, а время съезжало под неё. У соседних сообщений
  * без этого следа время оставалось в строке — отсюда разнобой в ленте.
  */
+/**
+ * Переводить было нечего — значит и перевода нет.
+ *
+ * У файла без подписи содержимое пустое. Пустую строку всё равно отправляли
+ * переводчику, и тот отвечал извинением («I'm sorry, but it seems you did not
+ * provide the text to translate…»), а оно оседало в поле перевода и выходило
+ * в ленту вместо подписи. У голосовых содержимое пустое по-другому — там
+ * показывают расшифровку, их не трогаем.
+ */
+const нечегоПереводить = (msg) =>
+  msg.messageType !== 'audio' && !String(msg.content || '').trim();
+
 const hasTranslation = (msg) =>
-  Boolean(msg.translatedContent && String(msg.translatedContent).trim()) && !isLinkOnly(msg.content);
+  Boolean(msg.translatedContent && String(msg.translatedContent).trim())
+  && !isLinkOnly(msg.content)
+  && !нечегоПереводить(msg);
 
 
 const dayKey = (timestamp) => {
@@ -2513,7 +2527,7 @@ const Messenger = () => {
                             >
                                 <span className="original-content">
                                     {renderTextWithLinks(
-                                        msg.showOriginal || !msg.translatedContent ? msg.content : msg.translatedContent
+                                        msg.showOriginal || !hasTranslation(msg) ? msg.content : msg.translatedContent
                                     )}
                                     {/* Время — в конце последней строки текста */}
                                     {inlineTime(msg) && !hasTranslation(msg) && (
