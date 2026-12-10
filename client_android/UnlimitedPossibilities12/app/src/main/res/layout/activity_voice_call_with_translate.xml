@@ -265,6 +265,19 @@
             android:text="@string/call_translate_on_device"
             android:textColor="#E2E8F0" />
 
+        <!-- Ход загрузки модели речи: прямо под переключателем, по которому её
+             и запросили. Прежде проценты шли только строкой в поле расшифровки,
+             а его в этот миг закрывает раскрытая панель — и казалось, что
+             ничего не происходит. -->
+        <TextView
+            android:id="@+id/model_progress_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:textColor="#C7D2FE"
+            android:textSize="13sp"
+            android:visibility="gone" />
+
         <Switch
             android:id="@+id/tts_switch"
             android:layout_width="match_parent"

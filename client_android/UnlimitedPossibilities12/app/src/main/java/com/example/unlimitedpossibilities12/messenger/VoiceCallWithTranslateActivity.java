@@ -165,6 +165,7 @@ public class VoiceCallWithTranslateActivity extends AppCompatActivity {
     /** Бесплатный режим: распознаёт и переводит сам телефон, звук на сервер не уходит. */
     private boolean onDeviceMode;
     private Switch onDeviceSwitch;
+    private TextView modelProgressText;   // ход загрузки модели речи, в самой панели перевода
     private OnDeviceSpeech onDeviceSpeech; // озвучка перевода голосом телефона
     /** Распознавание на устройстве: модель скачивает само приложение. */
     private VoskRecognizer vosk;
@@ -274,6 +275,7 @@ public class VoiceCallWithTranslateActivity extends AppCompatActivity {
         friendTranscriptionTextView = findViewById(R.id.friend_transcription_text_view); // NEW
 
         // [ДОБАВЛЕНО] Инициализация ttsSwitch
+        modelProgressText = findViewById(R.id.model_progress_text);
         ttsSwitch = findViewById(R.id.tts_switch);
         boolean isTtsEnabled = callPref("tts_enabled", false);
         ttsSwitch.setChecked(isTtsEnabled);
@@ -1251,9 +1253,26 @@ public class VoiceCallWithTranslateActivity extends AppCompatActivity {
 
     /** Ход загрузки модели — одной строкой, которая обновляется на месте. */
     private void showModelProgress(int percent) {
+        String prefix = "Downloading speech model: ";
+        /* Главное место — сама панель перевода: оттуда загрузку и запросили,
+           и в этот миг панель закрывает поле расшифровки, где проценты шли
+           прежде. В поле оставляем их тоже — на случай закрытой панели. */
+        if (modelProgressText != null) {
+            if (percent >= 100) {
+                modelProgressText.setText("Speech model ready");
+                modelProgressText.setVisibility(View.VISIBLE);
+                modelProgressText.postDelayed(() -> {
+                    if (!isFinishing() && !isDestroyed() && modelProgressText != null) {
+                        modelProgressText.setVisibility(View.GONE);
+                    }
+                }, 3000);
+            } else {
+                modelProgressText.setText(prefix + percent + "%");
+                modelProgressText.setVisibility(View.VISIBLE);
+            }
+        }
         if (transcriptionTextView == null) return;
         String current = transcriptionTextView.getText().toString();
-        String prefix = "Downloading speech model: ";
         int at = current.lastIndexOf(prefix);
         String head = at >= 0 ? current.substring(0, at) : (current.isEmpty() ? "" : current + System.lineSeparator());
         transcriptionTextView.setText(head + prefix + percent + "%");
