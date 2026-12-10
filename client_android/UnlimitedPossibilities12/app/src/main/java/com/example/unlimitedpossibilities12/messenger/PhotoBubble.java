@@ -63,16 +63,41 @@ public final class PhotoBubble {
      * файла: это чтение нескольких килобайт, и только раз на снимок — дальше
      * из памяти.
      */
-    public static void sizeFor(ImageView view, android.net.Uri снимок) {
-        if (view == null || снимок == null) return;
+    public static int[] sizeFor(final ImageView view, final android.net.Uri снимок) {
+        if (view == null || снимок == null) return null;
         int[] пропорции = ПРОПОРЦИИ.get(снимок.toString());
         if (пропорции == null) {
-            пропорции = измерить(view.getContext(), снимок);
-            if (пропорции == null) return;
-            ПРОПОРЦИИ.put(снимок.toString(), пропорции);
+            /* В кадре не читаем ничего: заголовок файла — это обращение к диску,
+               и на первом проходе по переписке оно сбивало прокрутку. Меряем в
+               стороне, а размер ставим, когда ответ придёт. */
+            final String ключ = снимок.toString();
+            view.setTag(R.id.image_preview_size, ключ);
+            измерительная.execute(() -> {
+                int[] своё = измерить(view.getContext().getApplicationContext(), снимок);
+                if (своё == null) return;
+                ПРОПОРЦИИ.put(ключ, своё);
+                final int[] готово = своё;
+                view.post(() -> {
+                    if (ключ.equals(view.getTag(R.id.image_preview_size))) {
+                        применить(view, готово[0], готово[1]);
+                    }
+                });
+            });
+            return null;
         }
+        view.setTag(R.id.image_preview_size, снимок.toString());
         применить(view, пропорции[0], пропорции[1]);
+        ViewGroup.LayoutParams где = view.getLayoutParams();
+        return где == null ? null : new int[]{где.width, где.height};
     }
+
+    /** Один поток на все обмеры: создавать его на каждую строку — тоже работа. */
+    private static final java.util.concurrent.ExecutorService измерительная =
+            java.util.concurrent.Executors.newSingleThreadExecutor(задача -> {
+                Thread поток = new Thread(задача, "photo-bounds");
+                поток.setPriority(Thread.MIN_PRIORITY);
+                return поток;
+            });
 
     /**
      * Измерить снимки переписки заранее, в стороне от главного потока.
@@ -82,17 +107,22 @@ public final class PhotoBubble {
      * уже в памяти.
      */
     public static void предизмерить(final android.content.Context где,
-                                    final java.util.List<android.net.Uri> снимки) {
-        if (где == null || снимки == null || снимки.isEmpty()) return;
+                                    final java.util.List<android.net.Uri> снимки,
+                                    final Runnable когдаГотово) {
+        if (где == null || снимки == null || снимки.isEmpty()) {
+            if (когдаГотово != null) когдаГотово.run();
+            return;
+        }
         final android.content.Context приложение = где.getApplicationContext();
         final java.util.List<android.net.Uri> копия = new java.util.ArrayList<>(снимки);
-        new Thread(() -> {
+        измерительная.execute(() -> {
             for (android.net.Uri снимок : копия) {
                 if (снимок == null || ПРОПОРЦИИ.containsKey(снимок.toString())) continue;
                 int[] своё = измерить(приложение, снимок);
                 if (своё != null) ПРОПОРЦИИ.put(снимок.toString(), своё);
             }
-        }, "photo-bounds").start();
+            if (когдаГотово != null) когдаГотово.run();
+        });
     }
 
     private static final java.util.Map<String, int[]> ПРОПОРЦИИ =
@@ -113,7 +143,25 @@ public final class PhotoBubble {
             return null;
         }
         if (только.outWidth <= 0 || только.outHeight <= 0) return null;
-        return new int[]{только.outWidth, только.outHeight};
+        /* В заголовке снимка ширина и высота записаны до поворота, а на экране
+           он уже повёрнут: у снятых боком фотографий стороны менялись местами,
+           и строка всё равно прыгала — размер приходилось править после показа. */
+        boolean боком = false;
+        try (java.io.InputStream поток = где.getContentResolver().openInputStream(снимок)) {
+            if (поток != null) {
+                int поворот = new android.media.ExifInterface(поток).getAttributeInt(
+                        android.media.ExifInterface.TAG_ORIENTATION,
+                        android.media.ExifInterface.ORIENTATION_NORMAL);
+                боком = поворот == android.media.ExifInterface.ORIENTATION_ROTATE_90
+                        || поворот == android.media.ExifInterface.ORIENTATION_ROTATE_270
+                        || поворот == android.media.ExifInterface.ORIENTATION_TRANSPOSE
+                        || поворот == android.media.ExifInterface.ORIENTATION_TRANSVERSE;
+            }
+        } catch (Exception ignored) {
+        }
+        return боком
+                ? new int[]{только.outHeight, только.outWidth}
+                : new int[]{только.outWidth, только.outHeight};
     }
 
     /** @return false — размер изменился, кадр нужно пересобрать. */

@@ -549,15 +549,25 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
         PhotoBubble.keepInShape(imageView);
         /* Размер задаём до загрузки, по заголовку файла: иначе строка берёт
            его уже на экране, и лента при прокрутке через снимки дёргается. */
-        PhotoBubble.sizeFor(imageView, message.getFileUri());
+        final int[] размерПоказа = PhotoBubble.sizeFor(imageView, message.getFileUri());
         PhotoBubble.matchBubbleCorner(imageView, !последняя ? PhotoBubble.SQUARE_NONE
                 : (isMine ? PhotoBubble.SQUARE_BOTTOM_RIGHT : PhotoBubble.SQUARE_BOTTOM_LEFT));
 
         final TextView нечемПоказать = isMine ? holder.outgoingUnavailable : holder.incomingUnavailable;
         if (нечемПоказать != null) нечемПоказать.setVisibility(View.GONE);
 
-        Glide.with(holder.itemView.getContext())
-                .load(message.getFileUri())
+        com.bumptech.glide.RequestBuilder<android.graphics.drawable.Drawable> загрузка =
+                Glide.with(holder.itemView.getContext()).load(message.getFileUri());
+        if (размерПоказа != null && размерПоказа[0] > 0 && размерПоказа[1] > 0) {
+            /* Распаковываем сразу под размер показа: иначе первый проход через
+               снимки разбирал их в натуральную величину прямо в кадре. */
+            загрузка = загрузка.override(размерПоказа[0], размерПоказа[1])
+                    .dontAnimate()
+                    // Уменьшённый снимок держим и на диске: иначе после перезапуска
+                    // первый проход снова разбирает полноразмерный
+                    .diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.RESOURCE);
+        }
+        загрузка
                 .listener(new com.bumptech.glide.request.RequestListener<android.graphics.drawable.Drawable>() {
                     @Override
                     public boolean onLoadFailed(@androidx.annotation.Nullable com.bumptech.glide.load.engine.GlideException беда,

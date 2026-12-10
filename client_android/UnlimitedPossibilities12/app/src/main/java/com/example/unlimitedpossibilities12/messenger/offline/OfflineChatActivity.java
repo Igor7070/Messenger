@@ -738,14 +738,21 @@ public class OfflineChatActivity extends AppCompatActivity
     }
 
     private void loadChatHistory() {
-        List<OfflineMessage> history = chatStorage.getMessages(endpointId);
-        messages.addAll(history);
-        chatAdapter.notifyDataSetChanged();
-        предизмеритьСнимки(history);
-
-        if (!messages.isEmpty()) {
-            chatRecyclerView.scrollToPosition(messages.size() - 1);
-        }
+        final List<OfflineMessage> history = chatStorage.getMessages(endpointId);
+        /* Сперва обмеряем снимки, потом показываем переписку: иначе первый
+           проход прокруткой упирается в чтение заголовков прямо в кадре.
+           Меряем свежие — те, что под рукой; остальные в стороне, потом. */
+        List<android.net.Uri> свежие = снимкиИз(history, 40);
+        com.example.unlimitedpossibilities12.messenger.PhotoBubble.предизмерить(this, свежие,
+                () -> runOnUiThread(() -> {
+                    messages.addAll(history);
+                    chatAdapter.notifyDataSetChanged();
+                    if (!messages.isEmpty()) {
+                        chatRecyclerView.scrollToPosition(messages.size() - 1);
+                    }
+                    com.example.unlimitedpossibilities12.messenger.PhotoBubble.предизмерить(
+                            this, снимкиИз(history, Integer.MAX_VALUE), null);
+                }));
     }
 
     /**
@@ -755,15 +762,16 @@ public class OfflineChatActivity extends AppCompatActivity
      * прокрутке лента дёргается. Заголовки файлов читаем разом при открытии,
      * а не по одному в кадре.
      */
-    private void предизмеритьСнимки(List<OfflineMessage> откуда) {
-        if (откуда == null || откуда.isEmpty()) return;
+    private List<android.net.Uri> снимкиИз(List<OfflineMessage> откуда, int сколько) {
         List<android.net.Uri> снимки = new java.util.ArrayList<>();
-        for (OfflineMessage сообщение : откуда) {
+        if (откуда == null) return снимки;
+        for (int i = откуда.size() - 1; i >= 0 && снимки.size() < сколько; i--) {
+            OfflineMessage сообщение = откуда.get(i);
             if (сообщение == null || сообщение.getFileUri() == null) continue;
             String вид = сообщение.getMimeType();
             if (вид != null && вид.startsWith("image/")) снимки.add(сообщение.getFileUri());
         }
-        com.example.unlimitedpossibilities12.messenger.PhotoBubble.предизмерить(this, снимки);
+        return снимки;
     }
 
     private void attemptReconnect() {
