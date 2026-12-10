@@ -547,6 +547,9 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
         imageView.setVisibility(View.VISIBLE);
         imageView.setBackground(null);
         PhotoBubble.keepInShape(imageView);
+        /* Размер задаём до загрузки, по заголовку файла: иначе строка берёт
+           его уже на экране, и лента при прокрутке через снимки дёргается. */
+        PhotoBubble.sizeFor(imageView, message.getFileUri());
         PhotoBubble.matchBubbleCorner(imageView, !последняя ? PhotoBubble.SQUARE_NONE
                 : (isMine ? PhotoBubble.SQUARE_BOTTOM_RIGHT : PhotoBubble.SQUARE_BOTTOM_LEFT));
 

@@ -142,6 +142,10 @@ public class OfflineChatActivity extends AppCompatActivity
                 : null;
 
         chatRecyclerView.setLayoutManager(new LinearLayoutManager(this));
+        /* Держим под рукой побольше готовых строк: при прокрутке вверх они
+           иначе собираются заново, со снимком и подписью, прямо в кадре.
+           В обычной переписке запас такой же. */
+        chatRecyclerView.setItemViewCacheSize(12);
 
         chatAdapter = new OfflineChatAdapter(
                 messages,
@@ -737,10 +741,29 @@ public class OfflineChatActivity extends AppCompatActivity
         List<OfflineMessage> history = chatStorage.getMessages(endpointId);
         messages.addAll(history);
         chatAdapter.notifyDataSetChanged();
+        предизмеритьСнимки(history);
 
         if (!messages.isEmpty()) {
             chatRecyclerView.scrollToPosition(messages.size() - 1);
         }
+    }
+
+    /**
+     * Пропорции снимков — заранее и в стороне.
+     *
+     * Строка со снимком должна знать свою высоту до показа, иначе при
+     * прокрутке лента дёргается. Заголовки файлов читаем разом при открытии,
+     * а не по одному в кадре.
+     */
+    private void предизмеритьСнимки(List<OfflineMessage> откуда) {
+        if (откуда == null || откуда.isEmpty()) return;
+        List<android.net.Uri> снимки = new java.util.ArrayList<>();
+        for (OfflineMessage сообщение : откуда) {
+            if (сообщение == null || сообщение.getFileUri() == null) continue;
+            String вид = сообщение.getMimeType();
+            if (вид != null && вид.startsWith("image/")) снимки.add(сообщение.getFileUri());
+        }
+        com.example.unlimitedpossibilities12.messenger.PhotoBubble.предизмерить(this, снимки);
     }
 
     private void attemptReconnect() {

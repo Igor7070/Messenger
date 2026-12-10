@@ -54,6 +54,68 @@ public final class PhotoBubble {
         });
     }
 
+    /**
+     * Размер вида под снимок, который ещё не загружен.
+     *
+     * Без этого вид до загрузки держит размер из разметки, а настоящий
+     * получает уже на экране — строка подрастает под курсором, и лента при
+     * прокрутке дёргается, особенно на снимках. Пропорции берём из заголовка
+     * файла: это чтение нескольких килобайт, и только раз на снимок — дальше
+     * из памяти.
+     */
+    public static void sizeFor(ImageView view, android.net.Uri снимок) {
+        if (view == null || снимок == null) return;
+        int[] пропорции = ПРОПОРЦИИ.get(снимок.toString());
+        if (пропорции == null) {
+            пропорции = измерить(view.getContext(), снимок);
+            if (пропорции == null) return;
+            ПРОПОРЦИИ.put(снимок.toString(), пропорции);
+        }
+        применить(view, пропорции[0], пропорции[1]);
+    }
+
+    /**
+     * Измерить снимки переписки заранее, в стороне от главного потока.
+     *
+     * Иначе первый показ каждого снимка упирается в чтение заголовка прямо в
+     * кадре. Читаем всё разом при открытии переписки — к прокрутке пропорции
+     * уже в памяти.
+     */
+    public static void предизмерить(final android.content.Context где,
+                                    final java.util.List<android.net.Uri> снимки) {
+        if (где == null || снимки == null || снимки.isEmpty()) return;
+        final android.content.Context приложение = где.getApplicationContext();
+        final java.util.List<android.net.Uri> копия = new java.util.ArrayList<>(снимки);
+        new Thread(() -> {
+            for (android.net.Uri снимок : копия) {
+                if (снимок == null || ПРОПОРЦИИ.containsKey(снимок.toString())) continue;
+                int[] своё = измерить(приложение, снимок);
+                if (своё != null) ПРОПОРЦИИ.put(снимок.toString(), своё);
+            }
+        }, "photo-bounds").start();
+    }
+
+    private static final java.util.Map<String, int[]> ПРОПОРЦИИ =
+            java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<String, int[]>(64, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(java.util.Map.Entry<String, int[]> самый) {
+                    return size() > 300;   // переписка длинная, память не резиновая
+                }
+            });
+
+    /** Только заголовок файла: ширина и высота без распаковки самого рисунка. */
+    private static int[] измерить(android.content.Context где, android.net.Uri снимок) {
+        android.graphics.BitmapFactory.Options только = new android.graphics.BitmapFactory.Options();
+        только.inJustDecodeBounds = true;
+        try (java.io.InputStream поток = где.getContentResolver().openInputStream(снимок)) {
+            android.graphics.BitmapFactory.decodeStream(поток, null, только);
+        } catch (Exception e) {
+            return null;
+        }
+        if (только.outWidth <= 0 || только.outHeight <= 0) return null;
+        return new int[]{только.outWidth, только.outHeight};
+    }
+
     /** @return false — размер изменился, кадр нужно пересобрать. */
     private static boolean applySize(ImageView view) {
         if (view.getVisibility() != View.VISIBLE) return true;
@@ -61,16 +123,21 @@ public final class PhotoBubble {
         if (drawable == null || drawable.getIntrinsicWidth() <= 0 || drawable.getIntrinsicHeight() <= 0) {
             return true;
         }
+        return применить(view, drawable.getIntrinsicWidth(), drawable.getIntrinsicHeight());
+    }
+
+    /** Ширина у всех снимков одна, высота — по пропорциям, с потолком. */
+    private static boolean применить(ImageView view, int своиШирина, int свояВысота) {
         float density = view.getResources().getDisplayMetrics().density;
         int width = Math.round(WIDTH_DP * density);
         int maxHeight = Math.round(MAX_HEIGHT_DP * density);
-        int height = Math.round(width * drawable.getIntrinsicHeight() / (float) drawable.getIntrinsicWidth());
+        int height = Math.round(width * свояВысота / (float) своиШирина);
         // Высокую фотографию не обрезаем, а сужаем: обрезка съедала у
         // вертикальных снимков верх и низ, и было не понять, что на них.
         if (height > maxHeight) {
             height = maxHeight;
             width = Math.max(Math.round(MIN_WIDTH_DP * density),
-                    Math.round(height * drawable.getIntrinsicWidth() / (float) drawable.getIntrinsicHeight()));
+                    Math.round(height * своиШирина / (float) свояВысота));
         }
 
         ViewGroup.LayoutParams params = view.getLayoutParams();
