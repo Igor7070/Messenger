@@ -43,7 +43,8 @@ public class OnDeviceSpeech {
     private final Context context;
     private final Listener listener;
     private SpeechRecognizer recognizer;
-    private TextToSpeech tts;
+    private volatile TextToSpeech tts;          // готовый к работе
+    private volatile TextToSpeech ttsСтроится;  // пока настраиваем, и чтобы не завести второй
     private String languageTag = "ru-RU";
     private boolean listening;
     private boolean stopped;
@@ -93,14 +94,16 @@ public class OnDeviceSpeech {
             }
             recognizer = null;
         }
-        if (tts != null) {
+        TextToSpeech гасим = tts != null ? tts : ttsСтроится;
+        if (гасим != null) {
             try {
                 if (speaking.getAndSet(0) > 0) notifySpeaking(false);
-                tts.stop();
-                tts.shutdown();
+                гасим.stop();
+                гасим.shutdown();
             } catch (Exception ignored) {
             }
             tts = null;
+            ttsСтроится = null;
         }
     }
 
@@ -160,29 +163,52 @@ public class OnDeviceSpeech {
     }
 
     private void ensureTts() {
-        if (tts != null) return;
-        tts = new TextToSpeech(context, status -> {
-            if (status != TextToSpeech.SUCCESS) {
-                Log.w(TAG, "TTS недоступен");
-                tts = null;
-                return;
+        if (tts != null || ttsСтроится != null) return;
+        ttsСтроится = new TextToSpeech(context, status -> настроитьСинтез(status, 0));
+    }
+
+    /**
+     * Донастройка синтеза после ответа движка.
+     *
+     * Ответ приходит в главном потоке и может опередить присваивание ссылки,
+     * которую вернёт конструктор: настройку заводят не из главного потока. На
+     * этом приложение и падало — звонок обрывался в тот миг, когда собеседник
+     * снимал трубку. Ссылки ещё нет — подождём и попробуем снова.
+     */
+    private void настроитьСинтез(int status, int попытка) {
+        TextToSpeech движок = ttsСтроится;
+        if (движок == null) {
+            if (попытка < 20) {
+                new android.os.Handler(android.os.Looper.getMainLooper())
+                        .postDelayed(() -> настроитьСинтез(status, попытка + 1), 50);
+            } else {
+                Log.w(TAG, "Синтез не отозвался ссылкой — бросаем настройку");
             }
-            // Разговор идёт по голосовому каналу, а синтез по умолчанию играет
-            // как музыка: громкость у них разная, и перевод то тонет, то кричит
-            try {
-                tts.setAudioAttributes(new android.media.AudioAttributes.Builder()
-                        .setUsage(android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION)
-                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
-                        .build());
-            } catch (Exception e) {
-                Log.w(TAG, "Не удалось направить синтез в канал звонка: " + e.getMessage());
-            }
-            tts.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener() {
-                @Override public void onStart(String utteranceId) {}
-                @Override public void onDone(String utteranceId) { finishedOne(); }
-                @Override public void onError(String utteranceId) { finishedOne(); }
-            });
+            return;
+        }
+        if (status != TextToSpeech.SUCCESS) {
+            Log.w(TAG, "TTS недоступен");
+            ttsСтроится = null;
+            tts = null;
+            return;
+        }
+        // Разговор идёт по голосовому каналу, а синтез по умолчанию играет
+        // как музыка: громкость у них разная, и перевод то тонет, то кричит
+        try {
+            движок.setAudioAttributes(new android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build());
+        } catch (Exception e) {
+            Log.w(TAG, "Не удалось направить синтез в канал звонка: " + e.getMessage());
+        }
+        движок.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener() {
+            @Override public void onStart(String utteranceId) {}
+            @Override public void onDone(String utteranceId) { finishedOne(); }
+            @Override public void onError(String utteranceId) { finishedOne(); }
         });
+        tts = движок;
+        ttsСтроится = null;
     }
 
     private void startListening() {
