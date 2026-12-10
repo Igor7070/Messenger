@@ -208,6 +208,9 @@ public class VoskRecognizer {
             close();
             model = new Model(modelDir(context, name).getAbsolutePath());
             recognizer = new Recognizer(model, 16000.0f);
+            // Просим разбор по словам: вместе с ними приходит уверенность,
+            // по которой и отсеиваются выдуманные на шуме фразы
+            recognizer.setWords(true);
             startWorker();
             Log.d(TAG, "Модель открыта: " + name);
             listener.onReady();
@@ -310,9 +313,37 @@ public class VoskRecognizer {
     }
 
     /** Vosk отдаёт JSON вида {"text":"..."}. */
+    /**
+     * Текст из ответа — но только если распознавание в нём уверено.
+     *
+     * На шуме и отголосках оно выдаёт настоящие с виду фразы («Thank you for
+     * viewing», «що», «це вона»), которых никто не говорил. Отличить их можно
+     * по уверенности: у выдуманных слов она низкая. Берём среднюю по словам и
+     * отбрасываем всё ниже порога.
+     */
     private static String extractText(String json) {
         try {
-            return new JSONObject(json).optString("text", "").trim();
+            JSONObject о = new JSONObject(json);
+            String text = о.optString("text", "").trim();
+            if (text.isEmpty()) return "";
+            org.json.JSONArray слова = о.optJSONArray("result");
+            if (слова == null || слова.length() == 0) return text; // разбора нет — верим как раньше
+            double сумма = 0;
+            int счёт = 0;
+            for (int i = 0; i < слова.length(); i++) {
+                JSONObject слово = слова.optJSONObject(i);
+                if (слово == null || !слово.has("conf")) continue;
+                сумма += слово.optDouble("conf", 0);
+                счёт++;
+            }
+            if (счёт == 0) return text;
+            double уверенность = сумма / счёт;
+            if (уверенность < 0.75) {
+                Log.d(TAG, "Отброшено как выдумка (уверенность "
+                        + String.format(java.util.Locale.US, "%.2f", уверенность) + "): " + text);
+                return "";
+            }
+            return text;
         } catch (Exception e) {
             return null;
         }

@@ -110,7 +110,8 @@ public class VoiceCallWithTranslateActivity extends AppCompatActivity {
     // перевод отстаёт на фразу, и человек слышит сразу обе
     private static final double DUCK_VOLUME = 0.0;
     /** Произносится ли перевод прямо сейчас. */
-    private boolean translationSpeaking;
+    private volatile boolean translationSpeaking;
+    private volatile long синтезДо;   // пока не прошло это время, микрофон слышит сам себя
     private AudioManager audioManager;
     private MediaPlayer ringtonePlayer;
     private boolean isWaiting = false;
@@ -548,7 +549,20 @@ public class VoiceCallWithTranslateActivity extends AppCompatActivity {
             System.arraycopy(pcm, 0, joined, micRemainder.length, pcm.length);
             pcm = joined;
         }
-        pcm = normalize(pcm);
+        /* Распознаванию нужна речь, а не всё подряд.
+           Шум и отголоски оно принимает за слова и выдумывает фразы — отсюда
+           «Thank you for viewing» на пустом месте. А пока телефон сам
+           произносит перевод, микрофон слышит собственный громкоговоритель:
+           встроенное подавление эха гасит голос собеседника, но не наш синтез.
+           В обоих случаях отдаём ровную тишину, а не глушим совсем: по паузе
+           распознавание понимает, что фраза кончилась. */
+        if (translationSpeaking) синтезДо = System.currentTimeMillis() + 400;
+        boolean своёЭхо = System.currentTimeMillis() < синтезДо;
+        if (своёЭхо || !похожеНаРечь(pcm)) {
+            java.util.Arrays.fill(pcm, (byte) 0);
+        } else {
+            pcm = normalize(pcm);
+        }
 
         int chunk = 1600; // 50 мс при 16 кГц, 16 бит, моно
         int offset = 0;
@@ -564,6 +578,21 @@ public class VoiceCallWithTranslateActivity extends AppCompatActivity {
         int left = pcm.length - offset;
         micRemainder = new byte[left];
         System.arraycopy(pcm, offset, micRemainder, 0, left);
+    }
+
+    /**
+     * Есть ли в куске хоть что-то похожее на речь.
+     *
+     * Порог низкий — полтора процента шкалы: тихий голос у самого уха громче,
+     * а комнатный шум и отголоски из громкоговорителя тише.
+     */
+    private boolean похожеНаРечь(byte[] pcm) {
+        int peak = 0;
+        for (int i = 0; i + 1 < pcm.length; i += 2) {
+            int s = Math.abs((short) ((pcm[i] & 0xFF) | (pcm[i + 1] << 8)));
+            if (s > peak) peak = s;
+        }
+        return peak >= 500;
     }
 
     /** Приводим отсчёты к тому, чего ждёт распознавание: моно, 16 кГц, 16 бит. */
