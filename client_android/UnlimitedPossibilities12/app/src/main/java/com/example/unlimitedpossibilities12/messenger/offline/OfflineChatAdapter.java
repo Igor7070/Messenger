@@ -298,6 +298,22 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
 
     public void setВыбор(ВыборРеплик выбор) { this.выбор = выбор; }
 
+    /**
+     * Долгое нажатие по части пузыря — тот же выбор, что и по строке.
+     *
+     * Снимок и строка файла нажатие забирают себе, и до строки оно не
+     * доходит: без этого по фотографии выбор было не начать.
+     */
+    private void долгоеВыбирает(View что, OfflineMessage message, int position) {
+        if (что == null) return;
+        что.setOnLongClickListener(v -> {
+            if (message.isSystemMessage()) return true;
+            if (выбор != null) { выбор.начать(message); return true; }
+            if (longClickListener != null) longClickListener.onMessageLongClick(message, position);
+            return true;
+        });
+    }
+
     /** Идёт ли выбор — чтобы и нажатия внутри пузыря вели себя смирно. */
     private boolean выборИдёт() { return выбор != null && выбор.идёт(); }
 
@@ -319,8 +335,49 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
             }
         }
         float плотность = holder.itemView.getResources().getDisplayMetrics().density;
-        подвинуть(holder.incomingBubble, Math.round((идёт ? 37 : 5) * плотность));
-        holder.itemView.setBackgroundColor(отмечена ? 0x332563EB : 0x00000000);
+        /* Входящие отходят ровно на столько же, на сколько в обычной
+           переписке: там к их отступу прибавляется сорок точек. */
+        подвинуть(holder.incomingBubble, Math.round((идёт ? 45 : 5) * плотность));
+        полосаВыделения(holder.itemView, отмечена);
+    }
+
+    /**
+     * Подсветка выбранной строки — тем же цветом, что и в обычной переписке.
+     *
+     * Плашку с датой полоса не закрашивает: начинается на середине просвета
+     * под ней, иначе день посреди ленты оказался бы подсвечен вместе с
+     * репликой.
+     */
+    private static void полосаВыделения(View строка, boolean выбрано) {
+        if (строка == null) return;
+        if (!выбрано) {
+            строка.setBackground(null);
+            return;
+        }
+        int сверху = 0;
+        View дата = строка.findViewById(R.id.day_separator);
+        if (дата != null && дата.getVisibility() == View.VISIBLE) {
+            int высота = дата.getHeight();
+            if (высота <= 0) {
+                дата.measure(View.MeasureSpec.makeMeasureSpec(
+                                Math.max(строка.getWidth(), строка.getResources()
+                                        .getDisplayMetrics().widthPixels), View.MeasureSpec.AT_MOST),
+                        View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                высота = дата.getMeasuredHeight();
+            }
+            сверху = строка.getPaddingTop() + высота
+                    + Math.round(5 * строка.getResources().getDisplayMetrics().density);
+        }
+        /* Отступы такого фона Android принимает за отступы строки и
+           переписывает ими наши — потому здесь он о них молчит. */
+        строка.setBackground(new android.graphics.drawable.InsetDrawable(
+                new android.graphics.drawable.ColorDrawable(0xFF1D2D4A), 0, сверху, 0, 0) {
+            @Override
+            public boolean getPadding(android.graphics.Rect отступы) {
+                отступы.set(0, 0, 0, 0);
+                return false;
+            }
+        });
     }
 
     private static void подвинуть(View что, int отступ) {
@@ -655,6 +712,9 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
             if (выборИдёт()) { выбор.переключить(message); return; }
             FullScreenImageOfflineActivity.open(holder.itemView.getContext(), message.getFileUri());
         });
+        /* Долгое нажатие по самому снимку тоже начинает выбор: иначе снимок
+           съедал его себе и открывался во весь экран. */
+        долгоеВыбирает(imageView, message, holder.getAdapterPosition());
     }
 
     /**
@@ -681,6 +741,7 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
                         message.getFileUri(), имяФайла(message), message.getMimeType());
             });
         }
+        долгоеВыбирает(строка, message, holder.getAdapterPosition());
     }
 
     /** Имя для показа: присланное собеседником, иначе из самой ссылки. */
