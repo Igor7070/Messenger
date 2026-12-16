@@ -154,6 +154,7 @@ public class OfflineChatActivity extends AppCompatActivity
                 partnerAvatarUri
         );
         chatRecyclerView.setAdapter(chatAdapter);
+        завестиВыбор();
 
         // 6. Теперь можно загружать историю (после создания адаптера!)
         подтянутьПрежнююИсторию();
@@ -1056,21 +1057,40 @@ public class OfflineChatActivity extends AppCompatActivity
         super.onDestroy();
     }
 
-    // ====================== ДОЛГОЕ НАЖАТИЕ НА СООБЩЕНИЕ ======================
+    /*
+     * Нажатие на реплику — меню над ней, как в обычной переписке: там
+     * короткое нажатие открывает меню, а долгое начинает выбор нескольких.
+     * В офлайне прежде было наоборот: меню по долгому, выбора не было вовсе.
+     */
     @Override
     public void onMessageLongClick(OfflineMessage message, int position) {
-        if (message.isSystemMessage()) return;
+        показатьМенюРеплики(message, position);
+    }
+
+    private void показатьМенюРеплики(OfflineMessage message, int position) {
+        if (message == null || message.isSystemMessage()) return;
+
+        boolean можноПравить = можноПравить(message);
+        boolean естьЧтоКопировать = !текстРеплики(message).isEmpty();
+        java.util.List<String> пункты = new java.util.ArrayList<>();
+        if (естьЧтоКопировать) пункты.add("Copy");
+        if (можноПравить) пункты.add("Edit");
+        пункты.add("Delete");
+        final String[] строки = пункты.toArray(new String[0]);
 
         com.google.android.material.dialog.MaterialAlertDialogBuilder builder =
                 new com.google.android.material.dialog.MaterialAlertDialogBuilder(this);
 
         androidx.appcompat.app.AlertDialog dialog = builder
                 .setTitle("Message")
-                .setItems(new String[]{"Edit", "Delete"}, (dialogInterface, which) -> {
-                    if (which == 0) {
+                .setItems(строки, (dialogInterface, which) -> {
+                    String что = строки[which];
+                    if ("Copy".equals(что)) {
+                        скопировать(java.util.Collections.singletonList(message));
+                    } else if ("Edit".equals(что)) {
                         editMessage(message, position);
-                    } else if (which == 1) {
-                        deleteMessage(position);
+                    } else {
+                        спроситьИУбрать(java.util.Collections.singletonList(message));
                     }
                 })
                 .create();
@@ -1099,11 +1119,11 @@ public class OfflineChatActivity extends AppCompatActivity
                     View child = listView.getChildAt(i);
                     if (child instanceof TextView) {
                         TextView tv = (TextView) child;
-                        if (i == 1) { // Удалить
-                            tv.setTextColor(0xFFFF6B6B);
-                        } else { // Редактировать
-                            tv.setTextColor(0xFF94A3B8);
-                        }
+                        /* Красным — только «Delete». Прежде цвет шёл по номеру
+                           строки, а пунктов стало больше, и красным светилось
+                           то, что под руку попало. */
+                        tv.setTextColor("Delete".contentEquals(tv.getText())
+                                ? 0xFFFF6B6B : 0xFF94A3B8);
                     }
                 }
             }
@@ -1112,35 +1132,260 @@ public class OfflineChatActivity extends AppCompatActivity
         dialog.show();
     }
 
-    // ====================== УДАЛЕНИЕ СООБЩЕНИЯ ======================
-    private void deleteMessage(int position) {
-        if (position < 0 || position >= messages.size()) {
-            Log.e("DELETE", "❌ Некорректная позиция: " + position);
+    /* ───── Выбор нескольких реплик ───── */
+
+    private final java.util.LinkedHashSet<String> выбранные = new java.util.LinkedHashSet<>();
+    private View полосаВыбора;
+    private TextView счётВыбранных;
+
+    /**
+     * Завести полосу выбора и связать её с лентой.
+     *
+     * Устроено как в обычной переписке: долгое нажатие начинает выбор,
+     * дальше нажатия ставят и снимают отметки, а сверху встаёт полоса со
+     * счётом и действиями.
+     */
+    private void завестиВыбор() {
+        полосаВыбора = findViewById(R.id.selection_bar);
+        счётВыбранных = findViewById(R.id.selection_count);
+        if (полосаВыбора == null) return;
+
+        if (chatRecyclerView.getItemAnimator()
+                instanceof androidx.recyclerview.widget.SimpleItemAnimator) {
+            /* Строка меняет лишь подсветку — мигать ей незачем. */
+            ((androidx.recyclerview.widget.SimpleItemAnimator) chatRecyclerView.getItemAnimator())
+                    .setSupportsChangeAnimations(false);
+        }
+        findViewById(R.id.selection_close).setOnClickListener(в -> закончитьВыбор());
+        findViewById(R.id.selection_copy).setOnClickListener(в -> скопировать(выбранныеРеплики()));
+        findViewById(R.id.selection_edit).setOnClickListener(в -> правитьВыбранное());
+        findViewById(R.id.selection_delete).setOnClickListener(в -> спроситьИУбрать(выбранныеРеплики()));
+
+        chatAdapter.setMessageClickListener((message, position, откуда) ->
+                показатьМенюРеплики(message, position));
+
+        chatAdapter.setВыбор(new OfflineChatAdapter.ВыборРеплик() {
+            @Override
+            public void начать(OfflineMessage реплика) {
+                выбранные.clear();
+                выбранные.add(реплика.getMessageId());
+                показатьПолосу();
+                освежитьВидимые();   // слева у всех появился кружок
+            }
+
+            @Override
+            public void переключить(OfflineMessage реплика) {
+                if (!выбранные.remove(реплика.getMessageId())) выбранные.add(реплика.getMessageId());
+                if (выбранные.isEmpty()) {
+                    закончитьВыбор();
+                } else {
+                    показатьПолосу();
+                    обновитьСтроку(реплика.getMessageId());
+                }
+            }
+
+            @Override
+            public boolean идёт() { return !выбранные.isEmpty(); }
+
+            @Override
+            public boolean выбрано(OfflineMessage реплика) {
+                return выбранные.contains(реплика.getMessageId());
+            }
+        });
+    }
+
+    private java.util.List<OfflineMessage> выбранныеРеплики() {
+        java.util.List<OfflineMessage> что = new java.util.ArrayList<>();
+        for (OfflineMessage м : messages) {
+            if (м.getMessageId() != null && выбранные.contains(м.getMessageId())) что.add(м);
+        }
+        return что;
+    }
+
+    /** Показать полосу и обновить на ней счёт и доступные действия. */
+    private void показатьПолосу() {
+        if (полосаВыбора == null) return;
+        полосаВыбора.setVisibility(View.VISIBLE);
+        счётВыбранных.setText("Selected " + выбранные.size());
+        /* Править можно только одну свою текстовую реплику. */
+        java.util.List<OfflineMessage> что = выбранныеРеплики();
+        boolean можно = что.size() == 1 && можноПравить(что.get(0));
+        findViewById(R.id.selection_edit).setVisibility(можно ? View.VISIBLE : View.GONE);
+    }
+
+    private void закончитьВыбор() {
+        if (выбранные.isEmpty()
+                && (полосаВыбора == null || полосаВыбора.getVisibility() != View.VISIBLE)) {
             return;
         }
+        выбранные.clear();
+        if (полосаВыбора != null) полосаВыбора.setVisibility(View.GONE);
+        освежитьВидимые();   // кружки слева убрались
+    }
 
-        OfflineMessage msg = messages.get(position);
-        String messageId = msg.getMessageId();
+    /**
+     * Освежить то, что сейчас на виду.
+     *
+     * Когда выбор начинается и когда кончается, меняются все строки разом:
+     * слева появляется и исчезает кружок, входящие отходят правее. Строки,
+     * ушедшие за край, лежат в запасе списка и вернулись бы как есть —
+     * поэтому запас опустошаем.
+     */
+    private void освежитьВидимые() {
+        if (chatAdapter == null || chatRecyclerView == null) return;
+        androidx.recyclerview.widget.LinearLayoutManager хозяин =
+                (androidx.recyclerview.widget.LinearLayoutManager) chatRecyclerView.getLayoutManager();
+        if (хозяин == null) return;
+        chatRecyclerView.setItemViewCacheSize(0);
+        chatRecyclerView.setItemViewCacheSize(12);
+        int от = Math.max(0, хозяин.findFirstVisibleItemPosition() - 12);
+        int до = Math.min(chatAdapter.getItemCount() - 1, хозяин.findLastVisibleItemPosition() + 12);
+        if (от < 0 || до < от) return;
+        chatAdapter.notifyItemRangeChanged(от, до - от + 1);
+    }
 
-        Log.d("DELETE", "🗑 Удаляем сообщение локально | messageId = " + messageId
-                + " | Текст: " + msg.getText());
-
-        // Удаляем локально
-        убратьСтроку(position);
-
-        // Удаляем из хранилища
-        chatStorage.deleteMessage(endpointId, messageId);
-
-        // Отправляем команду собеседнику
-        if (isPeerConnected()) {
-            String command = "___DELETE___" + messageId;
-            Log.d("DELETE", "📤 Отправляем команду удаления: " + command);
-            nearbyManager.sendMessage(endpointId, command);
-        } else {
-            Log.w("DELETE", "⚠️ Нет соединения — команда удаления не отправлена");
+    private void обновитьСтроку(String messageId) {
+        if (chatAdapter == null || messageId == null) return;
+        for (int i = 0; i < messages.size(); i++) {
+            if (messageId.equals(messages.get(i).getMessageId())) {
+                chatAdapter.notifyItemChanged(i);
+                return;
+            }
         }
+    }
 
-        Toast.makeText(this, "Message deleted", Toast.LENGTH_SHORT).show();
+    /** Править — только своё текстовое, и только когда выбрано одно. */
+    private void правитьВыбранное() {
+        java.util.List<OfflineMessage> что = выбранныеРеплики();
+        if (что.size() != 1) return;
+        OfflineMessage одно = что.get(0);
+        int позиция = messages.indexOf(одно);
+        закончитьВыбор();
+        if (позиция >= 0) editMessage(одно, позиция);
+    }
+
+    private boolean можноПравить(OfflineMessage м) {
+        return м != null && м.isMine() && !м.isSystemMessage()
+                && !м.isImage() && !м.isFile() && !м.isAudio()
+                && !текстРеплики(м).isEmpty();
+    }
+
+    /** Текст реплики для буфера и для правки: без служебной обёртки перевода. */
+    private String текстРеплики(OfflineMessage м) {
+        if (м == null) return "";
+        String сырой = м.getText();
+        if (сырой == null || сырой.isEmpty()) {
+            String подпись = м.getCaption();
+            return подпись == null ? "" : подпись;
+        }
+        String чистый = SecretText.parse(сырой).text;
+        return чистый == null ? "" : чистый;
+    }
+
+    /** Скопировать — по строке на реплику, в том порядке, в каком идут. */
+    private void скопировать(java.util.List<OfflineMessage> что) {
+        StringBuilder сб = new StringBuilder();
+        for (OfflineMessage м : что) {
+            String текст = текстРеплики(м);
+            if (текст.isEmpty()) continue;
+            if (сб.length() > 0) сб.append('\n');
+            сб.append(текст);
+        }
+        if (сб.length() == 0) {
+            Toast.makeText(this, "Nothing to copy", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        android.content.ClipboardManager буфер =
+                (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        буфер.setPrimaryClip(android.content.ClipData.newPlainText("messages", сб.toString()));
+        Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show();
+        закончитьВыбор();
+    }
+
+    /** Первое «назад» снимает выбор, а не закрывает переписку. */
+    @Override
+    public void onBackPressed() {
+        if (!выбранные.isEmpty()) {
+            закончитьВыбор();
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    // ====================== УДАЛЕНИЕ СООБЩЕНИЯ ======================
+
+    /**
+     * Спросить, у кого убирать, и убрать.
+     *
+     * Прежде выбора не было: удаление всегда уходило собеседнику, если он
+     * был рядом, и не уходило вовсе, если не был. Теперь как в обычной
+     * переписке — галочка «и у собеседника», а если его рядом нет, команда
+     * ждёт встречи в той же очереди, что и неотправленные реплики.
+     */
+    private void спроситьИУбрать(java.util.List<OfflineMessage> что) {
+        if (что == null || что.isEmpty()) return;
+        android.widget.CheckBox уОбоих = new android.widget.CheckBox(this);
+        уОбоих.setText("Also delete for the other side");
+        уОбоих.setTextColor(0xFFE2E8F0);
+        int отступ = (int) (20 * getResources().getDisplayMetrics().density);
+        android.widget.FrameLayout обёртка = new android.widget.FrameLayout(this);
+        обёртка.setPadding(отступ, отступ / 2, отступ, 0);
+        обёртка.addView(уОбоих);
+        final java.util.List<OfflineMessage> список = new java.util.ArrayList<>(что);
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle(список.size() > 1 ? "Delete messages" : "Delete message")
+                .setMessage(список.size() > 1
+                        ? "Are you sure you want to delete " + список.size() + " messages?"
+                        : "Are you sure you want to delete this message?")
+                .setView(обёртка)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Delete", (окно, кнопка) -> убрать(список, уОбоих.isChecked()))
+                .show();
+    }
+
+    private void убрать(java.util.List<OfflineMessage> что, boolean уОбоих) {
+        for (OfflineMessage м : что) {
+            String номер = м.getMessageId();
+            int позиция = -1;
+            for (int i = 0; i < messages.size(); i++) {
+                if (messages.get(i) == м
+                        || (номер != null && номер.equals(messages.get(i).getMessageId()))) {
+                    позиция = i;
+                    break;
+                }
+            }
+            if (позиция >= 0) убратьСтроку(позиция);
+            chatStorage.deleteMessage(endpointId, номер);
+            if (уОбоих) послатьУдаление(номер);
+        }
+        закончитьВыбор();
+        Toast.makeText(this, что.size() > 1 ? "Messages deleted" : "Message deleted",
+                Toast.LENGTH_SHORT).show();
+    }
+
+    /** Команда собеседнику — сразу, а некому отдать, так в очередь до встречи. */
+    private void послатьУдаление(String messageId) {
+        if (messageId == null) return;
+        String команда = "___DELETE___" + messageId;
+        OfflineOutbox очередь = new OfflineOutbox(this);
+        /* Правку этой реплики слать уже некуда — её самой не будет. */
+        очередь.remove("edit:" + messageId);
+        /* Реплика ещё ждала отправки — собеседник её и не видел: просто
+           вынимаем из очереди, команда об удалении ни к чему. */
+        for (OfflineOutbox.Item ждёт : очередь.all()) {
+            if (messageId.equals(ждёт.messageId)) {
+                очередь.remove(messageId);
+                Log.d("DELETE", "📭 Реплика не ушла — убрали из очереди, команда не нужна");
+                return;
+            }
+        }
+        if (isPeerConnected()) {
+            Log.d("DELETE", "📤 Отправляем команду удаления: " + команда);
+            nearbyManager.sendMessage(endpointId, команда);
+        } else {
+            Log.d("DELETE", "📭 Собеседника рядом нет — удаление ждёт встречи");
+            очередь.add(endpointId, "del:" + messageId, команда);
+        }
     }
 
     // ====================== РЕДАКТИРОВАНИЕ СООБЩЕНИЯ ======================
@@ -1181,13 +1426,25 @@ public class OfflineChatActivity extends AppCompatActivity
                     chatAdapter.notifyItemChanged(position);
                     chatStorage.updateMessage(endpointId, oldMessage);
 
-                    // Отправляем команду собеседнику
+                    /* Собеседнику — сразу, а некому отдать, так в очередь до
+                       встречи: прежде правка в разлуке пропадала, и у него
+                       навсегда оставалась прежняя строка. */
+                    String command = "___EDIT___" + messageId + "|" + prepared;
                     if (isPeerConnected()) {
-                        String command = "___EDIT___" + messageId + "|" + prepared;
                         Log.d("EDIT", "📤 Отправляем команду редактирования: " + command);
                         nearbyManager.sendMessage(endpointId, command);
                     } else {
-                        Log.w("EDIT", "⚠️ Нет соединения — команда редактирования не отправлена");
+                        Log.d("EDIT", "📭 Собеседника рядом нет — правка ждёт встречи");
+                        OfflineOutbox очередь = new OfflineOutbox(this);
+                        /* Новая правка отменяет прежнюю: очередь пускает по
+                           одной записи на ключ, иначе ушла бы устаревшая. */
+                        очередь.remove("edit:" + messageId);
+                        /* Даже если сама реплика ещё в очереди, правку шлём
+                           следом: в очереди лежит строка, какой она была при
+                           отправке, и собеседник получил бы прежний текст.
+                           Очередь уходит по порядку — сперва реплика, потом
+                           правка. */
+                        очередь.add(endpointId, "edit:" + messageId, command);
                     }
 
                     Toast.makeText(this, "Message edited", Toast.LENGTH_SHORT).show();

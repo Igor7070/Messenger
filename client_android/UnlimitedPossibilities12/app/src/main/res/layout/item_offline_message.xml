@@ -19,6 +19,23 @@
     android:paddingBottom="5dp">
 
     <!--
+      Кружок выбора: появляется, пока идёт выбор нескольких реплик, и стоит
+      у левого края — как в обычной переписке. Своих реплик он не трогает:
+      они и так прижаты вправо, а входящие на время выбора отходят правее.
+    -->
+    <ImageView
+        android:id="@+id/select_mark"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_marginStart="2dp"
+        android:src="@drawable/ic_select_circle"
+        android:contentDescription="Select message"
+        android:visibility="gone"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/day_separator"
+        app:layout_constraintBottom_toBottomOf="parent" />
+
+    <!--
       Плашка с датой: стоит один раз над первой репликой дня, как в
       обычной переписке. Прежде в офлайне даты не было вовсе — только
       часы у каждой реплики, и вчерашняя беседа ничем не отличалась от

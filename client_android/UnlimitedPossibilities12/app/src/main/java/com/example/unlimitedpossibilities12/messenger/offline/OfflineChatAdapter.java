@@ -265,13 +265,71 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
         развестиСтроки(holder.itemView, position);
         плашкаДня(holder, position);
 
-        // Долгое нажатие
+        /*
+         * Нажатия — как в обычной переписке: короткое открывает меню над
+         * репликой, долгое начинает выбор нескольких. Пока выбор идёт, любое
+         * нажатие только ставит и снимает отметку.
+         */
+        boolean служебное = message.isSystemMessage();
         holder.itemView.setOnLongClickListener(v -> {
-            if (longClickListener != null && !message.isSystemMessage()) {
-                longClickListener.onMessageLongClick(message, position);
-            }
+            if (служебное) return true;
+            if (выбор != null) { выбор.начать(message); return true; }
+            if (longClickListener != null) longClickListener.onMessageLongClick(message, position);
             return true;
         });
+        holder.itemView.setOnClickListener(v -> {
+            if (служебное) return;
+            if (выбор != null && выбор.идёт()) { выбор.переключить(message); return; }
+            if (clickListener != null) clickListener.onMessageClick(message, position, v);
+        });
+        отметкаВыбора(holder, message);
+    }
+
+    /* ───── Выбор нескольких реплик ───── */
+
+    public interface ВыборРеплик {
+        void начать(OfflineMessage реплика);
+        void переключить(OfflineMessage реплика);
+        boolean идёт();
+        boolean выбрано(OfflineMessage реплика);
+    }
+
+    private ВыборРеплик выбор;
+
+    public void setВыбор(ВыборРеплик выбор) { this.выбор = выбор; }
+
+    /** Идёт ли выбор — чтобы и нажатия внутри пузыря вели себя смирно. */
+    private boolean выборИдёт() { return выбор != null && выбор.идёт(); }
+
+    /**
+     * Кружок слева и подсветка строки.
+     *
+     * Свои реплики прижаты к правому краю и кружку не мешают, а входящие на
+     * время выбора отходят правее — как в обычной переписке.
+     */
+    private void отметкаВыбора(ViewHolder holder, OfflineMessage message) {
+        android.widget.ImageView кружок = holder.itemView.findViewById(R.id.select_mark);
+        boolean идёт = выборИдёт();
+        boolean отмечена = идёт && выбор.выбрано(message);
+        if (кружок != null) {
+            кружок.setVisibility(идёт && !message.isSystemMessage() ? View.VISIBLE : View.GONE);
+            if (идёт) {
+                кружок.setImageResource(отмечена
+                        ? R.drawable.ic_select_circle_checked : R.drawable.ic_select_circle);
+            }
+        }
+        float плотность = holder.itemView.getResources().getDisplayMetrics().density;
+        подвинуть(holder.incomingBubble, Math.round((идёт ? 37 : 5) * плотность));
+        holder.itemView.setBackgroundColor(отмечена ? 0x332563EB : 0x00000000);
+    }
+
+    private static void подвинуть(View что, int отступ) {
+        if (что == null || !(что.getLayoutParams() instanceof ViewGroup.MarginLayoutParams)) return;
+        ViewGroup.MarginLayoutParams мера = (ViewGroup.MarginLayoutParams) что.getLayoutParams();
+        if (мера.getMarginStart() != отступ) {
+            мера.setMarginStart(отступ);
+            что.setLayoutParams(мера);
+        }
     }
 
     /**
@@ -593,8 +651,10 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
                 })
                 .into(imageView);
 
-        imageView.setOnClickListener(v ->
-                FullScreenImageOfflineActivity.open(holder.itemView.getContext(), message.getFileUri()));
+        imageView.setOnClickListener(v -> {
+            if (выборИдёт()) { выбор.переключить(message); return; }
+            FullScreenImageOfflineActivity.open(holder.itemView.getContext(), message.getFileUri());
+        });
     }
 
     /**
@@ -615,8 +675,11 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
         размерФайла(holder.itemView.getContext(), message.getFileUri(), вес, имяФайла(message));
 
         if (fileClickListener != null) {
-            строка.setOnClickListener(v -> fileClickListener.onFileClick(
-                    message.getFileUri(), имяФайла(message), message.getMimeType()));
+            строка.setOnClickListener(v -> {
+                if (выборИдёт()) { выбор.переключить(message); return; }
+                fileClickListener.onFileClick(
+                        message.getFileUri(), имяФайла(message), message.getMimeType());
+            });
         }
     }
 
@@ -767,6 +830,17 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
     // Интерфейсы
     public interface OnFileClickListener {
         void onFileClick(Uri fileUri, String fileName, String mimeType);
+    }
+
+    /** Короткое нажатие по реплике — меню над ней. */
+    public interface OnMessageClickListener {
+        void onMessageClick(OfflineMessage message, int position, View откуда);
+    }
+
+    private OnMessageClickListener clickListener;
+
+    public void setMessageClickListener(OnMessageClickListener listener) {
+        this.clickListener = listener;
     }
 
     public interface OnMessageLongClickListener {
