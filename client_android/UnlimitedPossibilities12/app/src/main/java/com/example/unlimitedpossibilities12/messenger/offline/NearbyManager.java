@@ -183,18 +183,115 @@ public class NearbyManager {
     }
 
     // ====================== РЕКЛАМИРОВАТЬ СЕБЯ ======================
+
+    /** Кого извещать, видят нас на самом деле или нет. */
+    public interface OnVisibilityListener {
+        void onVisibility(boolean видят, String почемуНет);
+    }
+
+    private static OnVisibilityListener visibilityListener;
+    public static void setVisibilityListener(OnVisibilityListener listener) {
+        visibilityListener = listener;
+    }
+
+    /** Нас попросили быть видимыми — держим это намерение, пока не отменят. */
+    private volatile boolean хотимБытьВидимыми;
+    private int попытка;
+    private final Handler повтор = new Handler(Looper.getMainLooper());
+    private android.content.BroadcastReceiver сторожРадио;
+
+    /**
+     * Объявить о себе.
+     *
+     * Радио отвечает отказом, если блютуз в этот миг ещё поднимается:
+     * включили его и сразу зашли в офлайн-режим — приходит
+     * STATUS_RADIO_ERROR, и телефон остаётся невидимым, хотя на экране
+     * значится обратное. Поэтому отказ не последнее слово: пробуем снова,
+     * раз от разу реже, и ловим само включение блютуза.
+     */
     public void startAdvertising() {
+        хотимБытьВидимыми = true;
+        попытка = 0;
+        следитьЗаБлютузом();
+        объявить();
+    }
+
+    private void объявить() {
+        if (!хотимБытьВидимыми) return;
         AdvertisingOptions options = new AdvertisingOptions.Builder()
                 .setStrategy(strategy())
                 .build();
 
         connectionsClient.startAdvertising(
                         userNickname, SERVICE_ID, connectionLifecycleCallback, options)
-                .addOnSuccessListener(unused -> Log.d(TAG, "Реклама запущена"))
-                .addOnFailureListener(e -> Log.e(TAG, "Ошибка рекламы", e));
+                .addOnSuccessListener(unused -> {
+                    Log.d(TAG, "Реклама запущена");
+                    попытка = 0;
+                    if (visibilityListener != null) visibilityListener.onVisibility(true, null);
+                })
+                .addOnFailureListener(e -> {
+                    Log.e(TAG, "Ошибка рекламы", e);
+                    if (!хотимБытьВидимыми) return;
+                    if (visibilityListener != null) {
+                        visibilityListener.onVisibility(false, причина(e));
+                    }
+                    long через = Math.min(15000L, 2000L * (1L << Math.min(попытка, 3)));
+                    попытка++;
+                    повтор.postDelayed(this::объявить, через);
+                });
+    }
+
+    /** Коротко и по-человечески, для надписи на экране. */
+    private static String причина(Exception e) {
+        String текст = e == null ? "" : String.valueOf(e.getMessage());
+        if (текст.contains("8007")) return "radio is not ready";
+        if (текст.contains("8002")) return "already advertising";
+        if (текст.contains("8034") || текст.toLowerCase().contains("permission")) {
+            return "permission missing";
+        }
+        return "radio refused";
+    }
+
+    /**
+     * Блютуз включают уже после входа в офлайн-режим — ждём этого и объявляем
+     * себя заново, а не оставляем телефон немым до следующего захода.
+     */
+    private void следитьЗаБлютузом() {
+        if (сторожРадио != null) return;
+        сторожРадио = new android.content.BroadcastReceiver() {
+            @Override
+            public void onReceive(android.content.Context c, android.content.Intent i) {
+                int состояние = i.getIntExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE,
+                        android.bluetooth.BluetoothAdapter.ERROR);
+                if (состояние == android.bluetooth.BluetoothAdapter.STATE_ON && хотимБытьВидимыми) {
+                    Log.d(TAG, "Блютуз включился — объявляем себя заново");
+                    попытка = 0;
+                    повтор.removeCallbacksAndMessages(null);
+                    connectionsClient.stopAdvertising();
+                    объявить();
+                }
+            }
+        };
+        try {
+            context.getApplicationContext().registerReceiver(сторожРадио,
+                    new android.content.IntentFilter(
+                            android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED));
+        } catch (Exception e) {
+            Log.e(TAG, "Не удалось подписаться на состояние блютуза", e);
+            сторожРадио = null;
+        }
     }
 
     public void stopAdvertising() {
+        хотимБытьВидимыми = false;
+        повтор.removeCallbacksAndMessages(null);
+        if (сторожРадио != null) {
+            try {
+                context.getApplicationContext().unregisterReceiver(сторожРадио);
+            } catch (Exception ignored) {
+            }
+            сторожРадио = null;
+        }
         connectionsClient.stopAdvertising();
     }
 

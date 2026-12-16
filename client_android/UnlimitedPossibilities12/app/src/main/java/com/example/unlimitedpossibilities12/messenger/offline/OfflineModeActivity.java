@@ -49,6 +49,8 @@ public class OfflineModeActivity extends AppCompatActivity {
     private final List<OfflineRecentChats.RecentChat> recentChatList = new ArrayList<>();
 
     private boolean isAdvertising = false;
+    /** Пусто — нас видят; иначе короткая причина, почему ещё нет. */
+    private String почемуНеВидят;
     private boolean isDiscovering = false;
     private com.google.android.material.button.MaterialButton кнопкаВидимости;
     private com.google.android.material.button.MaterialButton кнопкаПоиска;
@@ -483,12 +485,24 @@ public class OfflineModeActivity extends AppCompatActivity {
         }
         TextView своёСостояние = findViewById(R.id.tv_my_state);
         if (своёСостояние != null) {
-            своёСостояние.setText(isAdvertising
-                    ? "Others nearby can see you"
-                    : "Hidden from others");
+            /* Говорим как есть. Прежде надпись шла по одному намерению: радио
+               могло отказать (блютуз ещё поднимался), а на экране значилось
+               «вас видят» — и собеседник не понимал, почему его не находят. */
+            String почему = почемуНеВидят;
+            своёСостояние.setText(!isAdvertising ? "Hidden from others"
+                    : почему == null ? "Others nearby can see you"
+                    : "Not visible yet — " + почему + ", trying again");
         }
         /* Слова на пустом месте зависят от того же — пересчитываем их там же */
         обновитьСписки();
+    }
+
+    /** Состояние берём от самого радио, а не от нашего намерения. */
+    private void слушатьВидимость() {
+        NearbyManager.setVisibilityListener((видят, почему) -> runOnUiThread(() -> {
+            почемуНеВидят = видят ? null : почему;
+            показатьСостояниеКнопок();
+        }));
     }
 
     private void toggleAdvertising() {
@@ -498,6 +512,7 @@ public class OfflineModeActivity extends AppCompatActivity {
             показатьСостояниеКнопок();
             Toast.makeText(this, "Visibility stopped", Toast.LENGTH_SHORT).show();
         } else {
+            слушатьВидимость();
             nearbyManager.startAdvertising();
             isAdvertising = true;
             показатьСостояниеКнопок();
@@ -675,6 +690,7 @@ public class OfflineModeActivity extends AppCompatActivity {
     }
 
     private void startOfflineMode() {
+        слушатьВидимость();
         nearbyManager.startAdvertising();
         nearbyManager.startDiscovery();
         isAdvertising = true;
