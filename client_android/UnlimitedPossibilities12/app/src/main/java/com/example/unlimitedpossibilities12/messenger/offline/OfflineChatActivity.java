@@ -482,6 +482,12 @@ public class OfflineChatActivity extends AppCompatActivity
 
     private void sendMessage() {
         String text = messageInput.getText().toString().trim();
+        /* Правка ждёт в строке ввода — отправка её сохраняет, как в обычной
+           переписке, а не шлёт новую реплику. */
+        if (правимРеплику != null) {
+            сохранитьПравку(text);
+            return;
+        }
         if (!isPeerConnected() && pendingImageUri == null && !text.isEmpty()) {
             // Соединения нет — сообщение встанет в очередь и уйдёт, когда собеседник появится
             Toast.makeText(this, "No connection — message queued", Toast.LENGTH_SHORT).show();
@@ -1064,72 +1070,55 @@ public class OfflineChatActivity extends AppCompatActivity
      */
     @Override
     public void onMessageLongClick(OfflineMessage message, int position) {
-        показатьМенюРеплики(message, position);
+        показатьМенюРеплики(message, position, chatRecyclerView);
     }
 
-    private void показатьМенюРеплики(OfflineMessage message, int position) {
-        if (message == null || message.isSystemMessage()) return;
+    /**
+     * Меню реплики — окошком над ней, как в обычной переписке.
+     *
+     * Прежде здесь было окно посреди экрана с заголовком «Message» и
+     * затемнением всего остального; в обычной переписке меню всплывает у
+     * самого пузыря. Берём то же окошко (ListPopupWindow), ту же подложку
+     * и те же цвета пунктов.
+     */
+    private void показатьМенюРеплики(OfflineMessage message, int position, View откуда) {
+        if (message == null || message.isSystemMessage() || откуда == null) return;
 
-        boolean можноПравить = можноПравить(message);
-        boolean естьЧтоКопировать = !текстРеплики(message).isEmpty();
-        java.util.List<String> пункты = new java.util.ArrayList<>();
-        if (естьЧтоКопировать) пункты.add("Copy");
-        if (можноПравить) пункты.add("Edit");
-        пункты.add("Delete");
-        final String[] строки = пункты.toArray(new String[0]);
-
-        com.google.android.material.dialog.MaterialAlertDialogBuilder builder =
-                new com.google.android.material.dialog.MaterialAlertDialogBuilder(this);
-
-        androidx.appcompat.app.AlertDialog dialog = builder
-                .setTitle("Message")
-                .setItems(строки, (dialogInterface, which) -> {
-                    String что = строки[which];
-                    if ("Copy".equals(что)) {
-                        скопировать(java.util.Collections.singletonList(message));
-                    } else if ("Edit".equals(что)) {
-                        editMessage(message, position);
-                    } else {
-                        спроситьИУбрать(java.util.Collections.singletonList(message));
-                    }
-                })
-                .create();
-
-        // ←←← Применяем всё ДО show()
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawableResource(R.drawable.dialog_dark_background);
+        java.util.List<com.example.unlimitedpossibilities12.messenger.popupMenu.PopupMenuItem> пункты =
+                new java.util.ArrayList<>();
+        if (!текстРеплики(message).isEmpty()) {
+            пункты.add(new com.example.unlimitedpossibilities12.messenger.popupMenu.PopupMenuItem(
+                    "Copy", null, 0xFFE2E8F0));
         }
+        if (можноПравить(message)) {
+            пункты.add(new com.example.unlimitedpossibilities12.messenger.popupMenu.PopupMenuItem(
+                    "Edit", null, 0xFFE2E8F0));
+        }
+        пункты.add(new com.example.unlimitedpossibilities12.messenger.popupMenu.PopupMenuItem(
+                "Delete", null, 0xFFFF6B6B));
 
-        dialog.setOnShowListener(dialogInterface -> {
-            // Заголовок
-            TextView titleView = dialog.findViewById(androidx.appcompat.R.id.alertTitle);
-            if (titleView != null) {
-                titleView.setTextColor(0xFFFFFFFF);
+        android.widget.ListPopupWindow меню = new android.widget.ListPopupWindow(this);
+        меню.setAnchorView(откуда);
+        меню.setModal(true);
+        меню.setDropDownGravity(android.view.Gravity.END);
+        меню.setWidth(520);
+        меню.setVerticalOffset(8);
+        меню.setBackgroundDrawable(
+                androidx.core.content.ContextCompat.getDrawable(this, R.drawable.popup_menu_background));
+        меню.setAdapter(new com.example.unlimitedpossibilities12.messenger.popupMenu.PopupMenuAdapter(
+                this, пункты));
+        меню.setOnItemClickListener((родитель, вид, какой, номер) -> {
+            String что = пункты.get(какой).title;
+            if ("Copy".equals(что)) {
+                скопировать(java.util.Collections.singletonList(message));
+            } else if ("Edit".equals(что)) {
+                editMessage(message, position);
+            } else {
+                спроситьИУбрать(java.util.Collections.singletonList(message));
             }
-
-            // Пункты меню
-            ListView listView = dialog.getListView();
-            if (listView != null) {
-                listView.setCacheColorHint(0x00000000);
-                listView.setBackgroundColor(0x00000000);
-                listView.setDivider(null);
-                listView.setDividerHeight(0);
-
-                for (int i = 0; i < listView.getChildCount(); i++) {
-                    View child = listView.getChildAt(i);
-                    if (child instanceof TextView) {
-                        TextView tv = (TextView) child;
-                        /* Красным — только «Delete». Прежде цвет шёл по номеру
-                           строки, а пунктов стало больше, и красным светилось
-                           то, что под руку попало. */
-                        tv.setTextColor("Delete".contentEquals(tv.getText())
-                                ? 0xFFFF6B6B : 0xFF94A3B8);
-                    }
-                }
-            }
+            меню.dismiss();
         });
-
-        dialog.show();
+        меню.show();
     }
 
     /* ───── Выбор нескольких реплик ───── */
@@ -1161,8 +1150,7 @@ public class OfflineChatActivity extends AppCompatActivity
         findViewById(R.id.selection_edit).setOnClickListener(в -> правитьВыбранное());
         findViewById(R.id.selection_delete).setOnClickListener(в -> спроситьИУбрать(выбранныеРеплики()));
 
-        chatAdapter.setMessageClickListener((message, position, откуда) ->
-                показатьМенюРеплики(message, position));
+        chatAdapter.setMessageClickListener(this::показатьМенюРеплики);
 
         chatAdapter.setВыбор(new OfflineChatAdapter.ВыборРеплик() {
             @Override
@@ -1389,91 +1377,88 @@ public class OfflineChatActivity extends AppCompatActivity
     }
 
     // ====================== РЕДАКТИРОВАНИЕ СООБЩЕНИЯ ======================
+    /**
+     * Правка реплики — в поле ввода, как в обычной переписке.
+     *
+     * Прежде здесь открывалось окно «Edit message» посреди экрана; в обычной
+     * переписке правка просто подставляется в строку ввода, а отправка её
+     * сохраняет. Делаем так же, чтобы руки помнили одно движение.
+     */
     private void editMessage(OfflineMessage oldMessage, int position) {
+        if (oldMessage == null) return;
         // В хранилище текст может лежать обёрткой {"text","translated","lang"} —
-        // редактировать пользователь должен свою фразу, а не служебный JSON
+        // править человек должен свою фразу, а не служебный JSON
+        String своё = SecretText.parse(oldMessage.getText()).text;
+        правимРеплику = oldMessage;
+        правимМесто = position;
+        messageInput.setText(своё);
+        messageInput.setSelection(своё.length());
+        messageInput.requestFocus();
+        android.view.inputmethod.InputMethodManager клавиатура =
+                (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (клавиатура != null) {
+            клавиатура.showSoftInput(messageInput, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+        }
+        updateInputIcons();
+    }
+
+    /** Правимая сейчас реплика и её место в ленте; null — ничего не правим. */
+    private OfflineMessage правимРеплику;
+    private int правимМесто = -1;
+
+    /** Сохранить правку: обновить у себя и донести до собеседника. */
+    private void сохранитьПравку(String newText) {
+        final OfflineMessage oldMessage = правимРеплику;
+        final int position = правимМесто;
+        правимРеплику = null;
+        правимМесто = -1;
+        messageInput.setText("");
+        updateInputIcons();
+        if (oldMessage == null) return;
+
         final String plainOld = SecretText.parse(oldMessage.getText()).text;
-        final EditText input = new EditText(this);
-        input.setText(plainOld);
-        input.setSelection(plainOld.length());
-
-        // Настраиваем EditText под тёмную тему
-        input.setTextColor(0xFFFFFFFF);
-        input.setHintTextColor(0xFF94A3B8);
-        input.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF334155));
-
-        androidx.appcompat.app.AlertDialog dialog = new com.google.android.material.dialog.MaterialAlertDialogBuilder(this, R.style.AlertDialog_UP12)
-                .setTitle("Edit message")
-                .setView(input)
-                .setPositiveButton("Save", (dialogInterface, which) -> {
-                    String newText = input.getText().toString().trim();
-                    if (newText.isEmpty() || newText.equals(plainOld)) {
-                        Log.d("EDIT", "Отмена редактирования (текст не изменился)");
-                        return;
-                    }
-
-                    String messageId = oldMessage.getMessageId();
-                    Log.d("EDIT", "✏ Редактируем сообщение | messageId = " + messageId
-                            + " | Старый текст: " + plainOld
-                            + " | Новый текст: " + newText);
-
-                    // Правленый текст переводим заново, чтобы у собеседника обновился и перевод
-                    prepareOutgoingText(newText, prepared -> {
-                    // Обновляем объект
-                    oldMessage.setText(prepared);
-
-                    // Обновляем в списке и хранилище
-                    chatAdapter.notifyItemChanged(position);
-                    chatStorage.updateMessage(endpointId, oldMessage);
-
-                    /* Собеседнику — сразу, а некому отдать, так в очередь до
-                       встречи: прежде правка в разлуке пропадала, и у него
-                       навсегда оставалась прежняя строка. */
-                    String command = "___EDIT___" + messageId + "|" + prepared;
-                    if (isPeerConnected()) {
-                        Log.d("EDIT", "📤 Отправляем команду редактирования: " + command);
-                        nearbyManager.sendMessage(endpointId, command);
-                    } else {
-                        Log.d("EDIT", "📭 Собеседника рядом нет — правка ждёт встречи");
-                        OfflineOutbox очередь = new OfflineOutbox(this);
-                        /* Новая правка отменяет прежнюю: очередь пускает по
-                           одной записи на ключ, иначе ушла бы устаревшая. */
-                        очередь.remove("edit:" + messageId);
-                        /* Даже если сама реплика ещё в очереди, правку шлём
-                           следом: в очереди лежит строка, какой она была при
-                           отправке, и собеседник получил бы прежний текст.
-                           Очередь уходит по порядку — сперва реплика, потом
-                           правка. */
-                        очередь.add(endpointId, "edit:" + messageId, command);
-                    }
-
-                    Toast.makeText(this, "Message edited", Toast.LENGTH_SHORT).show();
-                    }); // prepareOutgoingText
-                })
-                .setNegativeButton("Cancel", null)
-                .create();
-
-        // Применяем тёмный фон до показа
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawableResource(R.drawable.dialog_dark_background);
+        if (newText.isEmpty() || newText.equals(plainOld)) {
+            Log.d("EDIT", "Отмена редактирования (текст не изменился)");
+            return;
         }
 
-        dialog.setOnShowListener(dialogInterface -> {
-            // Заголовок белый
-            TextView titleView = dialog.findViewById(androidx.appcompat.R.id.alertTitle);
-            if (titleView != null) {
-                titleView.setTextColor(0xFFFFFFFF);
+        final String messageId = oldMessage.getMessageId();
+        Log.d("EDIT", "✏ Редактируем сообщение | messageId = " + messageId
+                + " | Старый текст: " + plainOld + " | Новый текст: " + newText);
+
+        // Правленый текст переводим заново, чтобы у собеседника обновился и перевод
+        prepareOutgoingText(newText, prepared -> {
+            oldMessage.setText(prepared);
+            if (position >= 0 && position < messages.size()) {
+                chatAdapter.notifyItemChanged(position);
+            } else {
+                chatAdapter.notifyDataSetChanged();
+            }
+            chatStorage.updateMessage(endpointId, oldMessage);
+
+            /* Собеседнику — сразу, а некому отдать, так в очередь до
+               встречи: прежде правка в разлуке пропадала, и у него
+               навсегда оставалась прежняя строка. */
+            String command = "___EDIT___" + messageId + "|" + prepared;
+            if (isPeerConnected()) {
+                Log.d("EDIT", "📤 Отправляем команду редактирования: " + command);
+                nearbyManager.sendMessage(endpointId, command);
+            } else {
+                Log.d("EDIT", "📭 Собеседника рядом нет — правка ждёт встречи");
+                OfflineOutbox очередь = new OfflineOutbox(this);
+                /* Новая правка отменяет прежнюю: очередь пускает по
+                   одной записи на ключ, иначе ушла бы устаревшая. */
+                очередь.remove("edit:" + messageId);
+                /* Даже если сама реплика ещё в очереди, правку шлём
+                   следом: в очереди лежит строка, какой она была при
+                   отправке, и собеседник получил бы прежний текст.
+                   Очередь уходит по порядку — сперва реплика, потом
+                   правка. */
+                очередь.add(endpointId, "edit:" + messageId, command);
             }
 
-            // Кнопки
-            dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE)
-                    .setTextColor(0xFF4ADE80);   // зелёный для "Сохранить"
-
-            dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEGATIVE)
-                    .setTextColor(0xFF94A3B8);
+            Toast.makeText(this, "Message edited", Toast.LENGTH_SHORT).show();
         });
-
-        dialog.show();
     }
 
     // ====================== ЛОКАЛЬНАЯ ОБРАБОТКА КОМАНД ======================

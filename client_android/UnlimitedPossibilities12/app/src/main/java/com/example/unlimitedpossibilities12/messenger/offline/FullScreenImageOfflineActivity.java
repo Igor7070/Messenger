@@ -33,9 +33,10 @@ public class FullScreenImageOfflineActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_fullscreen_image_offline);
 
-        ImageView imageView = findViewById(R.id.fullscreen_image);
-        com.google.android.material.floatingactionbutton.FloatingActionButton btnSave =
-                findViewById(R.id.btn_save);
+        com.github.chrisbanes.photoview.PhotoView imageView = findViewById(R.id.fullscreen_image);
+        ImageView btnSave = findViewById(R.id.btn_save);
+        ImageView btnShare = findViewById(R.id.share_image_button);
+        ImageView btnClose = findViewById(R.id.close_image_button);
 
         String uriString = getIntent().getStringExtra(EXTRA_IMAGE_URI);
         if (uriString != null) {
@@ -49,11 +50,33 @@ public class FullScreenImageOfflineActivity extends AppCompatActivity {
             return;
         }
 
-        // Клик по изображению — закрыть
-        imageView.setOnClickListener(v -> finish());
+        /* Закрывается, как в обычной переписке: крестиком слева сверху и
+           нажатием по самому снимку (щипок и двойное нажатие остаются за
+           PhotoView). Под просмотром верхняя строка тоже чёрная. */
+        btnClose.setOnClickListener(v -> finish());
+        imageView.setOnPhotoTapListener((вид, x, y) -> finish());
+        getWindow().setStatusBarColor(android.graphics.Color.BLACK);
 
-        // Кнопка сохранения
         btnSave.setOnClickListener(v -> saveImageToGallery());
+        btnShare.setOnClickListener(v -> поделиться(Uri.parse(uriString)));
+    }
+
+    /** Отдать снимок в другое приложение — как кнопка «поделиться» в обычной переписке. */
+    private void поделиться(Uri снимок) {
+        try {
+            Uri наружу = снимок;
+            if ("file".equals(снимок.getScheme()) && снимок.getPath() != null) {
+                наружу = androidx.core.content.FileProvider.getUriForFile(
+                        this, getPackageName() + ".fileprovider", new java.io.File(снимок.getPath()));
+            }
+            Intent куда = new Intent(Intent.ACTION_SEND);
+            куда.setType("image/*");
+            куда.putExtra(Intent.EXTRA_STREAM, наружу);
+            куда.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(куда, getString(R.string.image_viewer_share)));
+        } catch (Exception e) {
+            Toast.makeText(this, "Could not share the photo", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void saveImageToGallery() {

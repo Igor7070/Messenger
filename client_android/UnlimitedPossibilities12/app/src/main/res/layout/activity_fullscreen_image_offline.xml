@@ -1,30 +1,71 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!--
+    Просмотр снимка из офлайн-переписки.
+
+    Сделан по образцу обычной переписки: щипок и двойное нажатие приближают,
+    нажатие по снимку закрывает, слева сверху «закрыть», справа «поделиться»
+    и «сохранить». Прежде здесь был простой ImageView без приближения, а
+    единственной кнопкой была зелёная круглая «сохранить» в углу — чужого
+    цвета и не из этого языка.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#000000">
+    android:background="@android:color/black">
 
-    <ImageView
+    <com.github.chrisbanes.photoview.PhotoView
         android:id="@+id/fullscreen_image"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:scaleType="fitCenter"
-        android:adjustViewBounds="true"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent" />
+        android:contentDescription="@string/image_viewer_photo" />
 
-    <!-- Кнопка сохранения -->
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
+    <!-- Затемнение под кнопками, чтобы они читались на светлом снимке -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="96dp"
+        android:background="@drawable/bg_video_scrim_top" />
+
+    <ImageView
+        android:id="@+id/close_image_button"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_gravity="top|start"
+        android:layout_margin="8dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:clickable="true"
+        android:contentDescription="@string/image_viewer_close"
+        android:focusable="true"
+        android:padding="12dp"
+        android:src="@drawable/ic_close"
+        app:tint="#FFFFFF" />
+
+    <ImageView
+        android:id="@+id/share_image_button"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="60dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:clickable="true"
+        android:contentDescription="@string/image_viewer_share"
+        android:focusable="true"
+        android:padding="12dp"
+        android:src="@drawable/ic_share"
+        app:tint="#FFFFFF" />
+
+    <ImageView
         android:id="@+id/btn_save"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_gravity="top|end"
+        android:layout_margin="8dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:clickable="true"
+        android:contentDescription="@string/image_viewer_save"
+        android:focusable="true"
+        android:padding="12dp"
         android:src="@drawable/ic_download"
-        android:layout_margin="24dp"
-        android:contentDescription="Save image"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent" />
-
-</androidx.constraintlayout.widget.ConstraintLayout>
+        app:tint="#FFFFFF" />
+</FrameLayout>
