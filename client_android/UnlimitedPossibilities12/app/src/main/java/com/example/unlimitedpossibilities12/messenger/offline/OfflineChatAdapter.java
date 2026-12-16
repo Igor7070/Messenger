@@ -75,16 +75,6 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
         float плотность = строка.getResources().getDisplayMetrics().density;
         int сверху = Math.round((тотЖеСверху ? 1 : 5) * плотность);
         int снизу = Math.round((тотЖеСнизу ? 1 : 5) * плотность);
-        /* Снимку и файлу просвета нужно больше — столько же, сколько им
-           отводит обычная переписка. Там пузырь сидит в карточке со своими
-           полями, и полоса выделения обходит его с заметным зазором; у нас
-           пузырь — простая подложка, и полоса липла к самой фотографии. */
-        OfflineMessage эта = messages.get(место);
-        if (эта.isImage() || эта.isFile()) {
-            int просвет = Math.round(8 * плотность);
-            сверху = Math.max(сверху, просвет);
-            снизу = Math.max(снизу, просвет);
-        }
         if (строка.getPaddingTop() != сверху || строка.getPaddingBottom() != снизу) {
             строка.setPadding(строка.getPaddingLeft(), сверху, строка.getPaddingRight(), снизу);
         }
