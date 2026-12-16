@@ -349,6 +349,22 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
            переписке: там к их отступу прибавляется сорок точек. */
         подвинуть(holder.incomingBubble, Math.round((идёт ? 45 : 5) * плотность));
         полосаВыделения(holder.itemView, отмечена);
+        тонПузыря(holder.incomingBubble, !message.isMine() && отмечена);
+    }
+
+    /**
+     * Пузырь полученного темнее полосы выделения и смотрится в ней дырой —
+     * пока выбран, поднимаем и его тон. Так же сделано в обычной переписке.
+     */
+    private static void тонПузыря(View пузырь, boolean поднять) {
+        if (пузырь == null || пузырь.getBackground() == null) return;
+        android.graphics.drawable.Drawable фон = пузырь.getBackground().mutate();
+        if (поднять) {
+            фон.setTint(0xFF24344F);
+        } else {
+            фон.setTintList(null);
+        }
+        пузырь.setBackground(фон);
     }
 
     /**
