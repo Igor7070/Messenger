@@ -1332,7 +1332,7 @@ public class OfflineChatActivity extends AppCompatActivity
         обёртка.setPadding(отступ, отступ / 2, отступ, 0);
         обёртка.addView(уОбоих);
         final java.util.List<OfflineMessage> список = new java.util.ArrayList<>(что);
-        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this, R.style.AlertDialog_UP12)
                 .setTitle(список.size() > 1 ? "Delete messages" : "Delete message")
                 .setMessage(список.size() > 1
                         ? "Are you sure you want to delete " + список.size() + " messages?"
@@ -1402,7 +1402,7 @@ public class OfflineChatActivity extends AppCompatActivity
         input.setHintTextColor(0xFF94A3B8);
         input.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF334155));
 
-        androidx.appcompat.app.AlertDialog dialog = new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+        androidx.appcompat.app.AlertDialog dialog = new com.google.android.material.dialog.MaterialAlertDialogBuilder(this, R.style.AlertDialog_UP12)
                 .setTitle("Edit message")
                 .setView(input)
                 .setPositiveButton("Save", (dialogInterface, which) -> {

@@ -326,14 +326,14 @@ public class OfflineModeActivity extends AppCompatActivity {
 
     /** Долгое нажатие на недавний чат: убрать из списка или удалить вместе с историей. */
     private void showRecentChatMenu(OfflineRecentChats.RecentChat chat) {
-        new androidx.appcompat.app.AlertDialog.Builder(this)
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this, R.style.AlertDialog_UP12)
                 .setTitle(chat.name)
                 .setItems(new String[]{"Remove from recent", "Delete chat and history"}, (d, which) -> {
                     if (which == 0) {
                         recentChats.removeRecentChat(chat.endpointId);
                         Toast.makeText(this, "Removed from recent", Toast.LENGTH_SHORT).show();
                     } else {
-                        new androidx.appcompat.app.AlertDialog.Builder(this)
+                        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this, R.style.AlertDialog_UP12)
                                 .setTitle("Delete chat with " + chat.name + "?")
                                 .setMessage("All messages of this offline chat will be deleted from this phone.")
                                 .setPositiveButton("Delete", (d2, w2) -> {

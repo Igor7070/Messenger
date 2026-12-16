@@ -314,6 +314,17 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
         });
     }
 
+    /**
+     * Долгое нажатие по волне уже начало выбор.
+     *
+     * Держим на уровне ленты, а не рядом с привязкой строки: начав выбор,
+     * лента перерисовывает видимые строки, привязка делается заново, и
+     * отметка «нажатие ушло в выбор» на ней терялась — отпускание пальца
+     * считалось обычным касанием и тут же снимало только что поставленную
+     * отметку.
+     */
+    private boolean волнаВзялаДолгим;
+
     /** Идёт ли выбор — чтобы и нажатия внутри пузыря вели себя смирно. */
     private boolean выборИдёт() { return выбор != null && выбор.идёт(); }
 
@@ -510,7 +521,45 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
             durationTv.setText("0:00");
         }
 
+        /* Голосовое в обычной переписке выбору не мешает: пока идёт выбор,
+           волна и кнопка не играют, а ставят и снимают отметку, а долгое
+           нажатие по волне выбор начинает. Здесь волна забирала нажатие
+           себе — вместо выбора запись перематывалась. */
+        final int местоРеплики = holder.getAdapterPosition();
+        final android.view.GestureDetector долгое = new android.view.GestureDetector(
+                holder.itemView.getContext(),
+                new android.view.GestureDetector.SimpleOnGestureListener() {
+                    @Override
+                    public void onLongPress(android.view.MotionEvent е) {
+                        if (message.isSystemMessage()) return;
+                        волнаВзялаДолгим = true;
+                        if (выбор != null) выбор.начать(message);
+                        else if (longClickListener != null) {
+                            longClickListener.onMessageLongClick(message, местоРеплики);
+                        }
+                    }
+                });
+        seekBar.setOnTouchListener((в, событие) -> {
+            int что = событие.getAction();
+            if (что == android.view.MotionEvent.ACTION_DOWN) волнаВзялаДолгим = false;
+            if (выборИдёт() && !волнаВзялаДолгим) {
+                if (что == android.view.MotionEvent.ACTION_UP) выбор.переключить(message);
+                return true;        // пока идёт выбор, запись не перематываем
+            }
+            долгое.onTouchEvent(событие);
+            if (волнаВзялаДолгим) {
+                в.setPressed(false);
+                if (что == android.view.MotionEvent.ACTION_UP
+                        || что == android.view.MotionEvent.ACTION_CANCEL) {
+                    волнаВзялаДолгим = false;
+                }
+                return true;        // нажатие ушло в выбор, волне его не отдаём
+            }
+            return false;
+        });
+
         playButton.setOnClickListener(v -> {
+            if (выборИдёт()) { выбор.переключить(message); return; }
             if (mediaPlayer != null && currentlyPlayingUri != null &&
                     currentlyPlayingUri.equals(message.getFileUri())) {
 
