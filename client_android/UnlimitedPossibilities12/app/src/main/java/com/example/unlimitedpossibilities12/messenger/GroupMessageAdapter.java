@@ -977,9 +977,11 @@ public class GroupMessageAdapter extends RecyclerView.Adapter<GroupMessageAdapte
                                 .setBottomRightCorner(CornerFamily.ROUNDED, 16f * density)
                                 .build()
                 );
-                // У чужого сообщения сверху стоит имя — тогда углу снимка
-                // скругление не мешает; без имени снимок сам упирается в угол.
-                PhotoBubble.matchBubbleCorner(imagePreview, PhotoBubble.SQUARE_NONE);
+                /* Над первым сообщением череды стоит имя — тогда снимок лежит
+                   не у края пузыря, и верх у него тоже прямой. Без имени
+                   снимок упирается в край, и верх скруглён по пузырю. */
+                PhotoBubble.matchBubbleCorner(imagePreview,
+                        firstInSeries(position) ? PhotoBubble.SQUARE_TOP : PhotoBubble.SQUARE_NONE);
                 /* Имя — над первым сообщением серии, аватар — у последнего:
                    так в телеграме, кружок стоит у подошвы всей череды. */
                 avatarImageView.setVisibility(lastInSeries(position) ? View.VISIBLE : View.INVISIBLE);
@@ -1865,6 +1867,16 @@ public class GroupMessageAdapter extends RecyclerView.Adapter<GroupMessageAdapte
             boolean keepTop = senderNameTextView != null
                     && senderNameTextView.getVisibility() == View.VISIBLE;
             PhotoBubble.flushToEdges(column, hasPhoto, keepTop, base, senderNameTextView, contentTextView, translatedContentTextView, transcribedContentTextView);
+            /* Имя лежало прямо на снимке — буквы касались края фотографии.
+               Отодвигаем снимок от имени на малый просвет. */
+            if (senderNameTextView != null) {
+                int просвет = hasPhoto && keepTop ? Math.round(6 * density) : 0;
+                if (senderNameTextView.getPaddingBottom() != просвет) {
+                    senderNameTextView.setPadding(senderNameTextView.getPaddingLeft(),
+                            senderNameTextView.getPaddingTop(),
+                            senderNameTextView.getPaddingRight(), просвет);
+                }
+            }
             if (hasMedia || last == null) {
                 // Здесь хвост не нужен — подвал встанет под содержимым
                 if (last != null) last.setText(BubbleFooter.stripTail(last.getText()));

@@ -32,6 +32,8 @@ public final class PhotoBubble {
     public static final int SQUARE_TOP_RIGHT = 2;
     public static final int SQUARE_BOTTOM_LEFT = 3;
     public static final int SQUARE_BOTTOM_RIGHT = 4;
+    /** Оба верхних угла прямые: над снимком в пузыре что-то есть (имя в группе). */
+    public static final int SQUARE_TOP = 5;
 
     private PhotoBubble() {
     }
@@ -231,6 +233,10 @@ public final class PhotoBubble {
      * с одной стороны снимок переходил в пузырь прямым углом, а с другой
      * из-под скругления выглядывал клин цвета пузыря (у своих слева снизу,
      * у чужих справа снизу). Теперь низ снимка прямой всегда.
+     *
+     * Верх скруглён, когда снимок и вправду лежит у края пузыря. В группе над
+     * чужим снимком стоит имя отправителя — там просят SQUARE_TOP, и верх тоже
+     * прямой: скругление посреди пузыря выглядело бы так же случайно.
      */
     public static void matchBubbleCorner(ImageView view, int square) {
         if (!(view instanceof com.google.android.material.imageview.ShapeableImageView)) return;
@@ -242,9 +248,9 @@ public final class PhotoBubble {
         com.google.android.material.shape.ShapeAppearanceModel shape =
                 new com.google.android.material.shape.ShapeAppearanceModel().toBuilder()
                         .setTopLeftCorner(com.google.android.material.shape.CornerFamily.ROUNDED,
-                                square == SQUARE_TOP_LEFT ? 0f : radius)
+                                square == SQUARE_TOP_LEFT || square == SQUARE_TOP ? 0f : radius)
                         .setTopRightCorner(com.google.android.material.shape.CornerFamily.ROUNDED,
-                                square == SQUARE_TOP_RIGHT ? 0f : radius)
+                                square == SQUARE_TOP_RIGHT || square == SQUARE_TOP ? 0f : radius)
                         /* Низ снимка — всегда прямой: там не край пузыря,
                            а переход к подписи и времени. */
                         .setBottomLeftCorner(com.google.android.material.shape.CornerFamily.ROUNDED, 0f)
