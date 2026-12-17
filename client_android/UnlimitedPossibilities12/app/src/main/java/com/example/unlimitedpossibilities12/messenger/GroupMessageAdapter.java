@@ -950,8 +950,9 @@ public class GroupMessageAdapter extends RecyclerView.Adapter<GroupMessageAdapte
                                 .setBottomLeftCorner(CornerFamily.ROUNDED, 16f * density)
                                 .build()
                 );
-                PhotoBubble.matchBubbleCorner(imagePreview,
-                        уголСвоего ? PhotoBubble.SQUARE_BOTTOM_RIGHT : PhotoBubble.SQUARE_NONE);
+                /* Снимок лежит у верха пузыря, а срезан у пузыря нижний угол —
+                   повторять там нечего: низ снимка прямой, верх скруглён. */
+                PhotoBubble.matchBubbleCorner(imagePreview, PhotoBubble.SQUARE_NONE);
                 avatarImageView.setVisibility(View.GONE);
                 avatarPlaceholder.setVisibility(View.GONE);
                 senderNameTextView.setVisibility(View.GONE);
@@ -978,8 +979,7 @@ public class GroupMessageAdapter extends RecyclerView.Adapter<GroupMessageAdapte
                 );
                 // У чужого сообщения сверху стоит имя — тогда углу снимка
                 // скругление не мешает; без имени снимок сам упирается в угол.
-                PhotoBubble.matchBubbleCorner(imagePreview,
-                        уголЧужого ? PhotoBubble.SQUARE_BOTTOM_LEFT : PhotoBubble.SQUARE_NONE);
+                PhotoBubble.matchBubbleCorner(imagePreview, PhotoBubble.SQUARE_NONE);
                 /* Имя — над первым сообщением серии, аватар — у последнего:
                    так в телеграме, кружок стоит у подошвы всей череды. */
                 avatarImageView.setVisibility(lastInSeries(position) ? View.VISIBLE : View.INVISIBLE);

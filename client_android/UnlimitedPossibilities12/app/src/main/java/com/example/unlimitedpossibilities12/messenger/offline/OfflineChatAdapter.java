@@ -223,7 +223,7 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
                 setupAudioHolder(holder, message, true);
                 holder.outgoingTime.setText(time);
             } else if (message.isImage() && message.getFileUri() != null) {
-                setupImageHolder(holder, message, true, последняяВЧереде(position));
+                setupImageHolder(holder, message, true);
                 holder.outgoingTime.setText(time);
             } else if (message.isFile() && message.getFileUri() != null) {
                 setupFileHolder(holder, message, true);
@@ -244,7 +244,7 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
                 setupAudioHolder(holder, message, false);
                 holder.incomingTime.setText(time);
             } else if (message.isImage() && message.getFileUri() != null) {
-                setupImageHolder(holder, message, false, последняяВЧереде(position));
+                setupImageHolder(holder, message, false);
                 holder.incomingTime.setText(time);
             } else if (message.isFile() && message.getFileUri() != null) {
                 setupFileHolder(holder, message, false);
@@ -715,14 +715,13 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
     /**
      * Карточка снимка — как в обычной переписке.
      *
-     * Ширина у всех снимков одна, высота по пропорциям (PhotoBubble), углы
-     * повторяют пузырь, поля пузыря под снимком снимаются, чтобы не
-     * выходила рамка. Прежде здесь стоял квадрат 220dp с обрезкой по
+     * Ширина у всех снимков одна, высота по пропорциям (PhotoBubble), верх
+     * скруглён по пузырю, низ прямой, поля пузыря под снимком снимаются,
+     * чтобы не выходила рамка. Прежде здесь стоял квадрат 220dp с обрезкой по
      * центру: от вертикальной фотографии оставалась середина, а вокруг
      * шла полоса пузыря.
      */
-    private void setupImageHolder(ViewHolder holder, OfflineMessage message,
-                                  boolean isMine, boolean последняя) {
+    private void setupImageHolder(ViewHolder holder, OfflineMessage message, boolean isMine) {
         ImageView imageView = isMine ? holder.outgoingImage : holder.incomingImage;
         imageView.setVisibility(View.VISIBLE);
         imageView.setBackground(null);
@@ -730,8 +729,9 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
         /* Размер задаём до загрузки, по заголовку файла: иначе строка берёт
            его уже на экране, и лента при прокрутке через снимки дёргается. */
         final int[] размерПоказа = PhotoBubble.sizeFor(imageView, message.getFileUri());
-        PhotoBubble.matchBubbleCorner(imageView, !последняя ? PhotoBubble.SQUARE_NONE
-                : (isMine ? PhotoBubble.SQUARE_BOTTOM_RIGHT : PhotoBubble.SQUARE_BOTTOM_LEFT));
+        /* Снимок лежит у верха пузыря, а срезан у пузыря нижний угол —
+           повторять там нечего: низ снимка прямой, верх скруглён. */
+        PhotoBubble.matchBubbleCorner(imageView, PhotoBubble.SQUARE_NONE);
 
         final TextView нечемПоказать = isMine ? holder.outgoingUnavailable : holder.incomingUnavailable;
         if (нечемПоказать != null) нечемПоказать.setVisibility(View.GONE);

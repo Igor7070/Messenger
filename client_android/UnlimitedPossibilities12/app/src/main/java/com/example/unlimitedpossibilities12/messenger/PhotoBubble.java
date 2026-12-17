@@ -222,9 +222,15 @@ public final class PhotoBubble {
     }
 
     /**
-     * Угол пузыря и угол снимка должны совпадать. Пузырь у первого
-     * сообщения в череде срезан с той стороны, откуда он «растёт»:
-     * у своих — сверху справа, у чужих — сверху слева.
+     * Угол пузыря и угол снимка должны совпадать — но только сверху: снимок
+     * лежит у верхнего края, а под ним остаётся подпись и время, так что
+     * низ снимка приходится на середину пузыря.
+     *
+     * Прежде снимку задавали скругление по всем углам, кроме того, который
+     * срезан у пузыря, — а срезан у пузыря как раз нижний. Выходило криво:
+     * с одной стороны снимок переходил в пузырь прямым углом, а с другой
+     * из-под скругления выглядывал клин цвета пузыря (у своих слева снизу,
+     * у чужих справа снизу). Теперь низ снимка прямой всегда.
      */
     public static void matchBubbleCorner(ImageView view, int square) {
         if (!(view instanceof com.google.android.material.imageview.ShapeableImageView)) return;
@@ -239,10 +245,10 @@ public final class PhotoBubble {
                                 square == SQUARE_TOP_LEFT ? 0f : radius)
                         .setTopRightCorner(com.google.android.material.shape.CornerFamily.ROUNDED,
                                 square == SQUARE_TOP_RIGHT ? 0f : radius)
-                        .setBottomLeftCorner(com.google.android.material.shape.CornerFamily.ROUNDED,
-                                square == SQUARE_BOTTOM_LEFT ? 0f : radius)
-                        .setBottomRightCorner(com.google.android.material.shape.CornerFamily.ROUNDED,
-                                square == SQUARE_BOTTOM_RIGHT ? 0f : radius)
+                        /* Низ снимка — всегда прямой: там не край пузыря,
+                           а переход к подписи и времени. */
+                        .setBottomLeftCorner(com.google.android.material.shape.CornerFamily.ROUNDED, 0f)
+                        .setBottomRightCorner(com.google.android.material.shape.CornerFamily.ROUNDED, 0f)
                         .build();
         ((com.google.android.material.imageview.ShapeableImageView) view).setShapeAppearanceModel(shape);
     }

@@ -1053,7 +1053,9 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.MessageV
                             .setBottomLeftCorner(CornerFamily.ROUNDED, 12f * density)
                             .build();
                     messageContainer.setShapeAppearanceModel(shapeModel);
-                    PhotoBubble.matchBubbleCorner(imagePreview, PhotoBubble.SQUARE_BOTTOM_RIGHT);
+                    /* Снимок лежит у верха пузыря, а срезан у пузыря нижний угол —
+                       повторять там нечего: низ снимка прямой, верх скруглён. */
+                    PhotoBubble.matchBubbleCorner(imagePreview, PhotoBubble.SQUARE_NONE);
                     Log.d(TAG, "Sent message with square top-right corner at position " + position + ": set top-right=0dp, others=16dp");
                 } else {
                     // Скругленные углы для последующих сообщений в серии
@@ -1104,7 +1106,7 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.MessageV
                             .setBottomRightCorner(CornerFamily.ROUNDED, 12f * density)
                             .build();
                     messageContainer.setShapeAppearanceModel(shapeModel);
-                    PhotoBubble.matchBubbleCorner(imagePreview, PhotoBubble.SQUARE_BOTTOM_LEFT);
+                    PhotoBubble.matchBubbleCorner(imagePreview, PhotoBubble.SQUARE_NONE);
                     Log.d(TAG, "Received message with avatar at position " + position + ": set top-left=0dp, others=16dp, marginStart=" + marginStart);
                 } else {
                     // Скругленные углы

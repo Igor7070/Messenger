@@ -770,7 +770,9 @@ public class SecretMessageAdapter extends RecyclerView.Adapter<SecretMessageAdap
                             .setBottomLeftCorner(CornerFamily.ROUNDED, 12f * density)
                             .build();
                     messageContainer.setShapeAppearanceModel(shapeModel);
-                    PhotoBubble.matchBubbleCorner(imagePreview, PhotoBubble.SQUARE_BOTTOM_RIGHT);
+                    /* Снимок лежит у верха пузыря, а срезан у пузыря нижний угол —
+                       повторять там нечего: низ снимка прямой, верх скруглён. */
+                    PhotoBubble.matchBubbleCorner(imagePreview, PhotoBubble.SQUARE_NONE);
                 } else {
                     ShapeAppearanceModel shapeModel = new ShapeAppearanceModel()
                             .toBuilder()
@@ -814,7 +816,7 @@ public class SecretMessageAdapter extends RecyclerView.Adapter<SecretMessageAdap
                             .setBottomRightCorner(CornerFamily.ROUNDED, 12f * density)
                             .build();
                     messageContainer.setShapeAppearanceModel(shapeModel);
-                    PhotoBubble.matchBubbleCorner(imagePreview, PhotoBubble.SQUARE_BOTTOM_LEFT);
+                    PhotoBubble.matchBubbleCorner(imagePreview, PhotoBubble.SQUARE_NONE);
                 } else {
                     params.startToEnd = R.id.avatar_placeholder;
                     avatarImageView.setVisibility(View.GONE);
