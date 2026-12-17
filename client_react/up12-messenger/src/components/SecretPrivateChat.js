@@ -3,6 +3,7 @@ import AudioWaveform from './AudioWaveform';
 import { nameOf } from '../api/names';
 import { findPartner, partnerNameFromChat } from '../api/participants';
 import { isReadFlag, isDeliveredFlag } from '../api/messageFlags';
+import { pageHidden } from '../desktopNotifications';
 import { stompAuthHeaders } from '../authToken';
 import { computeSafetyNumber } from './SafetyNumber';
 import SecretTranslationDialog from '../localTranslation/SecretTranslationDialog';
@@ -1391,16 +1392,22 @@ const SecretPrivateChat = () => {
    * у собеседника так и висела одна галочка, пока страницу не обновят.
    * Теперь проверка живёт, пока есть непрочитанное, и сама умолкает,
    * когда непрочитанного не осталось. Заодно отмечаем сразу, как только
-   * вкладку снова открыли. */
+   * вкладку снова открыли.
+   *
+   * Отмечаем только когда на переписку и правда смотрят. Открытая вкладка
+   * сама по себе ничего не значит: она может висеть на чате всю ночь, пока
+   * человек работает в другом окне, — а собеседник видел две галочки и
+   * думал, что его прочитали и не ответили. */
   useEffect(() => {
     const отметить = () => {
+      if (pageHidden()) return; // вкладка не на виду — читать некому
       if (client && client.connected && messages.length > 0 &&
           messages.some((msg) => !isReadFlag(msg) && msg.sender && msg.sender.id !== userId)) {
         markAllMessagesAsRead(messages);
       }
     };
     const interval = setInterval(отметить, 1000);
-    const приОткрытии = () => { if (document.visibilityState === 'visible') отметить(); };
+    const приОткрытии = () => отметить(); // вернулись к вкладке — галочки уходят сразу
     document.addEventListener('visibilitychange', приОткрытии);
     window.addEventListener('focus', приОткрытии);
 
