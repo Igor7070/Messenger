@@ -4,7 +4,7 @@ import { stompAuthHeaders } from '../authToken';
 import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
 import { toast } from 'react-toastify';
-import { notify, pageHidden } from '../desktopNotifications';
+import { notify, pageHidden, pushActive } from '../desktopNotifications';
 import { useNavigate } from 'react-router-dom';
 import { useUserInteraction } from './UserInteractionContext';
 
@@ -142,10 +142,10 @@ export const PrivateMessageNotificationProvider = ({ children }) => {
            * В браузере вкладка может висеть на переписке сутки, пока человек
            * работает в другом окне, и сообщение проходило совсем молча: сама
            * страница молчала по этому правилу, а фоновый работник — потому
-           * что вкладка есть. Теперь в таком случае уведомление показываем;
-           * если на переписку и правда смотрят, его придержит сам notify.
+           * что вкладка есть. Теперь в таком случае уведомление показывает
+           * работник, а здесь — только если push не включились вовсе.
            */
-          if (chatId && inThisChat && !repeat && pageHidden()) {
+          if (chatId && inThisChat && !repeat && !pushActive() && pageHidden()) {
             const отправитель = notification.match(/from: (\w+)/);
             notify(отправитель ? отправитель[1] : 'Messenger UP12', {
               body: isSecret || !wantText ? (isSecret ? 'New secret message' : 'New message') : messageTextOf(notification),
@@ -167,14 +167,17 @@ export const PrivateMessageNotificationProvider = ({ children }) => {
               console.log('Audio not played: userInteractedRef.current =', userInteractedRef.current, 'messageAudioRef =', messageAudioRef?.current);
             }
 
-            // Вкладка может быть не на виду — тогда показываем уведомление системы.
-            // Текст сообщения в нём не приводим: достаточно имени отправителя.
-            const fromMatch = notification.match(/from: (\w+)/);
-            notify(fromMatch ? fromMatch[1] : 'Messenger UP12', {
-              body: isSecret || !wantText ? (isSecret ? 'New secret message' : 'New message') : messageTextOf(notification),
-              tag: `chat-${chatId}`,
-              onClick: () => navigateRef.current(`/${chatRoute}/${chatId}`),
-            });
+            // Вкладка может быть не на виду — тогда нужно уведомление системы.
+            // Когда работают push, его показывает фоновый работник: он получает
+            // то же событие и виден даже без вкладки. Здесь — запасной путь.
+            if (!pushActive()) {
+              const fromMatch = notification.match(/from: (\w+)/);
+              notify(fromMatch ? fromMatch[1] : 'Messenger UP12', {
+                body: isSecret || !wantText ? (isSecret ? 'New secret message' : 'New message') : messageTextOf(notification),
+                tag: `chat-${chatId}`,
+                onClick: () => navigateRef.current(`/${chatRoute}/${chatId}`),
+              });
+            }
 
             setUnreadChats((prev) => {
               if (prev.has(chatId)) return prev;

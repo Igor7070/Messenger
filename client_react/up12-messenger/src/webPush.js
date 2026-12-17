@@ -13,6 +13,7 @@
 
 import { initializeApp, getApps } from 'firebase/app';
 import { getMessaging, getToken, deleteToken, isSupported } from 'firebase/messaging';
+import { setPushActive } from './desktopNotifications';
 
 const НАСТРОЙКИ = {
   apiKey: 'AIzaSyDYllD9QzF1J8tAtBZXiUhoY4wQFzrrmag',
@@ -84,6 +85,8 @@ export const enableWebPush = async (userId) => {
       }),
     });
     запомнить(токен);
+    // Дальше об уведомлениях говорит фоновый работник, страница молчит
+    setPushActive(true);
     return токен;
   } catch (ошибка) {
     console.warn('Push в браузере не включились:', ошибка);
@@ -100,6 +103,7 @@ export const enableWebPush = async (userId) => {
  * уведомления: токен привязан к браузеру, а не к имени.
  */
 export const disableWebPush = async () => {
+  setPushActive(false);
   const токен = запомненныйТокен();
   запомнить(null);
   if (!токен) return;

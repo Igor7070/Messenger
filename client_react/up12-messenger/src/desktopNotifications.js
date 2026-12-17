@@ -13,6 +13,15 @@ const ICON = `${process.env.PUBLIC_URL || ''}/logo192.png`;
 /** Вкладка не на переднем плане — пользователь событие не увидит. */
 export const pageHidden = () => document.visibilityState !== 'visible' || !document.hasFocus();
 
+/*
+ * Push в этом браузере включились — значит о сообщениях говорит фоновый
+ * работник, а не мы: он получает то же событие и виден даже без вкладки.
+ * Иначе на одно сообщение всплывало бы два одинаковых окошка.
+ */
+let пушРаботает = false;
+export const setPushActive = (включены) => { пушРаботает = включены; };
+export const pushActive = () => пушРаботает;
+
 export const canNotify = () => typeof Notification !== 'undefined';
 
 /**
