@@ -155,6 +155,7 @@ public class OfflineChatActivity extends AppCompatActivity
         );
         chatRecyclerView.setAdapter(chatAdapter);
         завестиВыбор();
+        завестиКружокВниз();
 
         // 6. Теперь можно загружать историю (после создания адаптера!)
         подтянутьПрежнююИсторию();
@@ -507,7 +508,7 @@ public class OfflineChatActivity extends AppCompatActivity
 
             messages.add(msg);
             показатьНовое();
-            chatRecyclerView.scrollToPosition(messages.size() - 1);
+            увестиВниз(true);
 
             chatStorage.saveMessage(endpointId, msg);
 
@@ -608,7 +609,7 @@ public class OfflineChatActivity extends AppCompatActivity
             OfflineMessage captionMsg = new OfflineMessage(caption, true);
             messages.add(captionMsg);
             показатьНовое();
-            chatRecyclerView.scrollToPosition(messages.size() - 1);
+            увестиВниз(true);
             chatStorage.saveMessage(endpointId, captionMsg);
 
             prepareOutgoingText(caption, prepared -> {
@@ -625,7 +626,7 @@ public class OfflineChatActivity extends AppCompatActivity
         // 3. Добавляем файл в свой чат
         messages.add(fileMsg);
         показатьНовое();
-        chatRecyclerView.scrollToPosition(messages.size() - 1);
+        увестиВниз(true);
         chatStorage.saveMessage(endpointId, fileMsg);
 
         Toast.makeText(this, "Sending: " + originalFileName, Toast.LENGTH_SHORT).show();
@@ -710,7 +711,7 @@ public class OfflineChatActivity extends AppCompatActivity
             messages.clear();
             messages.addAll(вХранилище);
             chatAdapter.notifyDataSetChanged();
-            chatRecyclerView.scrollToPosition(messages.size() - 1);
+            увестиВниз(false);
         });
     }
 
@@ -742,6 +743,87 @@ public class OfflineChatActivity extends AppCompatActivity
     private void показатьНовое() {
         chatAdapter.notifyItemInserted(messages.size() - 1);
         if (messages.size() >= 2) chatAdapter.notifyItemChanged(messages.size() - 2);
+    }
+
+    /* ───── Кружок «к последнему сообщению» ───── */
+
+    private View кружокВниз;
+    private android.widget.TextView счётНовых;
+    private int новыхСообщений = 0;
+
+    /** Лента у самого конца? */
+    private boolean лентаВнизу() {
+        return chatRecyclerView == null || !chatRecyclerView.canScrollVertically(1);
+    }
+
+    /**
+     * Своё сообщение всегда уводит ленту в конец, чужое — только если человек
+     * и так стоит внизу: он мог уйти вверх читать, и дёргать его незачем.
+     * Вместо прыжка на кружке загорается число.
+     */
+    private void увестиВниз(boolean своё) {
+        if (messages.isEmpty()) return;
+        if (своё || лентаВнизу()) chatRecyclerView.scrollToPosition(messages.size() - 1);
+    }
+
+    /** Завести кружок и слежение за прокруткой. */
+    private void завестиКружокВниз() {
+        кружокВниз = findViewById(R.id.scroll_down_box);
+        счётНовых = findViewById(R.id.scroll_down_count);
+        View стрелка = findViewById(R.id.scroll_down_button);
+        if (кружокВниз == null || стрелка == null) return;
+
+        стрелка.setOnClickListener(в -> {
+            обнулитьСчёт();
+            if (!messages.isEmpty()) chatRecyclerView.smoothScrollToPosition(messages.size() - 1);
+        });
+
+        chatRecyclerView.addOnScrollListener(
+                new androidx.recyclerview.widget.RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrolled(androidx.recyclerview.widget.RecyclerView список, int dx, int dy) {
+                обновитьКружок();
+                if (лентаВнизу()) обнулитьСчёт();
+            }
+        });
+
+        /* Пришло новое, пока мы выше конца, — считаем. Историю показывают
+           через notifyDataSetChanged, её сюда не заносит. */
+        chatAdapter.registerAdapterDataObserver(
+                new androidx.recyclerview.widget.RecyclerView.AdapterDataObserver() {
+            @Override
+            public void onItemRangeInserted(int откуда, int сколько) {
+                if (лентаВнизу()) return;
+                новыхСообщений += сколько;
+                обновитьКружок();
+            }
+
+            @Override
+            public void onChanged() {
+                обновитьКружок();
+            }
+        });
+        обновитьКружок();
+    }
+
+    private void обнулитьСчёт() {
+        новыхСообщений = 0;
+        обновитьКружок();
+    }
+
+    /** Показать или спрятать кружок и число на нём. */
+    private void обновитьКружок() {
+        if (кружокВниз == null) return;
+        boolean внизу = лентаВнизу();
+        кружокВниз.setVisibility(внизу ? View.GONE : View.VISIBLE);
+        if (счётНовых != null) {
+            if (новыхСообщений > 0 && !внизу) {
+                счётНовых.setText(новыхСообщений > 99 ? "99+" : String.valueOf(новыхСообщений));
+                счётНовых.setVisibility(View.VISIBLE);
+            } else {
+                счётНовых.setVisibility(View.GONE);
+            }
+        }
     }
 
     private void loadChatHistory() {
@@ -874,7 +956,7 @@ public class OfflineChatActivity extends AppCompatActivity
 
             messages.add(msg);
             показатьНовое();
-            chatRecyclerView.scrollToPosition(messages.size() - 1);
+            увестиВниз(false);
             chatStorage.saveMessage(endpointId, msg);
         });
     }
@@ -926,7 +1008,7 @@ public class OfflineChatActivity extends AppCompatActivity
 
             messages.add(msg);
             показатьНовое();
-            chatRecyclerView.scrollToPosition(messages.size() - 1);
+            увестиВниз(false);
 
             chatStorage.saveMessage(endpointId, msg);
 
