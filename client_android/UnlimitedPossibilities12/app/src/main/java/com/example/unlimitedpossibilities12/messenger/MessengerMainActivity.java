@@ -1250,10 +1250,24 @@ public class MessengerMainActivity extends AppCompatActivity {
         View content = getLayoutInflater().inflate(R.layout.popup_menu_chats, null);
         android.widget.PopupWindow popup = buildMenu(content);
 
-        boolean offlineOn = new com.example.unlimitedpossibilities12.messenger.offline.OfflinePreferences(this).isMeshEnabled();
+        /* Переключатель показывает не настройку, а положение дел: видны ли мы
+           соседям и держим ли с кем-то связь. Выключенный — уводит из эфира. */
+        boolean offlineOn = com.example.unlimitedpossibilities12.messenger.offline.NearbyManager.офлайнРаботает();
         com.google.android.material.switchmaterial.SwitchMaterial offlineSwitch =
                 content.findViewById(R.id.menu_offline_switch);
-        if (offlineSwitch != null) offlineSwitch.setChecked(offlineOn);
+        if (offlineSwitch != null) {
+            offlineSwitch.setChecked(offlineOn);
+            offlineSwitch.setOnClickListener(v -> {
+                popup.dismiss();
+                if (offlineOn) {
+                    new com.example.unlimitedpossibilities12.messenger.offline.NearbyManager(this)
+                            .завершитьЭфир();
+                    Toast.makeText(this, "Offline mode off", Toast.LENGTH_SHORT).show();
+                } else {
+                    openOfflineMode();
+                }
+            });
+        }
         ImageView offlineIcon = content.findViewById(R.id.menu_offline_icon);
         if (offlineIcon != null) offlineIcon.setColorFilter(offlineOn ? 0xFF67E8F9 : 0xFF94A3B8);
 

@@ -98,15 +98,15 @@
             android:textColor="#E2E8F0"
             android:textSize="14.5sp" />
 
-        <!-- Состояние режима. Включается на его экране, поэтому здесь
-             переключатель не перехватывает нажатие. -->
+        <!-- Положение дел: видны ли мы соседям и держим ли связь. Нажатие на
+             сам переключатель уводит из эфира, нажатие на строку открывает
+             экран режима. -->
         <com.google.android.material.switchmaterial.SwitchMaterial
             android:id="@+id/menu_offline_switch"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:clickable="false"
-            android:focusable="false"
-            android:duplicateParentState="true"
+            android:clickable="true"
+            android:focusable="true"
             app:thumbTint="#E2E8F0"
             app:trackTint="#475569"
             xmlns:app="http://schemas.android.com/apk/res-auto" />

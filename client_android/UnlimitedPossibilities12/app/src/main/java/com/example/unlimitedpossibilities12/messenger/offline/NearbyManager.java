@@ -196,6 +196,8 @@ public class NearbyManager {
 
     /** Нас попросили быть видимыми — держим это намерение, пока не отменят. */
     private volatile boolean хотимБытьВидимыми;
+    /** Поднят ли эфир: реклама и поиск. Общее на приложение — экранов много, радио одно. */
+    private static volatile boolean эфирПоднят;
     private int попытка;
     private final Handler повтор = new Handler(Looper.getMainLooper());
     private android.content.BroadcastReceiver сторожРадио;
@@ -211,6 +213,7 @@ public class NearbyManager {
      */
     public void startAdvertising() {
         хотимБытьВидимыми = true;
+        эфирПоднят = true;
         попытка = 0;
         следитьЗаБлютузом();
         объявить();
@@ -284,6 +287,7 @@ public class NearbyManager {
 
     public void stopAdvertising() {
         хотимБытьВидимыми = false;
+        эфирПоднят = false;
         повтор.removeCallbacksAndMessages(null);
         if (сторожРадио != null) {
             try {
@@ -296,6 +300,7 @@ public class NearbyManager {
     }
 
     public void startDiscovery() {
+        эфирПоднят = true;
         DiscoveryOptions options = new DiscoveryOptions.Builder()
                 .setStrategy(strategy())
                 .build();
@@ -307,6 +312,33 @@ public class NearbyManager {
 
     public void stopDiscovery() {
         connectionsClient.stopDiscovery();
+    }
+
+    /**
+     * Работает ли офлайн-режим прямо сейчас: видны ли мы, ищем ли, держим ли
+     * хоть одно соединение. Уйдя с экрана офлайна, человек остаётся на связи —
+     * поэтому одного «реклама выключена» мало.
+     */
+    public static boolean офлайнРаботает() {
+        return эфирПоднят || !activeConnections.isEmpty();
+    }
+
+    /**
+     * Уйти из эфира совсем: перестать быть видимым, перестать искать и
+     * отпустить всех, с кем уже соединены. Без последнего Nearby держит связь
+     * и дальше — собеседник видит нас в сети, хотя офлайн-режим выключен.
+     */
+    public void завершитьЭфир() {
+        stopAdvertising();
+        stopDiscovery();
+        connectionsClient.stopAllEndpoints();   // своего onDisconnected на это не приходит
+        for (String endpointId : new ArrayList<>(activeConnections)) {
+            if (mesh != null) mesh.onNeighborDisconnected(endpointId);
+        }
+        activeConnections.clear();
+        endpointNames.clear();
+        эфирПоднят = false;
+        Log.d(TAG, "Офлайн-режим выключен — эфир закрыт");
     }
 
     public void requestConnection(String endpointId) {
