@@ -15,6 +15,7 @@ import { useCallWebSocket } from '../context/CallWebSocketContext';
 import { usePrivateMessageNotification } from '../context/PrivateMessageNotificationContext';
 import { generateChatName } from './SecretPrivateChat';
 import AssistantIcon from './AssistantIcon';
+import { disableWebPush } from '../webPush';
 
 const UserProfile = ({ onClose = () => {} }) => {
     const { userId } = useParams();
@@ -406,6 +407,7 @@ const UserProfile = ({ onClose = () => {} }) => {
 
                 if (response.ok) {
                     console.log('User deleted successfully');
+                    disableWebPush();
                     localStorage.removeItem('userId');
         localStorage.removeItem('authToken');
                     localStorage.removeItem('username');

@@ -1,5 +1,6 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import { requestPermission } from '../desktopNotifications';
+import { enableWebPush } from '../webPush';
 
 const UserInteractionContext = createContext();
 
@@ -14,7 +15,12 @@ export const UserInteractionProvider = ({ children }) => {
         setUserInteracted(true);
         // Браузер разрешает спрашивать про уведомления только в ответ на действие
         // пользователя — этот обработчик как раз им и вызывается
-        requestPermission();
+        requestPermission().then(() => {
+            // Разрешили — тут же подписываем браузер на push: иначе уведомления
+            // появились бы только после следующего входа в аккаунт
+            const userId = localStorage.getItem('userId');
+            if (userId) enableWebPush(userId);
+        });
     };
 
     // Сохраняем состояние в localStorage при изменении

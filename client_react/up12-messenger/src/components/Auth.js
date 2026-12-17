@@ -7,6 +7,7 @@ import { generateAndSaveKeys } from '../api/keys';
 import { useUserStatusContext } from '../context/UserStatusContext';
 import { useCallWebSocket } from '../context/CallWebSocketContext';
 import { usePrivateMessageNotification } from '../context/PrivateMessageNotificationContext';
+import { enableWebPush } from '../webPush';
 import '../styles/Auth.css';
 
 /**
@@ -49,6 +50,10 @@ const Auth = () => {
     await generateAndSaveKeys(userId);
     initializeWebSocket(userId, user.username);
     sendOnlineStatus();
+    // Уведомления при закрытой вкладке: если разрешение уже дано, токен
+    // уйдёт на сервер сразу; если нет — спросим при первом действии (см.
+    // UserInteractionContext) и подпишемся тогда
+    enableWebPush(userId);
     navigate(destination, { replace: true });
   }, [destination, initializeWebSocket, navigate, sendOnlineStatus, setCallUserId, setNotificationUserId]);
 

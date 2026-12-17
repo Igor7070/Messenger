@@ -10,6 +10,7 @@ import VideoCall from './VideoCall';
 import VoiceCallWithTranslate from './VoiceCallWithTranslate';
 import GroupCallActivity from './GroupCallActivity';
 import { useCallWebSocket } from '../context/CallWebSocketContext';
+import { enableWebPush } from '../webPush';
 import '../styles/tokens.css';
 import '../styles/ChatShell.css';
 import '../styles/ShellPages.css';
@@ -59,6 +60,20 @@ const ChatShell = () => {
     setCallsOpen(false);
     setPeopleOpen(false);
   }, [activeCall]);
+
+  /*
+   * Уведомления при закрытой вкладке.
+   *
+   * Подписываемся не только после входа: токен Firebase живёт своей жизнью —
+   * меняется, когда чистят данные сайта или переустанавливают браузер, — а
+   * человек после этого может не входить заново месяцами. Поэтому сверяемся
+   * при каждом запуске с открытой сессией; сервер хранит токен по ключу, так
+   * что повторная отправка того же ничего не плодит.
+   */
+  useEffect(() => {
+    const userId = localStorage.getItem('userId');
+    if (userId) enableWebPush(userId);
+  }, []);
   // Новая группа заводится из окна людей: «New chat» ведёт туда же,
   // и строка «New group» стоит там первой — как в привычных мессенджерах.
   const [groupWanted, setGroupWanted] = useState(0);

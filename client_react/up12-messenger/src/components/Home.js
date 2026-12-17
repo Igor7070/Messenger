@@ -17,6 +17,7 @@ import { useAssistant } from '../context/AssistantContext';
 import AssistantChatWindow from '../components/AssistantChatWindow';
 import AssistantIcon from './AssistantIcon';
 import { format, isToday, parseISO } from 'date-fns';
+import { disableWebPush } from '../webPush';
 
 const Home = () => {
   const [chatName, setChatName] = useState('');
@@ -261,6 +262,7 @@ const Home = () => {
   };
 
   const logoutUser = () => {
+    disableWebPush();
     disconnectWebSocket();
     localStorage.removeItem('userId');
         localStorage.removeItem('authToken');

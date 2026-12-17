@@ -12,6 +12,7 @@ import { previewInvite } from '../api/chatMembers';
 import { useAssistant } from '../context/AssistantContext';
 import BUILD_STAMP from '../buildStamp';
 import '../styles/ChatList.css';
+import { disableWebPush } from '../webPush';
 
 const AVATAR_COLORS = ['#6366f1', '#0d9488', '#8b5cf6', '#0ea5e9', '#db2777', '#475569'];
 
@@ -270,6 +271,7 @@ const ChatList = ({ onOpenPeople = () => {}, onOpenCalls = () => {}, groupWanted
   const signOut = () => {
     setMenuOpen(false);
     if (!window.confirm('Sign out of this account?')) return;
+    disableWebPush();
     try {
       localStorage.removeItem('authToken');
       localStorage.removeItem('userId');

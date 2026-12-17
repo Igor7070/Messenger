@@ -32,6 +32,7 @@ import { getCachedPreview, loadPreview, shortLinkLabel } from '../utils/linkPrev
 import { isMissingAttachment, rememberMissingAttachment } from '../utils/missingAttachments';
 import { loadCachedMessages, cacheMessages } from '../utils/messageCache';
 import AttachmentCard from './AttachmentCard';
+import { disableWebPush } from '../webPush';
 
 const getChatName = async (chatId) => {
     const response = await fetch(`https://unlimitedpossibilities12.org/api/chats/${chatId}`);
@@ -1349,6 +1350,7 @@ const Messenger = () => {
     };
 
     const handleLogout = () => {
+        disableWebPush();
         disconnectWebSocket();
         localStorage.removeItem('userId');
         localStorage.removeItem('authToken');
