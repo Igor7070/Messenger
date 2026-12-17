@@ -11,7 +11,7 @@
 const ICON = `${process.env.PUBLIC_URL || ''}/logo192.png`;
 
 /** Вкладка не на переднем плане — пользователь событие не увидит. */
-const pageHidden = () => document.visibilityState !== 'visible' || !document.hasFocus();
+export const pageHidden = () => document.visibilityState !== 'visible' || !document.hasFocus();
 
 export const canNotify = () => typeof Notification !== 'undefined';
 

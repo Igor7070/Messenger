@@ -4,7 +4,7 @@ import { stompAuthHeaders } from '../authToken';
 import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
 import { toast } from 'react-toastify';
-import { notify } from '../desktopNotifications';
+import { notify, pageHidden } from '../desktopNotifications';
 import { useNavigate } from 'react-router-dom';
 import { useUserInteraction } from './UserInteractionContext';
 
@@ -133,6 +133,26 @@ export const PrivateMessageNotificationProvider = ({ children }) => {
           // Звук и текст — как решил хозяин браузера в настройках
           const wantSound = webSettings.notificationSound();
           const wantText = webSettings.notificationPreview();
+
+          /*
+           * Чат открыт, но человек в другом окне.
+           *
+           * Ниже стоит правило «не беспокоить, когда этот чат открыт» — для
+           * телефона верное: там открытый чат и значит, что на него смотрят.
+           * В браузере вкладка может висеть на переписке сутки, пока человек
+           * работает в другом окне, и сообщение проходило совсем молча: сама
+           * страница молчала по этому правилу, а фоновый работник — потому
+           * что вкладка есть. Теперь в таком случае уведомление показываем;
+           * если на переписку и правда смотрят, его придержит сам notify.
+           */
+          if (chatId && inThisChat && !repeat && pageHidden()) {
+            const отправитель = notification.match(/from: (\w+)/);
+            notify(отправитель ? отправитель[1] : 'Messenger UP12', {
+              body: isSecret || !wantText ? (isSecret ? 'New secret message' : 'New message') : messageTextOf(notification),
+              tag: `chat-${chatId}`,
+              onClick: () => navigateRef.current(`/${chatRoute}/${chatId}`),
+            });
+          }
 
           if (chatId && !inThisChat && !repeat) {
             if (wantSound && userInteractedRef.current && messageAudioRef.current) {
