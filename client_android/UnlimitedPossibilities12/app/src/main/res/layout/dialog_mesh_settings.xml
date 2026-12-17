@@ -51,7 +51,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
-        android:text="Beta. Messages reach people who are not in direct range by hopping through other phones that have this option on. Text is end-to-end encrypted — relays cannot read it.\n\nUses Bluetooth-only mode: calls, files and voice messages stay direct-only, and transfers are slower. Everyone in the chain needs this app version."
+        android:text="Beta. Messages reach people who are not in direct range by hopping through other phones that have this option on. Text is end-to-end encrypted — relays cannot read it.\n\nNo Wi-Fi Direct in this mode: on a shared Wi-Fi network relaying stays fast, but with no network at all it falls back to Bluetooth and gets slow. Calls, files and voice messages stay direct-only. Everyone in the chain needs this app version."
         android:textColor="#94A3B8"
         android:textSize="13sp" />
 
