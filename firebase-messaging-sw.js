@@ -62,8 +62,13 @@ async function показать(данные) {
 function куда(данные) {
   if (данные.roomId) return `${САЙТ}#/`; // звонок ведём на главную: там его подхватит живое соединение
   if (!данные.chatId) return САЙТ;
+  // У групп свой экран. Прежде сюда приходил только признак «секретная», и
+  // групповое сообщение вело в переписку вдвоём с номером группы — пустой
+  // экран вместо чата.
   const секретная = String(данные.secret) === 'true';
-  return `${САЙТ}#/${секретная ? 'secret-chat' : 'private-chat'}/${данные.chatId}`;
+  const групповая = String(данные.group) === 'true';
+  const экран = секретная ? 'secret-chat' : групповая ? 'chat' : 'private-chat';
+  return `${САЙТ}#/${экран}/${данные.chatId}`;
 }
 
 self.addEventListener('notificationclick', (event) => {
