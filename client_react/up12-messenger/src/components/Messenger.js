@@ -763,6 +763,31 @@ const Messenger = () => {
       reloadMemberCount();
     }, [reloadMemberCount]);
 
+    /*
+     * Снимок группы в шапке: одна осечка не должна прятать его насовсем.
+     *
+     * Картинку загружает браузер, и если в этот миг сети нет или сервер
+     * мигнул (а страница вполне может грузиться в свёрнутом окне — туда её
+     * приводит нажатие на уведомление), срабатывает onError и в шапке
+     * остаётся одна буква до следующего захода в чат. Пробуем снова, когда
+     * на вкладку посмотрели, и когда карточка группы перечитана.
+     */
+    useEffect(() => {
+      const снова = () => {
+        if (document.visibilityState === 'visible') setChatAvatarBroken(false);
+      };
+      document.addEventListener('visibilitychange', снова);
+      window.addEventListener('focus', снова);
+      return () => {
+        document.removeEventListener('visibilitychange', снова);
+        window.removeEventListener('focus', снова);
+      };
+    }, []);
+
+    useEffect(() => {
+      setChatAvatarBroken(false);
+    }, [chatInfo?.avatar]);
+
     // После правок в панели перечитываем карточку: имя и картинка в шапке
     // должны смениться сразу, а не после повторного захода в чат.
     const reloadChatInfo = () => {
