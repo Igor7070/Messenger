@@ -176,6 +176,10 @@ public class WebSocketMessageController {
             Long chatId = saved.getChat().getId();
             Long senderId = saved.getSender() != null ? saved.getSender().getId() : null;
             boolean secret = Boolean.TRUE.equals(saved.getChat().getIsSecret());
+            // Группа или переписка вдвоём — по тому же правилу, что в ChatController.
+            // Без этого признака клиент по нажатию открывал чат вдвоём с номером
+            // группы и показывал пустоту вместо переписки.
+            boolean group = !saved.getChat().isPrivate() && !secret;
             // В уведомлении человек подписан так, как сам себя назвал
             String senderName = saved.getSender() != null ? saved.getSender().getVisibleName() : "Messenger UP12";
 
@@ -183,6 +187,7 @@ public class WebSocketMessageController {
             data.put("chatId", String.valueOf(chatId));
             data.put("senderId", String.valueOf(senderId));
             data.put("secret", String.valueOf(secret));
+            data.put("group", String.valueOf(group));
 
             // Получатели: для чата на двоих — связь privateChats, для группы —
             // таблица участников. Раньше искали только по privateChats, и

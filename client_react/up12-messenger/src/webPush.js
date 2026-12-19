@@ -14,6 +14,7 @@
 import { initializeApp, getApps } from 'firebase/app';
 import { getMessaging, getToken, deleteToken, isSupported } from 'firebase/messaging';
 import { setPushActive } from './desktopNotifications';
+import { webSettings } from './api/webSettings';
 
 const НАСТРОЙКИ = {
   apiKey: 'AIzaSyDYllD9QzF1J8tAtBZXiUhoY4wQFzrrmag',
@@ -81,7 +82,10 @@ export const enableWebPush = async (userId) => {
         userId: String(userId),
         token: токен,
         platform: 'web',
-        showText: 'true',
+        // Показывать ли текст сообщения — решает хозяин браузера. Прежде
+        // здесь всегда стояло «да», и выключенная настройка работала только
+        // внутри страницы, а в push текст приходил всё равно.
+        showText: String(webSettings.notificationPreview()),
       }),
     });
     запомнить(токен);

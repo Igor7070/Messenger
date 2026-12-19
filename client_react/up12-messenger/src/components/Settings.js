@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { webSettings, setWebSetting } from '../api/webSettings';
+import { enableWebPush } from '../webPush';
 import '../styles/Settings.css';
 
 /**
@@ -33,6 +34,10 @@ const Settings = () => {
       change: (on) => {
         setPreview(on);
         setWebSetting('notificationPreview', on);
+        // Уведомление при закрытой вкладке рисует фоновый работник по тому,
+        // что сервер помнит об этом браузере, — значит новую настройку надо
+        // отправить сразу, а не ждать следующего запуска.
+        enableWebPush(localStorage.getItem('userId'));
       },
     },
   ];

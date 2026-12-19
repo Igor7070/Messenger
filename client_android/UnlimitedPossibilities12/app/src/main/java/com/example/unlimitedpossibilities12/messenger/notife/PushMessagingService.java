@@ -97,12 +97,18 @@ public class PushMessagingService extends FirebaseMessagingService {
         // отметился прочитанным; уведомление показываем сами.
         long chatId = parseLong(data.get("chatId"), -1);
         boolean secret = "true".equals(data.get("secret"));
+        // Группа — свой экран. Без этого признака нажатие на уведомление
+        // открывало переписку вдвоём с номером группы: пустота вместо чата.
+        boolean group = "true".equals(data.get("group"));
         String title = data.get("title");
         String body = data.get("body");
 
         // Живо постоянное соединение — уведомление показывает CallService,
-        // push тогда служит только «будильником»
-        if (CallService.isSocketDelivering()) {
+        // push тогда служит только «будильником». Но к группам это не
+        // относится: служебные уведомления сервер шлёт только по переписке
+        // вдвоём, и групповое сообщение при живом соединении не показывал
+        // никто — ни сокет, ни мы. От повтора бережёт markNotified ниже.
+        if (!group && CallService.isSocketDelivering()) {
             Log.d(TAG, "Соединение живо — уведомление показывает CallService");
             return;
         }
@@ -121,7 +127,7 @@ public class PushMessagingService extends FirebaseMessagingService {
         // настройку могли переключить только что, а токен уйти чуть позже.
         boolean showText = !secret
                 && com.example.unlimitedpossibilities12.messenger.AppSettings.notificationPreview(this);
-        showNotification(chatId, secret,
+        showNotification(chatId, secret, group,
                 title != null ? title : "Messenger UP12",
                 showText && body != null ? body : (secret ? "New secret message" : "New message"));
     }
@@ -131,7 +137,8 @@ public class PushMessagingService extends FirebaseMessagingService {
         try {
             android.app.Activity current = ((com.example.unlimitedpossibilities12.api.App) getApplication()).getCurrentActivity();
             if (current instanceof com.example.unlimitedpossibilities12.messenger.PrivateChatActivity
-                    || current instanceof com.example.unlimitedpossibilities12.messenger.SecretPrivateChatActivity) {
+                    || current instanceof com.example.unlimitedpossibilities12.messenger.SecretPrivateChatActivity
+                    || current instanceof com.example.unlimitedpossibilities12.messenger.GroupChatsActivity) {
                 return current.getIntent().getLongExtra("chatId", -1) == chatId;
             }
         } catch (Exception ignored) {
@@ -139,7 +146,7 @@ public class PushMessagingService extends FirebaseMessagingService {
         return false;
     }
 
-    private void showNotification(long chatId, boolean secret, String title, String body) {
+    private void showNotification(long chatId, boolean secret, boolean group, String title, String body) {
         // Уведомления о сообщениях можно выключить в настройках
         if (!com.example.unlimitedpossibilities12.messenger.AppSettings.messageNotifications(this)) {
             Log.d(TAG, "Уведомления о сообщениях выключены — пропускаем");
@@ -147,7 +154,10 @@ public class PushMessagingService extends FirebaseMessagingService {
         }
         createChannel();
 
-        Intent intent = new Intent(this, secret ? SecretPrivateChatActivity.class : PrivateChatActivity.class);
+        Class<?> экран = secret ? SecretPrivateChatActivity.class
+                : group ? com.example.unlimitedpossibilities12.messenger.GroupChatsActivity.class
+                : PrivateChatActivity.class;
+        Intent intent = new Intent(this, экран);
         intent.putExtra("chatId", chatId);
         intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent pendingIntent = PendingIntent.getActivity(this, (int) chatId, intent,
