@@ -365,14 +365,20 @@ public class AuthActivity extends AppCompatActivity {
      * человек подтвердит, что код записал.
      */
     private void показатьКод(String код, Runnable дальше) {
+        показатьКод("Save your recovery code",
+                "This is the only way back into your account if you forget the password: "
+                        + "there is no email or phone number here. The code is shown once.",
+                код, дальше);
+    }
+
+    private void показатьКод(String заголовок, String пояснениеТекст, String код, Runnable дальше) {
         android.widget.LinearLayout столбик = new android.widget.LinearLayout(this);
         столбик.setOrientation(android.widget.LinearLayout.VERTICAL);
         int отступ = (int) (20 * getResources().getDisplayMetrics().density);
         столбик.setPadding(отступ, отступ, отступ, 0);
 
         TextView пояснение = new TextView(this);
-        пояснение.setText("This is the only way back into your account if you forget the password: "
-                + "there is no email or phone number here. The code is shown once.");
+        пояснение.setText(пояснениеТекст);
         пояснение.setTextSize(13.5f);
         пояснение.setTextColor(android.graphics.Color.parseColor("#94A3B8"));
         столбик.addView(пояснение);
@@ -388,7 +394,7 @@ public class AuthActivity extends AppCompatActivity {
         столбик.addView(самКод);
 
         androidx.appcompat.app.AlertDialog окно = new androidx.appcompat.app.AlertDialog.Builder(this)
-                .setTitle("Save your recovery code")
+                .setTitle(заголовок)
                 .setView(столбик)
                 .setCancelable(false)
                 .setPositiveButton("I saved it", (д, к) -> дальше.run())
@@ -475,8 +481,21 @@ public class AuthActivity extends AppCompatActivity {
                 if (response.isSuccessful()) {
                     usernameField.setText(имя);
                     passwordField.setText("");
-                    Toast.makeText(AuthActivity.this,
-                            "Password changed \u2014 sign in with the new one", Toast.LENGTH_LONG).show();
+                    String следующий = response.body() == null ? null : response.body().get("recoveryCode");
+                    if (следующий != null) {
+                        // Применённый код погашен, сервер выдал взамен новый:
+                        // показываем сразу, иначе человек уйдёт обрадованный и
+                        // снова останется без запасного ключа.
+                        показатьКод("Password changed",
+                                "The code you just used no longer works. Here is the next one \u2014 "
+                                        + "save it the same way. It is shown once.",
+                                следующий,
+                                () -> Toast.makeText(AuthActivity.this,
+                                        "Now sign in with the new password", Toast.LENGTH_LONG).show());
+                    } else {
+                        Toast.makeText(AuthActivity.this,
+                                "Password changed \u2014 sign in with the new one", Toast.LENGTH_LONG).show();
+                    }
                 } else {
                     Toast.makeText(AuthActivity.this,
                             "Wrong username or recovery code", Toast.LENGTH_LONG).show();

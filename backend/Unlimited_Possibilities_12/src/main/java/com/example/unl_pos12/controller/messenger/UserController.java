@@ -127,9 +127,11 @@ public class UserController {
     @PostMapping("/recover")
     public ResponseEntity<?> recoverPassword(@RequestBody Map<String, String> тело) {
         try {
-            userService.recoverPassword(
+            String следующий = userService.recoverPassword(
                     тело.get("username"), тело.get("code"), тело.get("newPassword"));
-            return ResponseEntity.ok(Map.of("message", "Password changed"));
+            // Прежний код погашен — отдаём новый, чтобы человек не остался
+            // без запасного ключа до следующего раза.
+            return ResponseEntity.ok(Map.of("message", "Password changed", "recoveryCode", следующий));
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }

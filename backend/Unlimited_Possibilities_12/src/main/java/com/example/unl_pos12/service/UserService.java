@@ -379,11 +379,15 @@ public class UserService {
     /**
      * Сменить пароль по коду восстановления.
      *
-     * Код одноразовый: после смены отпечаток стирается, и человек берёт
-     * новый код в настройках. Так потерянный код нельзя применить дважды.
+     * Код одноразовый: применённый больше не работает — иначе подсмотренный
+     * однажды код остаётся отмычкой навсегда. Взамен тут же выдаём новый и
+     * возвращаем его, чтобы человек не остался без запасного ключа: он
+     * только что вернул себе доступ и о настройках не вспомнит.
+     *
+     * @return новый код восстановления — показать один раз
      */
     @Transactional
-    public void recoverPassword(String username, String код, String новыйПароль) {
+    public String recoverPassword(String username, String код, String новыйПароль) {
         String имя = username == null ? "" : username.trim();
         if (имя.isEmpty() || код == null || код.isBlank()) {
             throw new RuntimeException("Username and recovery code are required");
@@ -403,11 +407,13 @@ public class UserService {
             throw new RuntimeException("Wrong username or recovery code");
         }
         человек.setPassword(PASSWORD_ENCODER.encode(новыйПароль));
-        человек.setRecoveryHash(null); // код одноразовый
+        String следующий = свежийКод(); // прежний погашен, взамен сразу новый
+        человек.setRecoveryHash(PASSWORD_ENCODER.encode(следующий));
         userRepository.save(человек);
         ПОПЫТКИ.remove(имя);
         ПОПЫТКИ_ВРЕМЯ.remove(имя);
         System.out.println("Password recovered for user: " + имя);
+        return следующий;
     }
 
     private boolean слишкомЧастоПробует(String имя) {

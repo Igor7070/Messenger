@@ -41,6 +41,8 @@ const Auth = () => {
   /* Новорождённая учётная запись и её код: показываем код и ждём, пока
      человек его сохранит, и только потом пускаем внутрь. */
   const [новичок, setНовичок] = useState(null);
+  /* Код, выданный взамен потраченного при восстановлении. */
+  const [следующийКод, setСледующийКод] = useState(null);
 
   const signUpMode = режим === 'up';
   const recoverMode = режим === 'recover';
@@ -158,10 +160,13 @@ const Auth = () => {
       const ответ = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(ответ.error || 'Could not change the password');
 
-      toast.success('Password changed — sign in with the new one');
       setРежим('in');
       setPassword('');
       setКод('');
+      // Применённый код погашен, сервер выдал взамен новый — показываем сразу,
+      // иначе человек уйдёт обрадованный и снова останется без запасного ключа.
+      if (ответ.recoveryCode) setСледующийКод(ответ.recoveryCode);
+      else toast.success('Password changed — sign in with the new one');
     } catch (error) {
       toast.error(error.message);
     } finally {
@@ -176,14 +181,46 @@ const Auth = () => {
     else signIn();
   };
 
-  const скопироватьКод = async () => {
+  const скопироватьКод = async (значение) => {
     try {
-      await navigator.clipboard.writeText(новичок.recoveryCode);
+      await navigator.clipboard.writeText(значение);
       toast.success('Code copied');
     } catch {
       toast.info('Select the code and copy it by hand');
     }
   };
+
+  /* Пароль сменён: прежний код потрачен, показываем новый. */
+  if (следующийКод) {
+    return (
+      <div className="auth-wrap">
+        <div className="auth-card">
+          <h2 className="auth-title">Password changed</h2>
+          <p className="auth-note">
+            The code you just used no longer works. Here is the next one — save it
+            the same way. It is shown once.
+          </p>
+
+          <div className="auth-code">{следующийКод}</div>
+
+          <button type="button" className="auth-tab" onClick={() => скопироватьКод(следующийКод)}>
+            Copy the code
+          </button>
+
+          <button
+            type="button"
+            className="auth-submit"
+            onClick={() => {
+              setСледующийКод(null);
+              toast.success('Now sign in with the new password');
+            }}
+          >
+            I saved it — sign in
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   /* Экран с кодом восстановления — вместо формы, сразу после регистрации. */
   if (новичок) {
@@ -198,7 +235,7 @@ const Auth = () => {
 
           <div className="auth-code">{новичок.recoveryCode}</div>
 
-          <button type="button" className="auth-tab" onClick={скопироватьКод}>
+          <button type="button" className="auth-tab" onClick={() => скопироватьКод(новичок.recoveryCode)}>
             Copy the code
           </button>
 
