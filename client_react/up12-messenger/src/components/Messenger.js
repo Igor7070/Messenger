@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { stompAuthHeaders } from '../authToken';
+import { pageHidden } from '../desktopNotifications';
 import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
 import { getMessages, sendMessage as apiSendMessage, loginUser, deleteChat } from '../api/messages';
@@ -843,6 +844,14 @@ const Messenger = () => {
     const clientRef = useRef(null);
     // Что не успели отметить прочитанным, пока связь поднималась.
     const pendingReadRef = useRef(new Set());
+    /* Кто мы — тоже в ссылке, и по той же причине. Обработчик подписки
+       создаётся один раз, при первом отрисовывании, а свой номер приходит
+       из хранилища чуть позже: в обработчике он так и остаётся пустым.
+       Из-за этого «своё не отмечаем» не срабатывало, и человек отмечал
+       прочитанными собственные сообщения — вторая галочка вставала сразу
+       после отправки, хотя никто их ещё не открывал. */
+    const userIdRef = useRef(Number(localStorage.getItem('userId')) || null);
+    userIdRef.current = userId || Number(localStorage.getItem('userId')) || null;
     liveRef.current = {
         isTranslationEnabled,
         translationMode,
@@ -1016,7 +1025,7 @@ const Messenger = () => {
         if (Array.isArray(list)) {
             list.forEach((msg) => {
                 if (!msg || !msg.sender) return;
-                if (Number(msg.sender.id) === Number(userId)) return; // своё не отмечаем
+                if (Number(msg.sender.id) === Number(userIdRef.current)) return; // своё не отмечаем
                 if (msg.read || msg.read_status) return;
                 pendingReadRef.current.add(msg.id);
             });
@@ -1030,11 +1039,13 @@ const Messenger = () => {
     };
 
     const updateMessages = (newMessage) => {
-        // Сообщение пришло, а чат открыт — значит, прочитано
+        // Сообщение пришло, а на группу правда смотрят — значит, прочитано.
+        // Открытая вкладка сама по себе не в счёт: она может висеть на чате,
+        // пока человек работает в другом окне, — так же, как в переписке вдвоём.
         if (newMessage && newMessage.sender
-                && Number(newMessage.sender.id) !== Number(userId)
+                && Number(newMessage.sender.id) !== Number(userIdRef.current)
                 && !(newMessage.read || newMessage.read_status)
-                && document.visibilityState === 'visible') {
+                && !pageHidden()) {
             markGroupMessagesAsRead([newMessage]);
         }
         setMessages((prevMessages) => {
