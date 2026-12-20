@@ -11,14 +11,16 @@ import { enableWebPush } from '../webPush';
 import '../styles/Auth.css';
 
 /**
- * Вход и регистрация — отдельный экран.
+ * Вход, регистрация и восстановление пароля — отдельный экран.
  *
  * Раньше поля логина и кнопка создания пользователя висели в шапке списка
  * чатов и были видны даже тому, кто уже вошёл. Теперь как в любом мессенджере:
  * без аккаунта виден только этот экран, а вошедший его не видит вовсе —
  * сессия живёт 30 дней.
  *
- * Регистрация — вторая вкладка здесь же, а не окно поверх списка.
+ * Восстановление идёт по коду, а не по почте: почты у учётной записи нет.
+ * Код выдаётся один раз при регистрации, человек хранит его у себя; на
+ * сервере лежит только отпечаток.
  */
 const Auth = () => {
   const navigate = useNavigate();
@@ -27,13 +29,21 @@ const Auth = () => {
   const { setCurrentUserId: setCallUserId } = useCallWebSocket();
   const { setCurrentUserId: setNotificationUserId } = usePrivateMessageNotification();
 
-  const [signUpMode, setSignUpMode] = useState(false);
+  // 'in' — вход, 'up' — регистрация, 'recover' — восстановление пароля
+  const [режим, setРежим] = useState('in');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [bio, setBio] = useState('');
   const [avatar, setAvatar] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [код, setКод] = useState('');
+  /* Новорождённая учётная запись и её код: показываем код и ждём, пока
+     человек его сохранит, и только потом пускаем внутрь. */
+  const [новичок, setНовичок] = useState(null);
+
+  const signUpMode = режим === 'up';
+  const recoverMode = режим === 'recover';
 
   /** Куда человек шёл до того, как его остановил вход. */
   const destination = (location.state && location.state.from) || '/';
@@ -74,6 +84,10 @@ const Auth = () => {
     }
   };
 
+  /** То же правило, что на сервере (UserService.isValidPassword). */
+  const парольГоден = (значение) =>
+    значение.length >= 9 && /[a-zA-Z]/.test(значение) && /\d/.test(значение);
+
   /**
    * Регистрация отправляется формой, а не JSON: вместе с именем и паролем
    * может приехать фотография.
@@ -81,6 +95,12 @@ const Auth = () => {
   const signUp = async () => {
     if (!username.trim() || !password) {
       toast.error('Username and password are required');
+      return;
+    }
+    // Проверяем здесь же: прежде человек узнавал правило только отказом
+    // сервера, уже нажав «Create account».
+    if (!парольГоден(password)) {
+      toast.error('Password must be at least 9 characters long, contain letters and numbers');
       return;
     }
     setBusy(true);
@@ -99,8 +119,14 @@ const Auth = () => {
 
       const user = await response.json();
       if (user.token) setAuthToken(user.token);
-      await completeAuth(user);
-      toast.success('Your account is ready');
+      if (user.recoveryCode) {
+        // Код показываем один раз: внутрь пустим, когда человек подтвердит,
+        // что записал его. Второго случая увидеть этот код не будет.
+        setНовичок(user);
+      } else {
+        await completeAuth(user);
+        toast.success('Your account is ready');
+      }
     } catch (error) {
       toast.error(error.message || 'Could not create the account');
     } finally {
@@ -108,51 +134,153 @@ const Auth = () => {
     }
   };
 
+  /** Смена пароля по коду восстановления. */
+  const recover = async () => {
+    if (!username.trim() || !код.trim()) {
+      toast.error('Enter your username and recovery code');
+      return;
+    }
+    if (!парольГоден(password)) {
+      toast.error('Password must be at least 9 characters long, contain letters and numbers');
+      return;
+    }
+    setBusy(true);
+    try {
+      const response = await fetch('https://unlimitedpossibilities12.org/api/users/recover', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: username.trim(),
+          code: код.trim().toUpperCase(),
+          newPassword: password,
+        }),
+      });
+      const ответ = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(ответ.error || 'Could not change the password');
+
+      toast.success('Password changed — sign in with the new one');
+      setРежим('in');
+      setPassword('');
+      setКод('');
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const submit = (event) => {
     event.preventDefault();
-    if (signUpMode) signUp(); else signIn();
+    if (recoverMode) recover();
+    else if (signUpMode) signUp();
+    else signIn();
   };
+
+  const скопироватьКод = async () => {
+    try {
+      await navigator.clipboard.writeText(новичок.recoveryCode);
+      toast.success('Code copied');
+    } catch {
+      toast.info('Select the code and copy it by hand');
+    }
+  };
+
+  /* Экран с кодом восстановления — вместо формы, сразу после регистрации. */
+  if (новичок) {
+    return (
+      <div className="auth-wrap">
+        <div className="auth-card">
+          <h2 className="auth-title">Save your recovery code</h2>
+          <p className="auth-note">
+            This is the only way back into your account if you forget the password:
+            there is no email or phone number here. The code is shown once.
+          </p>
+
+          <div className="auth-code">{новичок.recoveryCode}</div>
+
+          <button type="button" className="auth-tab" onClick={скопироватьКод}>
+            Copy the code
+          </button>
+
+          <button
+            type="button"
+            className="auth-submit"
+            onClick={async () => {
+              const человек = новичок;
+              setНовичок(null);
+              await completeAuth(человек);
+              toast.success('Your account is ready');
+            }}
+          >
+            I saved it — continue
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="auth-wrap">
       <form className="auth-card" onSubmit={submit}>
-        <h2 className="auth-title">Messenger UP12</h2>
-        <p className="auth-subtitle">
-          {signUpMode ? 'Create an account to start chatting' : 'Sign in to continue'}
-        </p>
+        {/* Названия продукта здесь нет: оно и так стоит над окном, в шапке.
+            На карточке пишем, что человек сейчас делает. */}
+        <h2 className="auth-title">
+          {recoverMode ? 'Recover your password' : signUpMode ? 'Create an account' : 'Sign in to continue'}
+        </h2>
 
-        <div className="auth-tabs">
-          <button
-            type="button"
-            className={`auth-tab ${signUpMode ? '' : 'auth-tab-active'}`}
-            onClick={() => setSignUpMode(false)}
-          >
-            Sign in
-          </button>
-          <button
-            type="button"
-            className={`auth-tab ${signUpMode ? 'auth-tab-active' : ''}`}
-            onClick={() => setSignUpMode(true)}
-          >
-            Sign up
-          </button>
-        </div>
+        {!recoverMode && (
+          <div className="auth-tabs">
+            <button
+              type="button"
+              className={`auth-tab ${signUpMode ? '' : 'auth-tab-active'}`}
+              onClick={() => setРежим('in')}
+            >
+              Sign in
+            </button>
+            <button
+              type="button"
+              className={`auth-tab ${signUpMode ? 'auth-tab-active' : ''}`}
+              onClick={() => setРежим('up')}
+            >
+              Sign up
+            </button>
+          </div>
+        )}
 
         <input
           type="text"
           className="auth-input"
           placeholder="Username"
+          autoFocus
           autoComplete="username"
           value={username}
           onChange={(e) => setUsername(e.target.value)}
         />
 
+        {recoverMode && (
+          <>
+            <input
+              type="text"
+              className="auth-input auth-code-input"
+              placeholder="Recovery code"
+              autoComplete="one-time-code"
+              value={код}
+              onChange={(e) => setКод(e.target.value)}
+            />
+            <p className="auth-hint">
+              The code you saved when you signed up, like ABCD-EFGH-JKLM-NPQR.
+              Lost it too? Ask from a device where you are still signed in:
+              Settings → Recovery code.
+            </p>
+          </>
+        )}
+
         <div className="auth-password">
           <input
             type={showPassword ? 'text' : 'password'}
             className="auth-input"
-            placeholder="Password"
-            autoComplete={signUpMode ? 'new-password' : 'current-password'}
+            placeholder={recoverMode ? 'New password' : 'Password'}
+            autoComplete={signUpMode || recoverMode ? 'new-password' : 'current-password'}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
@@ -165,6 +293,10 @@ const Auth = () => {
             {showPassword ? '🙈' : '👁'}
           </button>
         </div>
+
+        {(signUpMode || recoverMode) && (
+          <p className="auth-hint">At least 9 characters, with letters and digits</p>
+        )}
 
         {signUpMode && (
           <>
@@ -184,11 +316,31 @@ const Auth = () => {
         )}
 
         <button type="submit" className="auth-submit" disabled={busy}>
-          {busy ? 'Please wait…' : signUpMode ? 'Create account' : 'Sign in'}
+          {busy
+            ? 'Please wait…'
+            : recoverMode
+              ? 'Change the password'
+              : signUpMode
+                ? 'Create account'
+                : 'Sign in'}
         </button>
 
-        <button type="button" className="auth-switch" onClick={() => setSignUpMode(!signUpMode)}>
-          {signUpMode ? 'Already have an account? Sign in' : 'No account yet? Sign up'}
+        {!recoverMode && (
+          <button type="button" className="auth-switch" onClick={() => setРежим('recover')}>
+            Forgot your password?
+          </button>
+        )}
+
+        <button
+          type="button"
+          className="auth-switch"
+          onClick={() => setРежим(recoverMode ? 'in' : signUpMode ? 'in' : 'up')}
+        >
+          {recoverMode
+            ? 'Back to sign in'
+            : signUpMode
+              ? 'Already have an account? Sign in'
+              : 'No account yet? Sign up'}
         </button>
       </form>
     </div>

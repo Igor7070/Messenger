@@ -62,6 +62,9 @@ public class AuthTokenFilter extends OncePerRequestFilter {
         if ("/api/users/login".equals(path)) return true;
         // Регистрация: веб шлёт JSON на /api/users, Android — multipart с аватаром на /api/users/create
         if ("POST".equalsIgnoreCase(method) && ("/api/users".equals(path) || "/api/users/create".equals(path))) return true;
+        // Восстановление пароля по коду: человек как раз не может войти, и
+        // токена у него нет. Защищает сам код и предел попыток в UserService.
+        if ("POST".equalsIgnoreCase(method) && "/api/users/recover".equals(path)) return true;
         // Экран до входа: список пользователей (имя, аватар, онлайн) и групповых
         // чатов — публичный, с него и логинятся. Пароли из ответов уже убраны.
         if ("GET".equalsIgnoreCase(method) && ("/api/users".equals(path) || "/api/chats".equals(path))) return true;

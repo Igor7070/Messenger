@@ -105,6 +105,36 @@ public class UserController {
         return created;
     }
 
+    /**
+     * Новый код восстановления для себя. Прежний после этого не работает.
+     *
+     * Нужно тем, кто завёл учётную запись до того, как коды появились,
+     * и тем, кто свой потерял или уже потратил.
+     */
+    @PostMapping("/recovery-code")
+    public ResponseEntity<?> issueRecoveryCode(jakarta.servlet.http.HttpServletRequest request) {
+        Long кто = authz.currentUserId(request);
+        if (кто == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Sign in first"));
+        }
+        return ResponseEntity.ok(Map.of("recoveryCode", userService.issueRecoveryCode(кто)));
+    }
+
+    /**
+     * Сменить пароль по коду восстановления. Без токена: человек как раз не
+     * может войти. Защита — сам код и ограничение на число попыток.
+     */
+    @PostMapping("/recover")
+    public ResponseEntity<?> recoverPassword(@RequestBody Map<String, String> тело) {
+        try {
+            userService.recoverPassword(
+                    тело.get("username"), тело.get("code"), тело.get("newPassword"));
+            return ResponseEntity.ok(Map.of("message", "Password changed"));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
     // Реализация метода saveAvatar...
     private String saveAvatar(String username, MultipartFile avatar) {
         // Используем абсолютный путь к директории для аватаров

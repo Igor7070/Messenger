@@ -29,10 +29,16 @@
   color: #e2e8f0;
 }
 
-.auth-subtitle {
-  margin: 6px 0 20px;
-  text-align: center;
-  font-size: 14px;
+.auth-title {
+  margin-bottom: 20px;
+}
+
+/* Подсказка под полем пароля: правило держит сервер, но человек должен
+   узнавать о нём до нажатия, а не отказом после. */
+.auth-hint {
+  margin: -6px 0 14px;
+  font-size: 12.5px;
+  line-height: 1.4;
   color: #94a3b8;
 }
 
@@ -157,4 +163,39 @@
   color: #22d3ee;
   font-size: 14px;
   cursor: pointer;
+}
+
+/* Пояснение на весь абзац — например, перед кодом восстановления. */
+.auth-note {
+  margin: 0 0 16px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #94a3b8;
+}
+
+/* Сам код: крупно, моноширинно, выделяется мышью целиком. */
+.auth-code {
+  margin-bottom: 16px;
+  padding: 14px 10px;
+  border: 1px dashed rgba(148, 163, 184, 0.45);
+  border-radius: 10px;
+  background: #172033;
+  color: #e2e8f0;
+  font-family: 'Consolas', 'Menlo', monospace;
+  font-size: 19px;
+  letter-spacing: 1px;
+  text-align: center;
+  user-select: all;
+  word-break: break-all;
+}
+
+.auth-code-input {
+  font-family: 'Consolas', 'Menlo', monospace;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+/* На карточке с кодом кнопки идут подряд — пусть дышат. */
+.auth-card .auth-tab + .auth-submit {
+  margin-top: 10px;
 }

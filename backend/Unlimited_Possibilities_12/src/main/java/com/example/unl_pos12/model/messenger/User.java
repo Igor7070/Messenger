@@ -62,6 +62,28 @@ public class User {
     public String getToken() { return token; }
     public void setToken(String token) { this.token = token; }
 
+    /**
+     * Отпечаток кода восстановления. Почты и телефона у учётной записи нет,
+     * так что забытый пароль прежде означал потерянную запись. Код человек
+     * получает один раз и хранит у себя; здесь лежит только его отпечаток,
+     * так что из базы код не прочитать. Пусто — кода нет, восстановить
+     * нечем, пока человек не возьмёт новый в настройках.
+     */
+    @JsonIgnore
+    @Column(length = 100)
+    private String recoveryHash;
+
+    public String getRecoveryHash() { return recoveryHash; }
+    public void setRecoveryHash(String recoveryHash) { this.recoveryHash = recoveryHash; }
+
+    /** Сам код — только в ответе на его выдачу, в базу не попадает. */
+    @Transient
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String recoveryCode;
+
+    public String getRecoveryCode() { return recoveryCode; }
+    public void setRecoveryCode(String recoveryCode) { this.recoveryCode = recoveryCode; }
+
     public String getDisplayName() {
         return displayName;
     }

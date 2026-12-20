@@ -82,8 +82,14 @@ public class UserService {
             throw new RuntimeException(errorMessage);
         }
         user.setPassword(PASSWORD_ENCODER.encode(user.getPassword()));
+        // Код восстановления выдаём сразу: другого способа вернуть доступ у
+        // учётной записи нет — ни почты, ни телефона в ней не заводится.
+        String код = свежийКод();
+        user.setRecoveryHash(PASSWORD_ENCODER.encode(код));
         try {
-            return userRepository.save(user);
+            User сохранён = userRepository.save(user);
+            сохранён.setRecoveryCode(код); // в ответ, один раз; в базе только отпечаток
+            return сохранён;
         } catch (DataIntegrityViolationException e) {
             // Та же регистрация пришла дважды почти одновременно: проверка выше
             // успела отработать у обеих, а уникальность имени держит база.
@@ -329,5 +335,98 @@ public class UserService {
 
     public List<User> getOnlineUsers() {
         return userRepository.findByOnline(true);
+    }
+
+    // ---------- восстановление пароля по коду ----------
+
+    /** Буквы и цифры без похожих друг на друга: ноль и «O», единица и «I». */
+    private static final String АЗБУКА = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    private static final java.security.SecureRandom ЖРЕБИЙ = new java.security.SecureRandom();
+
+    /** Неудачные попытки восстановления: имя → когда и сколько раз. */
+    private static final java.util.Map<String, int[]> ПОПЫТКИ = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<String, Long> ПОПЫТКИ_ВРЕМЯ = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final int ПОПЫТОК_ПРЕДЕЛ = 5;
+    private static final long ПОПЫТКИ_ОКНО = 15 * 60 * 1000L;
+
+    /** Код вида ABCD-EFGH-JKLM-NPQR: двадцать знаков, читается вслух и переписывается. */
+    private String свежийКод() {
+        StringBuilder вышло = new StringBuilder();
+        for (int группа = 0; группа < 4; группа++) {
+            if (группа > 0) вышло.append('-');
+            for (int знак = 0; знак < 4; знак++) {
+                вышло.append(АЗБУКА.charAt(ЖРЕБИЙ.nextInt(АЗБУКА.length())));
+            }
+        }
+        return вышло.toString();
+    }
+
+    /**
+     * Выдать новый код восстановления. Прежний перестаёт работать: код всегда
+     * один, иначе забытый листок у кого-то на столе остаётся ключом навсегда.
+     */
+    @Transactional
+    public String issueRecoveryCode(Long userId) {
+        User человек = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        String код = свежийКод();
+        человек.setRecoveryHash(PASSWORD_ENCODER.encode(код));
+        userRepository.save(человек);
+        System.out.println("Recovery code issued for userId: " + userId);
+        return код;
+    }
+
+    /**
+     * Сменить пароль по коду восстановления.
+     *
+     * Код одноразовый: после смены отпечаток стирается, и человек берёт
+     * новый код в настройках. Так потерянный код нельзя применить дважды.
+     */
+    @Transactional
+    public void recoverPassword(String username, String код, String новыйПароль) {
+        String имя = username == null ? "" : username.trim();
+        if (имя.isEmpty() || код == null || код.isBlank()) {
+            throw new RuntimeException("Username and recovery code are required");
+        }
+        if (слишкомЧастоПробует(имя)) {
+            throw new RuntimeException("Too many attempts, try again in 15 minutes");
+        }
+        if (!isValidPassword(новыйПароль)) {
+            throw new RuntimeException("Password must be at least 9 characters long, contain letters and numbers");
+        }
+        User человек = userRepository.findByUsername(имя).orElse(null);
+        String отпечаток = человек == null ? null : человек.getRecoveryHash();
+        // Один и тот же отказ, есть такое имя или нет: иначе по ответу можно
+        // перебирать, кто в мессенджере зарегистрирован.
+        if (отпечаток == null || !PASSWORD_ENCODER.matches(код.trim().toUpperCase(), отпечаток)) {
+            записатьНеудачу(имя);
+            throw new RuntimeException("Wrong username or recovery code");
+        }
+        человек.setPassword(PASSWORD_ENCODER.encode(новыйПароль));
+        человек.setRecoveryHash(null); // код одноразовый
+        userRepository.save(человек);
+        ПОПЫТКИ.remove(имя);
+        ПОПЫТКИ_ВРЕМЯ.remove(имя);
+        System.out.println("Password recovered for user: " + имя);
+    }
+
+    private boolean слишкомЧастоПробует(String имя) {
+        Long когда = ПОПЫТКИ_ВРЕМЯ.get(имя);
+        if (когда != null && System.currentTimeMillis() - когда > ПОПЫТКИ_ОКНО) {
+            ПОПЫТКИ.remove(имя);
+            ПОПЫТКИ_ВРЕМЯ.remove(имя);
+            return false;
+        }
+        int[] счёт = ПОПЫТКИ.get(имя);
+        return счёт != null && счёт[0] >= ПОПЫТОК_ПРЕДЕЛ;
+    }
+
+    private void записатьНеудачу(String имя) {
+        ПОПЫТКИ_ВРЕМЯ.putIfAbsent(имя, System.currentTimeMillis());
+        ПОПЫТКИ.compute(имя, (к, было) -> {
+            if (было == null) return new int[]{1};
+            было[0]++;
+            return было;
+        });
     }
 }

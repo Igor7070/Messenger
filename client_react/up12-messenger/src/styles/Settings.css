@@ -87,3 +87,48 @@
   color: var(--up-faint);
   line-height: 1.5;
 }
+
+/* Блок без переключателя — например, код восстановления. */
+.up-settings-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(23, 32, 51, 0.6);
+}
+
+.up-settings-code {
+  padding: 12px 10px;
+  border: 1px dashed rgba(148, 163, 184, 0.45);
+  border-radius: 10px;
+  background: #172033;
+  color: #e2e8f0;
+  font-family: 'Consolas', 'Menlo', monospace;
+  font-size: 18px;
+  letter-spacing: 1px;
+  text-align: center;
+  user-select: all;
+  word-break: break-all;
+}
+
+.up-settings-button {
+  align-self: flex-start;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 10px;
+  background: #6366f1;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.up-settings-button:hover:not(:disabled) {
+  background: #4f46e5;
+}
+
+.up-settings-button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
