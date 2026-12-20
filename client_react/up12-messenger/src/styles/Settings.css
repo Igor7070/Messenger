@@ -1,6 +1,15 @@
 /* Настройки: список строк с переключателями, как на телефоне. */
 .up-settings {
   max-width: 560px;
+  /* Правая часть каркаса идёт от края до края — у переписки так и надо,
+     а здесь надписи упирались в самый край окна. Отступы свои. */
+  padding: 22px 26px 32px;
+  box-sizing: border-box;
+  height: 100%;
+  overflow-y: auto;
+  /* Цвет задаём явно: без него заголовок внутри карточки уходил в тёмное
+     и на тёмном же фоне почти не читался. */
+  color: var(--up-text);
 }
 
 .up-settings h2 {
@@ -95,15 +104,16 @@
   gap: 10px;
   padding: 14px 16px;
   border-radius: 12px;
-  background: rgba(23, 32, 51, 0.6);
+  background: var(--up-surface-2); /* как у строк выше, иначе карточки разные */
+  color: var(--up-text);
 }
 
 .up-settings-code {
   padding: 12px 10px;
   border: 1px dashed rgba(148, 163, 184, 0.45);
   border-radius: 10px;
-  background: #172033;
-  color: #e2e8f0;
+  background: var(--up-surface);
+  color: var(--up-text);
   font-family: 'Consolas', 'Menlo', monospace;
   font-size: 18px;
   letter-spacing: 1px;
@@ -117,7 +127,7 @@
   padding: 10px 16px;
   border: none;
   border-radius: 10px;
-  background: #6366f1;
+  background: var(--up-accent);
   color: #ffffff;
   font-size: 14px;
   font-weight: 600;
@@ -125,7 +135,7 @@
 }
 
 .up-settings-button:hover:not(:disabled) {
-  background: #4f46e5;
+  background: var(--up-accent-strong);
 }
 
 .up-settings-button:disabled {
