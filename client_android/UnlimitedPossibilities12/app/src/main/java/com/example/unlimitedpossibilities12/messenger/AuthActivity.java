@@ -54,7 +54,7 @@ public class AuthActivity extends AppCompatActivity {
     private static final String TAG = "AuthActivity";
 
     private View content, progress;
-    private TextView subtitle, switchHint, avatarName;
+    private TextView subtitle, switchHint, avatarName, passwordRule, forgotHint;
     private MaterialButton tabSignIn, tabSignUp, submit, avatarButton;
     private TextInputEditText usernameField, passwordField, bioField;
     private TextInputLayout bioLayout;
@@ -91,11 +91,14 @@ public class AuthActivity extends AppCompatActivity {
         passwordField = findViewById(R.id.auth_password);
         bioField = findViewById(R.id.auth_bio);
         bioLayout = findViewById(R.id.auth_bio_layout);
+        passwordRule = findViewById(R.id.auth_password_rule);
+        forgotHint = findViewById(R.id.auth_forgot);
 
         tabSignIn.setOnClickListener(v -> setMode(false));
         tabSignUp.setOnClickListener(v -> setMode(true));
         switchHint.setOnClickListener(v -> setMode(!signUpMode));
         avatarButton.setOnClickListener(v -> pickAvatar.launch("image/*"));
+        forgotHint.setOnClickListener(v -> спроситьКодВосстановления());
         submit.setOnClickListener(v -> {
             if (signUpMode) signUp(); else signIn();
         });
@@ -178,6 +181,7 @@ public class AuthActivity extends AppCompatActivity {
         submit.setText(signUp ? "Create account" : "Sign in");
         switchHint.setText(signUp ? "Already have an account? Sign in" : "No account yet? Sign up");
         bioLayout.setVisibility(signUp ? View.VISIBLE : View.GONE);
+        passwordRule.setVisibility(signUp ? View.VISIBLE : View.GONE);
         avatarButton.setVisibility(signUp ? View.VISIBLE : View.GONE);
         avatarName.setVisibility(signUp && avatarUri != null ? View.VISIBLE : View.GONE);
         highlightTabs();
@@ -236,6 +240,13 @@ public class AuthActivity extends AppCompatActivity {
             Toast.makeText(this, "Username and password are required", Toast.LENGTH_SHORT).show();
             return;
         }
+        // То же правило, что на сервере: прежде человек узнавал о нём отказом
+        // уже после нажатия «Create account».
+        if (!парольГоден(password)) {
+            Toast.makeText(this, "Password must be at least 9 characters long, contain letters and numbers",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
 
         RequestBody usernameBody = RequestBody.create(MediaType.parse("text/plain"), username);
         RequestBody passwordBody = RequestBody.create(MediaType.parse("text/plain"), password);
@@ -256,7 +267,13 @@ public class AuthActivity extends AppCompatActivity {
             @Override
             public void onResponse(Call<User> call, Response<User> response) {
                 if (response.isSuccessful() && response.body() != null) {
-                    completeAuth(response.body());
+                    User создан = response.body();
+                    if (создан.getRecoveryCode() != null) {
+                        setBusy(false);
+                        показатьКод(создан.getRecoveryCode(), () -> completeAuth(создан));
+                    } else {
+                        completeAuth(создан);
+                    }
                 } else {
                     setBusy(false);
                     Toast.makeText(AuthActivity.this,
@@ -330,6 +347,148 @@ public class AuthActivity extends AppCompatActivity {
         } else {
             startService(intent);
         }
+    }
+
+    // ---------- восстановление пароля по коду ----------
+
+    /** То же правило, что на сервере (UserService.isValidPassword). */
+    private boolean парольГоден(String значение) {
+        return значение != null && значение.length() >= 9
+                && значение.matches(".*[a-zA-Z].*") && значение.matches(".*\\d.*");
+    }
+
+    /**
+     * Показать код восстановления — один раз, сразу после регистрации.
+     *
+     * Почты и телефона у учётной записи нет, и это единственный путь назад,
+     * если пароль забудется. Поэтому внутрь пускаем только после того, как
+     * человек подтвердит, что код записал.
+     */
+    private void показатьКод(String код, Runnable дальше) {
+        android.widget.LinearLayout столбик = new android.widget.LinearLayout(this);
+        столбик.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int отступ = (int) (20 * getResources().getDisplayMetrics().density);
+        столбик.setPadding(отступ, отступ, отступ, 0);
+
+        TextView пояснение = new TextView(this);
+        пояснение.setText("This is the only way back into your account if you forget the password: "
+                + "there is no email or phone number here. The code is shown once.");
+        пояснение.setTextSize(13.5f);
+        пояснение.setTextColor(android.graphics.Color.parseColor("#94A3B8"));
+        столбик.addView(пояснение);
+
+        TextView самКод = new TextView(this);
+        самКод.setText(код);
+        самКод.setTextSize(20f);
+        самКод.setTypeface(android.graphics.Typeface.MONOSPACE);
+        самКод.setTextColor(android.graphics.Color.parseColor("#E2E8F0"));
+        самКод.setGravity(android.view.Gravity.CENTER);
+        самКод.setPadding(0, отступ, 0, 0);
+        самКод.setTextIsSelectable(true);
+        столбик.addView(самКод);
+
+        androidx.appcompat.app.AlertDialog окно = new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Save your recovery code")
+                .setView(столбик)
+                .setCancelable(false)
+                .setPositiveButton("I saved it", (д, к) -> дальше.run())
+                .setNeutralButton("Copy", null) // слушатель ставим ниже, иначе окно закроется
+                .show();
+
+        // «Copy» не должна закрывать окно: иначе человек копирует и
+        // проваливается внутрь, не успев прочитать предупреждение.
+        окно.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+            android.content.ClipboardManager буфер =
+                    (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (буфер != null) {
+                буфер.setPrimaryClip(android.content.ClipData.newPlainText("UP12 recovery code", код));
+                Toast.makeText(this, "Code copied", Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    /** Окно смены пароля по коду: имя, код, новый пароль. */
+    private void спроситьКодВосстановления() {
+        android.widget.LinearLayout столбик = new android.widget.LinearLayout(this);
+        столбик.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int отступ = (int) (20 * getResources().getDisplayMetrics().density);
+        столбик.setPadding(отступ, отступ, отступ, 0);
+
+        android.widget.EditText имя = new android.widget.EditText(this);
+        имя.setHint("Username");
+        имя.setText(text(usernameField));
+        столбик.addView(имя);
+
+        android.widget.EditText код = new android.widget.EditText(this);
+        код.setHint("Recovery code");
+        код.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+        столбик.addView(код);
+
+        android.widget.EditText новый = new android.widget.EditText(this);
+        новый.setHint("New password");
+        новый.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        столбик.addView(новый);
+
+        TextView подсказка = new TextView(this);
+        подсказка.setText("The code you saved when you signed up, like ABCD-EFGH-JKLM-NPQR. "
+                + "Lost it too? Ask from a device where you are still signed in: Settings \u2192 Recovery code.\n"
+                + "New password: at least 9 characters, with letters and digits.");
+        подсказка.setTextSize(12.5f);
+        подсказка.setTextColor(android.graphics.Color.parseColor("#94A3B8"));
+        подсказка.setPadding(0, отступ / 2, 0, 0);
+        столбик.addView(подсказка);
+
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Recover your password")
+                .setView(столбик)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Change the password", (д, к) -> восстановить(
+                        имя.getText().toString().trim(),
+                        код.getText().toString().trim().toUpperCase(),
+                        новый.getText().toString()))
+                .show();
+    }
+
+    private void восстановить(String имя, String код, String новыйПароль) {
+        if (имя.isEmpty() || код.isEmpty()) {
+            Toast.makeText(this, "Enter your username and recovery code", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (!парольГоден(новыйПароль)) {
+            Toast.makeText(this, "Password must be at least 9 characters long, contain letters and numbers",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+        java.util.Map<String, String> тело = new java.util.HashMap<>();
+        тело.put("username", имя);
+        тело.put("code", код);
+        тело.put("newPassword", новыйПароль);
+
+        setBusy(true);
+        apiService.recoverPassword(тело).enqueue(new Callback<java.util.Map<String, String>>() {
+            @Override
+            public void onResponse(Call<java.util.Map<String, String>> call,
+                                   Response<java.util.Map<String, String>> response) {
+                setBusy(false);
+                if (response.isSuccessful()) {
+                    usernameField.setText(имя);
+                    passwordField.setText("");
+                    Toast.makeText(AuthActivity.this,
+                            "Password changed \u2014 sign in with the new one", Toast.LENGTH_LONG).show();
+                } else {
+                    Toast.makeText(AuthActivity.this,
+                            "Wrong username or recovery code", Toast.LENGTH_LONG).show();
+                }
+            }
+
+            @Override
+            public void onFailure(Call<java.util.Map<String, String>> call, Throwable t) {
+                setBusy(false);
+                Toast.makeText(AuthActivity.this, "No connection to the server", Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     private void openMessenger() {

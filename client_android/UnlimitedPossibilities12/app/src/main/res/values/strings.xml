@@ -67,6 +67,9 @@
     <string name="settings_sound_hint">Play a sound with the notification</string>
     <string name="settings_system_notifications">Android notification settings</string>
     <string name="settings_system_notifications_hint">Channel, importance and permission</string>
+    <string name="settings_account">Account</string>
+    <string name="settings_recovery_code">Recovery code</string>
+    <string name="settings_recovery_code_hint">The only way back if you forget your password. Getting a new code cancels the previous one</string>
     <string name="settings_chats">Chats</string>
     <string name="settings_translation_language">Translation language</string>
     <string name="settings_offline_mode">Offline mode</string>

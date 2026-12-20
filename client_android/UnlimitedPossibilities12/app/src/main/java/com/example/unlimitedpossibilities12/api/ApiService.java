@@ -128,6 +128,20 @@ public interface ApiService {
     @POST("users/login")
     Call<User> loginUser(@Body LoginRequest loginRequest);
 
+    /**
+     * Новый код восстановления для себя. Прежний перестаёт работать.
+     * Нужен тем, кто завёл запись до появления кодов, и тем, кто свой потерял.
+     */
+    @POST("users/recovery-code")
+    Call<java.util.Map<String, String>> issueRecoveryCode();
+
+    /**
+     * Сменить пароль по коду восстановления: имя, код, новый пароль.
+     * Токен не нужен — человек как раз не может войти.
+     */
+    @POST("users/recover")
+    Call<java.util.Map<String, String>> recoverPassword(@Body java.util.Map<String, String> тело);
+
     @GET("users/{id}")
     Call<User> getUserById(@Path("id") int id);
 

@@ -19,6 +19,9 @@ public class User implements Parcelable {
     private String avatar;
     private boolean online;
     private String token; // токен доступа к API, приходит при логине/регистрации
+    /* Код восстановления. Приходит один раз — в ответе на регистрацию и на
+       запрос нового кода; в базе сервера лежит только его отпечаток. */
+    private String recoveryCode;
 
     public User() {}
 
@@ -97,5 +100,7 @@ public class User implements Parcelable {
     public void setOnline(boolean online) { this.online = online; }
 
     public String getToken() { return token; }
+
+    public String getRecoveryCode() { return recoveryCode; }
     public void setToken(String token) { this.token = token; }
 }

@@ -175,6 +175,38 @@
                 </LinearLayout>
             </androidx.cardview.widget.CardView>
 
+            <!-- Учётная запись -->
+            <TextView
+                style="@style/SettingsSectionTitle"
+                android:text="@string/settings_account" />
+
+            <androidx.cardview.widget.CardView style="@style/SettingsCard">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:id="@+id/row_recovery_code"
+                        style="@style/SettingsRow">
+
+                        <LinearLayout style="@style/SettingsRowText">
+
+                            <TextView
+                                style="@style/SettingsRowTitle"
+                                android:text="@string/settings_recovery_code" />
+
+                            <TextView
+                                style="@style/SettingsRowSubtitle"
+                                android:text="@string/settings_recovery_code_hint" />
+                        </LinearLayout>
+
+                        <ImageView style="@style/SettingsChevron" />
+                    </LinearLayout>
+                </LinearLayout>
+            </androidx.cardview.widget.CardView>
+
             <!-- Переписка -->
             <TextView
                 style="@style/SettingsSectionTitle"

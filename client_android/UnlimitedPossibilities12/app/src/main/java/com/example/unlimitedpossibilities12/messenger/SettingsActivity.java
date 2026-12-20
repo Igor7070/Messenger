@@ -43,6 +43,7 @@ public class SettingsActivity extends AppCompatActivity {
         offlineValue = findViewById(R.id.value_offline_mode);
 
         setupNotifications();
+        setupAccount();
         setupChats();
         setupStorage();
         showVersion();
@@ -157,6 +158,80 @@ public class SettingsActivity extends AppCompatActivity {
     }
 
     // ---------- память ----------
+
+    // ---------- учётная запись ----------
+
+    private void setupAccount() {
+        findViewById(R.id.row_recovery_code).setOnClickListener(v -> взятьКодВосстановления());
+    }
+
+    /**
+     * Новый код восстановления. Пароль можно вернуть только им: ни почты, ни
+     * телефона в учётной записи нет. Прежний код после этого не работает —
+     * код всегда один, иначе старый листок остаётся ключом навсегда.
+     */
+    private void взятьКодВосстановления() {
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(R.string.settings_recovery_code)
+                .setMessage("A new code will be issued and the previous one will stop working. "
+                        + "The code is shown once — write it down.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Get a new code", (д, к) -> запроситьКод())
+                .show();
+    }
+
+    private void запроситьКод() {
+        com.example.unlimitedpossibilities12.api.ApiClient.getApiService().issueRecoveryCode()
+                .enqueue(new retrofit2.Callback<java.util.Map<String, String>>() {
+                    @Override
+                    public void onResponse(retrofit2.Call<java.util.Map<String, String>> call,
+                                           retrofit2.Response<java.util.Map<String, String>> response) {
+                        if (isFinishing() || isDestroyed()) return;
+                        String код = response.body() == null ? null : response.body().get("recoveryCode");
+                        if (!response.isSuccessful() || код == null) {
+                            Toast.makeText(SettingsActivity.this,
+                                    "Could not get the code (" + response.code() + ")", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        показатьКод(код);
+                    }
+
+                    @Override
+                    public void onFailure(retrofit2.Call<java.util.Map<String, String>> call, Throwable t) {
+                        if (isFinishing() || isDestroyed()) return;
+                        Toast.makeText(SettingsActivity.this,
+                                "No connection to the server", Toast.LENGTH_SHORT).show();
+                    }
+                });
+    }
+
+    private void показатьКод(String код) {
+        TextView самКод = new TextView(this);
+        самКод.setText(код);
+        самКод.setTextSize(20f);
+        самКод.setTypeface(android.graphics.Typeface.MONOSPACE);
+        самКод.setGravity(android.view.Gravity.CENTER);
+        самКод.setTextIsSelectable(true);
+        int отступ = (int) (24 * getResources().getDisplayMetrics().density);
+        самКод.setPadding(отступ, отступ, отступ, 0);
+
+        androidx.appcompat.app.AlertDialog окно = new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Write it down now")
+                .setMessage("It is shown once and cannot be looked up later.")
+                .setView(самКод)
+                .setPositiveButton("Done", null)
+                .setNeutralButton("Copy", null) // слушатель ниже, иначе окно закроется
+                .show();
+
+        окно.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+            android.content.ClipboardManager буфер =
+                    (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (буфер != null) {
+                буфер.setPrimaryClip(android.content.ClipData.newPlainText("UP12 recovery code", код));
+                Toast.makeText(this, "Code copied", Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
 
     private void setupStorage() {
         findViewById(R.id.row_clear_cache).setOnClickListener(v -> clearCache());
