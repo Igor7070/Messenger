@@ -393,7 +393,8 @@ public class AuthActivity extends AppCompatActivity {
         самКод.setTextIsSelectable(true);
         столбик.addView(самКод);
 
-        androidx.appcompat.app.AlertDialog окно = new androidx.appcompat.app.AlertDialog.Builder(this)
+        androidx.appcompat.app.AlertDialog окно = new com.google.android.material.dialog
+                .MaterialAlertDialogBuilder(this, R.style.AlertDialog_UP12)
                 .setTitle(заголовок)
                 .setView(столбик)
                 .setCancelable(false)
@@ -420,33 +421,29 @@ public class AuthActivity extends AppCompatActivity {
         int отступ = (int) (20 * getResources().getDisplayMetrics().density);
         столбик.setPadding(отступ, отступ, отступ, 0);
 
-        android.widget.EditText имя = new android.widget.EditText(this);
-        имя.setHint("Username");
+        android.widget.EditText имя = полеОкна("Username");
         имя.setText(text(usernameField));
         столбик.addView(имя);
 
-        android.widget.EditText код = new android.widget.EditText(this);
-        код.setHint("Recovery code");
+        android.widget.EditText код = полеОкна("Recovery code");
         код.setInputType(android.text.InputType.TYPE_CLASS_TEXT
                 | android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
         столбик.addView(код);
 
-        android.widget.EditText новый = new android.widget.EditText(this);
-        новый.setHint("New password");
+        // Подсказка стоит сразу под своим полем, а не общим списком внизу:
+        // иначе читаешь её, уже забыв, к чему она относится.
+        столбик.addView(подписьОкна("The code you saved when you signed up, like "
+                + "ABCD-EFGH-JKLM-NPQR. Lost it? Ask from a device where you are still "
+                + "signed in: Settings \u2192 Recovery code."));
+
+        android.widget.EditText новый = полеОкна("New password");
         новый.setInputType(android.text.InputType.TYPE_CLASS_TEXT
                 | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         столбик.addView(новый);
 
-        TextView подсказка = new TextView(this);
-        подсказка.setText("The code you saved when you signed up, like ABCD-EFGH-JKLM-NPQR. "
-                + "Lost it too? Ask from a device where you are still signed in: Settings \u2192 Recovery code.\n"
-                + "New password: at least 9 characters, with letters and digits.");
-        подсказка.setTextSize(12.5f);
-        подсказка.setTextColor(android.graphics.Color.parseColor("#94A3B8"));
-        подсказка.setPadding(0, отступ / 2, 0, 0);
-        столбик.addView(подсказка);
+        столбик.addView(подписьОкна("At least 9 characters, with letters and digits."));
 
-        new androidx.appcompat.app.AlertDialog.Builder(this)
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this, R.style.AlertDialog_UP12)
                 .setTitle("Recover your password")
                 .setView(столбик)
                 .setNegativeButton("Cancel", null)
@@ -455,6 +452,33 @@ public class AuthActivity extends AppCompatActivity {
                         код.getText().toString().trim().toUpperCase(),
                         новый.getText().toString()))
                 .show();
+    }
+
+    /** Поле ввода для окна: цвета задаём сами — окно тёмное. */
+    private android.widget.EditText полеОкна(String подсказка) {
+        android.widget.EditText поле = new android.widget.EditText(this);
+        поле.setHint(подсказка);
+        поле.setTextColor(android.graphics.Color.parseColor("#E2E8F0"));
+        поле.setHintTextColor(android.graphics.Color.parseColor("#64748B"));
+        поле.setTextSize(15f);
+        android.widget.LinearLayout.LayoutParams мера = new android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT);
+        мера.bottomMargin = (int) (6 * getResources().getDisplayMetrics().density);
+        поле.setLayoutParams(мера);
+        return поле;
+    }
+
+    /** Пояснение под полем. */
+    private TextView подписьОкна(String текст) {
+        TextView подпись = new TextView(this);
+        подпись.setText(текст);
+        подпись.setTextSize(12.5f);
+        подпись.setTextColor(android.graphics.Color.parseColor("#94A3B8"));
+        подпись.setLineSpacing(0f, 1.15f);
+        int низ = (int) (14 * getResources().getDisplayMetrics().density);
+        подпись.setPadding(0, 0, 0, низ);
+        return подпись;
     }
 
     private void восстановить(String имя, String код, String новыйПароль) {

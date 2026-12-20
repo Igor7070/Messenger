@@ -171,7 +171,7 @@ public class SettingsActivity extends AppCompatActivity {
      * код всегда один, иначе старый листок остаётся ключом навсегда.
      */
     private void взятьКодВосстановления() {
-        new androidx.appcompat.app.AlertDialog.Builder(this)
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this, R.style.AlertDialog_UP12)
                 .setTitle(R.string.settings_recovery_code)
                 .setMessage("A new code will be issued and the previous one will stop working. "
                         + "The code is shown once — write it down.")
@@ -210,12 +210,14 @@ public class SettingsActivity extends AppCompatActivity {
         самКод.setText(код);
         самКод.setTextSize(20f);
         самКод.setTypeface(android.graphics.Typeface.MONOSPACE);
+        самКод.setTextColor(android.graphics.Color.parseColor("#E2E8F0"));
         самКод.setGravity(android.view.Gravity.CENTER);
         самКод.setTextIsSelectable(true);
         int отступ = (int) (24 * getResources().getDisplayMetrics().density);
         самКод.setPadding(отступ, отступ, отступ, 0);
 
-        androidx.appcompat.app.AlertDialog окно = new androidx.appcompat.app.AlertDialog.Builder(this)
+        androidx.appcompat.app.AlertDialog окно = new com.google.android.material.dialog
+                .MaterialAlertDialogBuilder(this, R.style.AlertDialog_UP12)
                 .setTitle("Write it down now")
                 .setMessage("It is shown once and cannot be looked up later.")
                 .setView(самКод)
