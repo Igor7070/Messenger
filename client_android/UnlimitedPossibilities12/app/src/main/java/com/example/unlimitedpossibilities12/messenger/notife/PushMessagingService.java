@@ -127,9 +127,15 @@ public class PushMessagingService extends FirebaseMessagingService {
         // настройку могли переключить только что, а токен уйти чуть позже.
         boolean showText = !secret
                 && com.example.unlimitedpossibilities12.messenger.AppSettings.notificationPreview(this);
+        // В группе заголовок занят названием чата, поэтому имя пишущего
+        // остаётся в строке текста даже когда сам текст прячем.
+        String senderName = data.get("senderName");
+        String тихо = secret ? "New secret message"
+                : (group && senderName != null && !senderName.trim().isEmpty()
+                        ? senderName + ": New message" : "New message");
         showNotification(chatId, secret, group,
                 title != null ? title : "Messenger UP12",
-                showText && body != null ? body : (secret ? "New secret message" : "New message"));
+                showText && body != null ? body : тихо);
     }
 
     /** Открыт ли сейчас этот чат на экране — тогда уведомление не нужно. */

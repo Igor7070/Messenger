@@ -188,6 +188,7 @@ public class WebSocketMessageController {
             data.put("senderId", String.valueOf(senderId));
             data.put("secret", String.valueOf(secret));
             data.put("group", String.valueOf(group));
+            data.put("senderName", senderName);
 
             // Получатели: для чата на двоих — связь privateChats, для группы —
             // таблица участников. Раньше искали только по privateChats, и
@@ -204,9 +205,16 @@ public class WebSocketMessageController {
             // Секретной переписки это не касается: её текста у сервера нет,
             // в базе лежат зашифрованные байты, прочитать их некому.
             String preview = secret ? "New secret message" : shortPreview(saved);
+            // В группе сверху стоит название группы, а имя отправителя уходит
+            // в строку текста: иначе по уведомлению не отличить письмо лично
+            // тебе от письма в общий чат — видно одно имя и больше ничего.
+            String chatName = saved.getChat().getName();
+            boolean named = group && chatName != null && !chatName.isBlank();
+            String pushTitle = named ? chatName : senderName;
+            String pushBody = group ? senderName + ": " + preview : preview;
             for (Long recipient : recipients) {
                 if (senderId != null && senderId.equals(recipient)) continue; // себе не шлём
-                pushService.sendToUser(recipient, senderName, preview, data);
+                pushService.sendToUser(recipient, pushTitle, pushBody, data);
             }
         } catch (Exception e) {
             System.out.println("pushToChatMembers error: " + e.getMessage());

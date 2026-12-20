@@ -144,8 +144,19 @@ public class PushService {
             else quietTokens.add(t.getToken());
         }
         Map<String, String> quietPayload = new HashMap<>(payload);
-        quietPayload.put("body", data != null && "true".equals(data.get("secret"))
-                ? "New secret message" : "New message");
+        // Без текста, но в группе имя пишущего остаётся: заголовок занят
+        // названием группы, и без имени не понять, кто написал.
+        boolean groupChat = data != null && "true".equals(data.get("group"));
+        String whoWrote = data != null ? data.get("senderName") : null;
+        String quietBody;
+        if (data != null && "true".equals(data.get("secret"))) {
+            quietBody = "New secret message";
+        } else if (groupChat && whoWrote != null && !whoWrote.isBlank()) {
+            quietBody = whoWrote + ": New message";
+        } else {
+            quietBody = "New message";
+        }
+        quietPayload.put("body", quietBody);
         // submit() прячет любую ошибку внутрь Future, и отправка падала молча:
         // в журнале обрывалось на «устройств для userId=…» и ничего дальше
         sender.execute(() -> {

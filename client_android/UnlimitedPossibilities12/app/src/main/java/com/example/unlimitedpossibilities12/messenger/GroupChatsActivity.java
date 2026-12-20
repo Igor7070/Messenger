@@ -128,6 +128,7 @@ public class GroupChatsActivity extends AppCompatActivity implements GroupMessag
     private boolean isBound = false;
     private CallRequest incomingCall;
     private BroadcastReceiver callReceiver, messageReceiver, notificationReceiver, endCallReceiver, userStatusReceiver;
+    private BroadcastReceiver socketReadyReceiver;
     private boolean isMessageJustSent = false;
     private LinearLayoutManager layoutManager;
     private boolean isTranslationEnabled;
@@ -188,6 +189,26 @@ public class GroupChatsActivity extends AppCompatActivity implements GroupMessag
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // Сервис мог ещё не поднять соединение (приложение разбудил push) —
+        // как только оно откроется, перечитываем клиента и подписки
+        socketReadyReceiver = new BroadcastReceiver() {
+            @Override public void onReceive(android.content.Context context, Intent intent) {
+                Log.d(TAG, "Соединение готово — переинициализируем STOMP");
+                // В момент события STOMP-клиент ещё рапортует isConnected()=false,
+                // поэтому переинициализацию и отметки «прочитано» делаем с паузой
+                // и повторной попыткой — иначе вторая галочка у отправителя не вставала.
+                new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+                    initStompClient();
+                    markGroupMessagesAsRead(messages);
+                }, 500);
+                new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+                    if (!isFinishing() && !isDestroyed()) markGroupMessagesAsRead(messages);
+                }, 2500);
+            }
+        };
+        LocalBroadcastManager.getInstance(this).registerReceiver(
+                socketReadyReceiver,
+                new IntentFilter(com.example.unlimitedpossibilities12.messenger.notife.CallService.ACTION_SOCKET_READY));
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_private_chat);
 
@@ -873,6 +894,10 @@ public class GroupChatsActivity extends AppCompatActivity implements GroupMessag
 
     @Override
     protected void onDestroy() {
+        if (socketReadyReceiver != null) {
+            LocalBroadcastManager.getInstance(this).unregisterReceiver(socketReadyReceiver);
+            socketReadyReceiver = null;
+        }
         super.onDestroy();
         try {
             if (mediaPlayer != null) {
@@ -1153,8 +1178,9 @@ public class GroupChatsActivity extends AppCompatActivity implements GroupMessag
 
         stompClient = callService.getStompClient();
         if (stompClient == null || !stompClient.isConnected()) {
-            Log.e(TAG, "StompClient not available or not connected");
-            Toast.makeText(this, "WebSocket connection not available", Toast.LENGTH_LONG).show();
+            // Соединение ещё поднимается (приложение разбудил push) — экран
+            // переинициализируется сам по ACTION_SOCKET_READY, пугать не нужно
+            Log.d(TAG, "StompClient ещё не готов — ждём ACTION_SOCKET_READY");
             return;
         }
 
