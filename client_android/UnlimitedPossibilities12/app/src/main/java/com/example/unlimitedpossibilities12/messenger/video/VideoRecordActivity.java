@@ -116,6 +116,23 @@ public class VideoRecordActivity extends AppCompatActivity {
         };
         LocalBroadcastManager.getInstance(this)
                 .registerReceiver(ждёмЭкран, new IntentFilter(ScreenRecordService.ГОТОВО));
+
+        разобратьПросьбу(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent новое) {
+        super.onNewIntent(новое);
+        setIntent(новое);
+        разобратьПросьбу(новое);
+    }
+
+    /** Из шторки нажали «Стоп» — заканчиваем запись и показываем снятое. */
+    private void разобратьПросьбу(Intent что) {
+        if (что != null && ScreenRecordService.ОСТАНОВИТЬ.equals(что.getAction())
+                && ScreenRecordService.пишем) {
+            ScreenRecordService.остановить(this);
+        }
     }
 
     // ---------- камера ----------
@@ -249,9 +266,13 @@ public class VideoRecordActivity extends AppCompatActivity {
         справа.setOnClickListener(в -> ScreenRecordService.остановить(this));
         пуститьЧасы(ScreenRecordService.ПРЕДЕЛ_СЕКУНД, null);
 
-        // Уходим с глаз долой: записывать экран имеет смысл, когда человек
-        // показывает что-то другое, а не наше же окно.
-        ход.postDelayed(() -> moveTaskToBack(true), 700);
+        /*
+          Окно остаётся на месте. Прежде оно само уходило в тень сразу после
+          согласия — мол, показывать всё равно будут не нас. Со стороны это
+          выглядело так, будто приложение вышвырнуло человека на домашний
+          экран, да ещё и без спроса. Запись живёт в службе и переживёт уход
+          из приложения, так что выйти можно когда угодно и самому.
+         */
     }
 
     // ---------- просмотр и отправка ----------

@@ -73,7 +73,7 @@
     <string name="video_camera_hint">Up to 60 seconds</string>
     <string name="video_screen">Screen</string>
     <string name="video_screen_hint">With your voice, up to 3 minutes</string>
-    <string name="video_screen_running">Recording the screen.\n\nLeave the app and show what you need — the recording keeps going. Stop it from the notification shade, or come back here and press Stop.</string>
+    <string name="video_screen_running">Recording the screen.\n\nTo show something outside the app, just leave — the recording keeps going, and you can stop it from the notification shade or back here.</string>
     <string name="video_cancel">Cancel</string>
     <string name="video_stop">Stop</string>
     <string name="video_record">Record</string>

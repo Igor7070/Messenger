@@ -245,10 +245,20 @@ public class ScreenRecordService extends Service {
             }
         }
 
-        Intent стоп = new Intent(this, ScreenRecordService.class).setAction(ОСТАНОВИТЬ);
+        /*
+          «Стоп» ведёт в окно записи, а не прямо в службу. Служба остановилась
+          бы и так, но шторка осталась бы висеть поверх приложения, и человек
+          смотрел бы на свои уведомления вместо того, что он снял. Переход в
+          окно андроид закрывает шторку сам.
+         */
+        Intent стоп = new Intent(this, VideoRecordActivity.class)
+                .setAction(ОСТАНОВИТЬ)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                        | Intent.FLAG_ACTIVITY_SINGLE_TOP
+                        | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
         int флаги = PendingIntent.FLAG_UPDATE_CURRENT
                 | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
-        PendingIntent ожидание = PendingIntent.getService(this, 1, стоп, флаги);
+        PendingIntent ожидание = PendingIntent.getActivity(this, 1, стоп, флаги);
 
         return new NotificationCompat.Builder(this, КАНАЛ)
                 .setSmallIcon(R.drawable.ic_video_call)
