@@ -189,3 +189,15 @@
   cursor: not-allowed;
   opacity: 0.5;
 }
+
+/*
+  Ролик в пузыре — как снимок: без полей и без своего скругления.
+  Прежде у него оставались поля пузыря и собственные круглые углы, и
+  видео сидело в переписке вставкой в рамке, не так как на телефоне.
+*/
+.private-message-content-container.with-photo .up-video-message,
+.message-content-container.with-photo .up-video-message {
+  border-radius: 0;
+  max-width: min(420px, 100%);
+  max-height: 380px;
+}
