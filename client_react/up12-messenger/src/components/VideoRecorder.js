@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { toast } from 'react-toastify';
-import { начатьЗапись, обложка, часики, этоMp4, ПРЕДЕЛ } from '../videoMessages';
+import { начатьЗапись, обложка, часики, этоMp4, камераЕсть, ПРЕДЕЛ } from '../videoMessages';
 import '../styles/VideoRecorder.css';
 
 /**
@@ -24,6 +24,10 @@ const VideoRecorder = ({ приОтправке, приЗакрытии }) => {
   const [адрес, setАдрес] = useState(null);
   const [шлём, setШлём] = useState(false);
 
+  /* null — ещё не спросили. На настольной машине камеры обычно нет, и
+     предлагать запись с неё бессмысленно. */
+  const [камера, setКамера] = useState(null);
+
   const рукоять = useRef(null);
   const живое = useRef(null);
   const отправлено = useRef(false);
@@ -37,6 +41,12 @@ const VideoRecorder = ({ приОтправке, приЗакрытии }) => {
   useEffect(() => () => {
     if (адрес) URL.revokeObjectURL(адрес);
   }, [адрес]);
+
+  useEffect(() => {
+    let живо = true;
+    камераЕсть().then((есть) => живо && setКамера(есть));
+    return () => { живо = false; };
+  }, []);
 
   const запустить = async (откудаЖе) => {
     setОткуда(откудаЖе);
@@ -108,12 +118,17 @@ const VideoRecorder = ({ приОтправке, приЗакрытии }) => {
 
         {состояние === 'выбор' ? (
           <div className="up-rec-choice">
-            <button type="button" className="up-rec-pick" onClick={() => запустить('камера')}>
+            <button
+              type="button"
+              className="up-rec-pick"
+              onClick={() => запустить('камера')}
+              disabled={камера === false}
+            >
               <svg width="30" height="30" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z" fill="currentColor"/>
               </svg>
               <b>Camera</b>
-              <small>Up to {ПРЕДЕЛ.камера} seconds</small>
+              <small>{камера === false ? 'No camera on this computer' : `Up to ${ПРЕДЕЛ.камера} seconds`}</small>
             </button>
             <button type="button" className="up-rec-pick" onClick={() => запустить('экран')}>
               <svg width="30" height="30" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">

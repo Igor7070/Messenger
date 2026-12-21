@@ -145,8 +145,13 @@
   text-align: center;
 }
 
-.up-rec-pick:hover {
+.up-rec-pick:hover:not(:disabled) {
   border-color: var(--up-accent, #6366f1);
+}
+
+.up-rec-pick:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .up-rec-pick b {

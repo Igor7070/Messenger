@@ -48,6 +48,43 @@ function расширение(тип) {
 }
 
 /**
+ * Отчего не вышло — словами, которые что-то значат.
+ *
+ * Прежде на любую беду выдавалось «доступ не разрешён», и человек без
+ * камеры шёл искать, где он её запретил. Чаще всего камеры просто нет:
+ * на обычном настольном компьютере её и не бывает.
+ */
+function обидаПонятно(е, откуда) {
+  const имя = е && е.name;
+  if (откуда === 'экран') {
+    return имя === 'NotAllowedError'
+      ? 'Screen sharing was not allowed'
+      : 'Could not capture the screen';
+  }
+  if (имя === 'NotFoundError' || имя === 'DevicesNotFoundError') {
+    return 'No camera found on this computer';
+  }
+  if (имя === 'NotReadableError' || имя === 'TrackStartError') {
+    return 'The camera is busy in another application';
+  }
+  if (имя === 'NotAllowedError') {
+    return 'Camera access was not allowed';
+  }
+  return 'Could not start the camera';
+}
+
+/** Есть ли вообще камера: без неё предлагать запись бессмысленно. */
+export async function камераЕсть() {
+  try {
+    const всё = await navigator.mediaDevices.enumerateDevices();
+    return всё.some((у) => у.kind === 'videoinput');
+  } catch (е) {
+    // Не удалось спросить — не запрещаем: пусть попробует.
+    return true;
+  }
+}
+
+/**
  * Начать запись.
  *
  * Возвращает рукоять: поток для показа «как сейчас выглядит», остановку и
@@ -93,8 +130,8 @@ export async function начатьЗапись(откуда, { приРолик�
       поток.__исходные = [поток];
     }
   } catch (е) {
-    console.error('Не дали доступ к записи:', е);
-    приОшибке?.(откуда === 'экран' ? 'Screen sharing was not allowed' : 'Camera was not allowed');
+    console.error('Запись не началась:', е);
+    приОшибке?.(обидаПонятно(е, откуда));
     return null;
   }
 
