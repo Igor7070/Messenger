@@ -4,80 +4,47 @@ import { начатьЗапись, обложка, часики, этоMp4, ПР
 import '../styles/VideoRecorder.css';
 
 /**
- * Окно записи: сперва пишем, потом смотрим, что вышло, и только потом шлём.
+ * Окно записи: сперва выбор, потом запись, потом просмотр того, что вышло.
  *
- * Предпросмотр здесь не украшение. Голосовое, записанное мимо, человек
+ * Выбор «камера или экран» живёт здесь, а не в поле ввода: там и так четыре
+ * значка, и пятый с шестым налезали друг на друга и выходили за край.
+ *
+ * Предпросмотр тоже не украшение. Голосовое, записанное мимо, человек
  * переслушает и переживёт; снятое мимо видео — это лицо и комната, и
  * отправлять такое без возможности переснять нельзя.
  *
- * @param {'камера'|'экран'} откуда
  * @param {(данные: {blob: Blob, имя: string, тип: string, обложка: Blob|null}) => void} приОтправке
  */
-const VideoRecorder = ({ откуда, приОтправке, приЗакрытии }) => {
-  const [состояние, setСостояние] = useState('запись'); // запись | просмотр
+const VideoRecorder = ({ приОтправке, приЗакрытии }) => {
+  const [состояние, setСостояние] = useState('выбор'); // выбор | запись | просмотр
+  const [откуда, setОткуда] = useState(null);
   const [прошло, setПрошло] = useState(0);
-  const [потолок, setПотолок] = useState(откуда === 'экран' ? ПРЕДЕЛ.экран : ПРЕДЕЛ.камера);
+  const [потолок, setПотолок] = useState(ПРЕДЕЛ.камера);
   const [готовый, setГотовый] = useState(null); // {blob, имя, тип}
   const [адрес, setАдрес] = useState(null);
   const [шлём, setШлём] = useState(false);
 
   const рукоять = useRef(null);
   const живое = useRef(null);
-  const закрыт = useRef(false);
+  const отправлено = useRef(false);
 
-  useEffect(() => {
-    let живо = true;
-
-    (async () => {
-      const р = await начатьЗапись(откуда, {
-        приВремени: (сек, пот) => {
-          if (!живо) return;
-          setПрошло(сек);
-          setПотолок(пот);
-        },
-        приРолике: (ролик) => {
-          if (!живо) return;
-          setГотовый(ролик);
-          setАдрес(URL.createObjectURL(ролик.blob));
-          setСостояние('просмотр');
-        },
-        приОшибке: (беда) => {
-          toast.error(беда);
-          if (живо) приЗакрытии();
-        },
-      });
-      if (!живо) {
-        // Окно успели закрыть, пока спрашивали разрешение — гасим камеру,
-        // иначе лампочка останется гореть до перезагрузки страницы.
-        р?.отменить();
-        return;
-      }
-      рукоять.current = р;
-      if (р && живое.current) {
-        живое.current.srcObject = р.поток;
-        живое.current.play().catch(() => {});
-      }
-    })();
-
-    return () => {
-      живо = false;
-      if (!закрыт.current) рукоять.current?.отменить();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [откуда]);
+  /* Камеру и показ экрана гасим при закрытии окна: иначе лампочка на
+     ноутбуке продолжает гореть до перезагрузки страницы. */
+  useEffect(() => () => {
+    if (!отправлено.current) рукоять.current?.отменить();
+  }, []);
 
   useEffect(() => () => {
     if (адрес) URL.revokeObjectURL(адрес);
   }, [адрес]);
 
-  const переснять = () => {
-    if (адрес) URL.revokeObjectURL(адрес);
-    setАдрес(null);
-    setГотовый(null);
+  const запустить = async (откудаЖе) => {
+    setОткуда(откудаЖе);
     setПрошло(0);
+    setПотолок(откудаЖе === 'экран' ? ПРЕДЕЛ.экран : ПРЕДЕЛ.камера);
     setСостояние('запись');
-    // Перезапуск — тем же путём, что и первый заход.
-    начатьЗапись(откуда, {
+
+    const р = await начатьЗапись(откудаЖе, {
       приВремени: (сек, пот) => {
         setПрошло(сек);
         setПотолок(пот);
@@ -91,13 +58,20 @@ const VideoRecorder = ({ откуда, приОтправке, приЗакры�
         toast.error(беда);
         приЗакрытии();
       },
-    }).then((р) => {
-      рукоять.current = р;
-      if (р && живое.current) {
-        живое.current.srcObject = р.поток;
-        живое.current.play().catch(() => {});
-      }
     });
+
+    рукоять.current = р;
+    if (р && живое.current) {
+      живое.current.srcObject = р.поток;
+      живое.current.play().catch(() => {});
+    }
+  };
+
+  const переснять = () => {
+    if (адрес) URL.revokeObjectURL(адрес);
+    setАдрес(null);
+    setГотовый(null);
+    запустить(откуда);
   };
 
   const отправить = async () => {
@@ -105,7 +79,7 @@ const VideoRecorder = ({ откуда, приОтправке, приЗакры�
     setШлём(true);
     try {
       const кадр = await обложка(готовый.blob);
-      закрыт.current = true;
+      отправлено.current = true;
       приОтправке({ ...готовый, обложка: кадр });
     } catch (е) {
       console.error('Не удалось отправить ролик:', е);
@@ -115,12 +89,15 @@ const VideoRecorder = ({ откуда, приОтправке, приЗакры�
   };
 
   const размер = готовый ? (готовый.blob.size / (1024 * 1024)).toFixed(1) : '0';
+  const заголовок = состояние === 'выбор'
+    ? 'What to record'
+    : откуда === 'экран' ? 'Screen recording' : 'Video message';
 
   return (
     <div className="up-rec-wrap" onClick={(е) => е.target === е.currentTarget && приЗакрытии()}>
       <div className="up-rec-card">
         <div className="up-rec-head">
-          {откуда === 'экран' ? 'Screen recording' : 'Video message'}
+          {заголовок}
           {состояние === 'запись' && (
             <span className="up-rec-time">
               <span className="up-rec-dot" />
@@ -129,40 +106,56 @@ const VideoRecorder = ({ откуда, приОтправке, приЗакры�
           )}
         </div>
 
-        <div className="up-rec-screen">
-          {состояние === 'запись' ? (
-            <video ref={живое} muted playsInline className="up-rec-video" />
-          ) : (
-            <video src={адрес} controls playsInline className="up-rec-video" />
-          )}
-        </div>
-
-        {состояние === 'запись' ? (
-          <div className="up-rec-buttons">
-            <button type="button" className="up-rec-plain" onClick={приЗакрытии}>
-              Cancel
+        {состояние === 'выбор' ? (
+          <div className="up-rec-choice">
+            <button type="button" className="up-rec-pick" onClick={() => запустить('камера')}>
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z" fill="currentColor"/>
+              </svg>
+              <b>Camera</b>
+              <small>Up to {ПРЕДЕЛ.камера} seconds</small>
             </button>
-            <button type="button" className="up-rec-main" onClick={() => рукоять.current?.остановить()}>
-              Stop
+            <button type="button" className="up-rec-pick" onClick={() => запустить('экран')}>
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M3 4h18a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-7v2h3v2H7v-2h3v-2H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm1 2v9h16V6H4z" fill="currentColor"/>
+              </svg>
+              <b>Screen</b>
+              <small>With your voice, up to {Math.round(ПРЕДЕЛ.экран / 60)} minutes</small>
             </button>
           </div>
         ) : (
-          <>
-            <p className="up-rec-note">
-              {размер} MB{готовый && !этоMp4(готовый.тип)
-                ? ' · webm: this browser cannot record mp4, so iPhones will not play it'
-                : ''}
-            </p>
-            <div className="up-rec-buttons">
-              <button type="button" className="up-rec-plain" onClick={переснять} disabled={шлём}>
-                Record again
-              </button>
-              <button type="button" className="up-rec-main" onClick={отправить} disabled={шлём}>
-                {шлём ? 'Sending…' : 'Send'}
-              </button>
-            </div>
-          </>
+          <div className="up-rec-screen">
+            {состояние === 'запись' ? (
+              <video ref={живое} muted playsInline className="up-rec-video" />
+            ) : (
+              <video src={адрес} controls playsInline className="up-rec-video" />
+            )}
+          </div>
         )}
+
+        {состояние === 'просмотр' && (
+          <p className="up-rec-note">
+            {размер} MB{готовый && !этоMp4(готовый.тип)
+              ? ' · webm: this browser cannot record mp4, so iPhones will not play it'
+              : ''}
+          </p>
+        )}
+
+        <div className="up-rec-buttons">
+          <button type="button" className="up-rec-plain" onClick={состояние === 'просмотр' ? переснять : приЗакрытии} disabled={шлём}>
+            {состояние === 'просмотр' ? 'Record again' : 'Cancel'}
+          </button>
+          {состояние === 'запись' && (
+            <button type="button" className="up-rec-main" onClick={() => рукоять.current?.остановить()}>
+              Stop
+            </button>
+          )}
+          {состояние === 'просмотр' && (
+            <button type="button" className="up-rec-main" onClick={отправить} disabled={шлём}>
+              {шлём ? 'Sending…' : 'Send'}
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

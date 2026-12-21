@@ -123,3 +123,64 @@
   background: #0b1120;
   display: block;
 }
+
+/* Выбор, что записывать. */
+.up-rec-choice {
+  display: flex;
+  gap: 12px;
+}
+
+.up-rec-pick {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 22px 12px;
+  border: 1px solid var(--up-border, rgba(148, 163, 184, 0.14));
+  border-radius: 12px;
+  background: var(--up-surface-2, #17233c);
+  color: var(--up-text, #e2e8f0);
+  cursor: pointer;
+  text-align: center;
+}
+
+.up-rec-pick:hover {
+  border-color: var(--up-accent, #6366f1);
+}
+
+.up-rec-pick b {
+  font-size: 0.98rem;
+}
+
+.up-rec-pick small {
+  font-size: 0.78rem;
+  color: var(--up-muted, #94a3b8);
+}
+
+/*
+  Значок записи в поле ввода.
+
+  Стоит левее значка помощника, своей колонкой: два значка в общем потоке
+  налезали на остальные и вылезали за край поля.
+*/
+.private-rec-icon,
+.group-rec-icon {
+  position: absolute;
+  right: 76px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  cursor: pointer;
+  color: #67e8b5;
+}
+
+.private-rec-icon.disabled,
+.group-rec-icon.disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}

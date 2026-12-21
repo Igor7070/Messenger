@@ -2356,7 +2356,6 @@ const Messenger = () => {
       )}
       {записываем && (
         <VideoRecorder
-          откуда={записываем}
           приОтправке={отправитьВидео}
           приЗакрытии={() => setЗаписываем(null)}
         />
@@ -2670,7 +2669,8 @@ const Messenger = () => {
                             </div>
 
                             {/* Ссылка на скачивание — показываем ТОЛЬКО если НЕ изображение */}
-                            {msg.fileUrl && !/\.(jpg|jpeg|png|gif|webp)$/i.test(msg.fileUrl) && msg.messageType !== 'audio' && (
+                            {msg.fileUrl && !/\.(jpg|jpeg|png|gif|webp)$/i.test(msg.fileUrl) && msg.messageType !== 'audio'
+                                && msg.messageType !== 'video' && !/\.(mp4|mov|m4v)$/i.test(msg.fileUrl) && (
                                 <AttachmentCard
                                     url={msg.fileUrl}
                                     className={`${
@@ -2867,30 +2867,17 @@ const Messenger = () => {
                 </svg>
             </span>
             {content.length === 0 && micIconState !== 'sending' && !selectedFile && !isRecording && (
-              <>
-                <span
-                  onClick={() => isLoggedIn && setЗаписываем('камера')}
-                  className={`mic-icon ${!isLoggedIn ? 'disabled' : ''}`}
-                  role="button"
-                  aria-label="Record a video message"
-                  title="Video message"
-                >
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z" fill="#757575"/>
-                  </svg>
-                </span>
-                <span
-                  onClick={() => isLoggedIn && setЗаписываем('экран')}
-                  className={`mic-icon ${!isLoggedIn ? 'disabled' : ''}`}
-                  role="button"
-                  aria-label="Record the screen"
-                  title="Screen recording"
-                >
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M3 4h18a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-7v2h3v2H7v-2h3v-2H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm1 2v9h16V6H4z" fill="#757575"/>
-                  </svg>
-                </span>
-              </>
+              <span
+                onClick={() => isLoggedIn && setЗаписываем(true)}
+                className={`group-rec-icon ${!isLoggedIn ? 'disabled' : ''}`}
+                role="button"
+                aria-label="Record video or screen"
+                title="Video message or screen recording"
+              >
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z" fill="currentColor"/>
+                </svg>
+              </span>
             )}
             {content.length === 0 && micIconState !== 'sending' && !selectedFile && (
               <div className="mic-icon-container">

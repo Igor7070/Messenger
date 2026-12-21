@@ -347,7 +347,8 @@
 
 .input-message {
     width: 100%;
-    padding: 10px 36px 10px 36px; 
+    /* Справа три значка: помощник, запись, микрофон. */
+    padding: 10px 104px 10px 36px; 
     border: 1px solid rgba(148, 163, 184, 0.3);
     border-radius: 5px;
     resize: none;

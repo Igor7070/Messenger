@@ -355,7 +355,9 @@
 
 .private-input-message {
     width: 100%;
-    padding: 10px 44px 10px 44px;
+    /* Справа теперь три значка: помощник, запись, микрофон — текст не
+       должен заезжать под них. */
+    padding: 10px 108px 10px 44px;
     border: 1px solid rgba(148, 163, 184, 0.3);
     border-radius: 5px;
     resize: none;
