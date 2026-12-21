@@ -157,6 +157,12 @@ public class WebSocketMessageController {
     private String shortPreview(Message saved) {
         String type = saved.getMessageType();
         if ("audio".equalsIgnoreCase(type)) return "Voice message";
+        if ("video".equalsIgnoreCase(type)) {
+            // Запись экрана и ролик с камеры различаем по имени файла:
+            // подписать «Видео» там, где показывали экран, значит сбить с толку.
+            String адрес = saved.getFileUrl();
+            return адрес != null && адрес.contains("screen_") ? "Screen recording" : "Video message";
+        }
         String text = saved.getContent();
         if (text == null || text.isBlank()) {
             if ("file".equalsIgnoreCase(type)) {

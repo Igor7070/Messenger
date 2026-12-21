@@ -94,6 +94,11 @@ const previewOf = (chat, message, currentUserId) => {
 
   let body;
   if (message.messageType === 'audio') body = 'Voice message';
+  // Запись экрана и ролик с камеры различаем по имени файла: подписать
+  // строку «Видео» там, где показывали экран, значит сбить с толку.
+  else if (message.messageType === 'video') {
+    body = (message.fileUrl || '').includes('screen_') ? 'Screen recording' : 'Video message';
+  }
   else if (message.messageType === 'file') body = isImage(message) ? 'Photo' : 'File';
   else body = message.content;
 
