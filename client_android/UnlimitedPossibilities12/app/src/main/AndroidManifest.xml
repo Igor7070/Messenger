@@ -211,6 +211,26 @@
             android:exported="false"
             android:foregroundServiceType="phoneCall" />
 
+        <!-- Запись видеосообщения: камера или экран -->
+        <activity
+            android:name=".messenger.video.VideoRecordActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.UnlimitedPossibilities12" />
+
+        <!-- Просмотр ролика во весь экран -->
+        <activity
+            android:name=".messenger.video.VideoPlayerActivity"
+            android:exported="false"
+            android:theme="@style/Theme.UnlimitedPossibilities12" />
+
+        <!-- Пишет экран в файл, пока человек показывает что-то вне мессенджера -->
+        <service
+            android:name=".messenger.video.ScreenRecordService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
+
         <!-- Держит разрешение на съёмку экрана и строку в шторке, пока идёт показ -->
         <service
             android:name=".messenger.notife.ScreenShareService"

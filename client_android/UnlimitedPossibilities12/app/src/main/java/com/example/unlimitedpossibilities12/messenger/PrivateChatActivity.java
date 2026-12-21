@@ -545,6 +545,7 @@ public class PrivateChatActivity extends AppCompatActivity implements MessageAda
             aiSparkleDrawable.setTint(Color.parseColor("#757575"));
         }
         updateInputIcons();  // Обновляем сразу, чтобы AI появилась при запуске
+        завестиЗаписьВидео();
 
         // Добавлено: Обработчик нажатия на иконку скрепки
         inputMessage.setOnTouchListener((v, event) -> {
@@ -2396,6 +2397,10 @@ public class PrivateChatActivity extends AppCompatActivity implements MessageAda
     @Override
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == ЗАПИСЬ_ВИДЕО) {
+            if (resultCode == RESULT_OK && data != null) принятьЗаписьВидео(data);
+            return;
+        }
         if (requestCode == FILE_PICKER_REQUEST_CODE && resultCode == RESULT_OK && data != null) {
             selectedFileUri = data.getData();
             if (selectedFileUri != null) {
@@ -2661,6 +2666,52 @@ public class PrivateChatActivity extends AppCompatActivity implements MessageAda
         }
     }
 
+
+    // ---------- видеосообщения ----------
+
+    /** Какой ответ ждём от окна записи. */
+    private static final int ЗАПИСЬ_ВИДЕО = 9811;
+
+    /** Обложка снятого ролика: приходит отдельным файлом вместе с ним. */
+    private void завестиЗаписьВидео() {
+        android.widget.ImageView значок = findViewById(R.id.video_icon);
+        if (значок == null) return;
+        значок.setOnClickListener(в -> startActivityForResult(
+                new Intent(this, com.example.unlimitedpossibilities12.messenger.video.VideoRecordActivity.class),
+                ЗАПИСЬ_ВИДЕО));
+    }
+
+    /**
+     * Снятое окном записи уходит в переписку.
+     *
+     * Сперва на сервер уезжает сам ролик, затем его первый кадр, и только
+     * после этого уходит сообщение: иначе у собеседника на миг появилась бы
+     * пустая строка без заставки.
+     */
+    private void принятьЗаписьВидео(Intent данные) {
+        String ролик = данные.getStringExtra(
+                com.example.unlimitedpossibilities12.messenger.video.VideoRecordActivity.РОЛИК);
+        String обложка = данные.getStringExtra(
+                com.example.unlimitedpossibilities12.messenger.video.VideoRecordActivity.ОБЛОЖКА);
+        if (ролик == null) return;
+
+        com.example.unlimitedpossibilities12.messenger.video.ВидеоОтправка.отправить(
+                this, apiService,
+                new java.io.File(ролик),
+                обложка == null ? null : new java.io.File(обложка),
+                (адресРолика, адресОбложки) -> sendVideoMessage(адресРолика, адресОбложки));
+    }
+
+    /** То же, что sendMessageWithFile, но с обложкой ролика. */
+    private void sendVideoMessage(String fileUrl, String previewUrl) {
+        видеоОбложка = previewUrl;
+        sendMessageWithFile("", fileUrl, "video");
+        видеоОбложка = null;
+    }
+
+    /** Обложка, которую надо вложить в ближайшее отправляемое сообщение. */
+    private String видеоОбложка;
+
     private void sendMessageWithFile(String content, String fileUrl, String messageType) {
         Message message = new Message();
         long tempId = System.currentTimeMillis();
@@ -2699,7 +2750,10 @@ public class PrivateChatActivity extends AppCompatActivity implements MessageAda
                 }
                 jsonMessage.put("delivered_status", false);
                 jsonMessage.put("read_status", false);
-                jsonMessage.put("messageType", messageType); // Добавлено: Добавление messageType в JSON
+                jsonMessage.put("messageType", messageType);
+                if (видеоОбложка != null) {
+                    jsonMessage.put("previewUrl", видеоОбложка);
+                } // Добавлено: Добавление messageType в JSON
 
                 String destination = "/app/sendMessage/chat/" + chatId;
                 Log.d(TAG, "Sending message to: " + destination + ", payload: " + jsonMessage.toString());

@@ -67,6 +67,13 @@ dependencies {
     // скачивает само приложение — пользователю не нужно искать её в настройках
     implementation("com.alphacephei:vosk-android:0.3.47")
 
+    // Съёмка видеосообщений: своя камера в приложении, а не чужое окно
+    implementation("androidx.camera:camera-core:1.3.4")
+    implementation("androidx.camera:camera-camera2:1.3.4")
+    implementation("androidx.camera:camera-lifecycle:1.3.4")
+    implementation("androidx.camera:camera-video:1.3.4")
+    implementation("androidx.camera:camera-view:1.3.4")
+
     testImplementation(libs.junit)
     androidTestImplementation(libs.ext.junit)
     androidTestImplementation(libs.espresso.core)

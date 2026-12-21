@@ -729,6 +729,7 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.MessageV
         ImageView ttsIconAudio;
         ImageView ttsTranslatedIconAudio;
         ImageView imagePreview;
+        ImageView videoBadge; // треугольник поверх заставки ролика
         View imageCard; // карточка со скруглением вокруг снимка // *** ДОБАВЛЕНО: Превью изображения для файлов в личном чате ***
         // ДОБАВЛЕНО: Превью ссылок
         CardView linkPreviewCard;
@@ -785,6 +786,7 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.MessageV
             ttsTranslatedIconAudio = itemView.findViewById(R.id.tts_translated_icon_audio);
             imagePreview = itemView.findViewById(R.id.image_preview);
             PhotoBubble.keepInShape(imagePreview);
+            videoBadge = itemView.findViewById(R.id.video_play_badge);
             imageCard = itemView.findViewById(R.id.image_card); // *** ДОБАВЛЕНО: Превью изображения ***
             // ДОБАВЛЕНО: Превью ссылок
             linkPreviewCard = itemView.findViewById(R.id.link_preview_card);
@@ -995,6 +997,14 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.MessageV
             // ЯВНО скрываем image_preview в начале bind — чтобы старое превью не оставалось
             imagePreview.setVisibility(View.GONE);
             if (imageCard != null) imageCard.setVisibility(View.GONE);
+            if (videoBadge != null) videoBadge.setVisibility(View.GONE);
+            // Строки переиспользуются: рост, заданный под ролик, иначе
+            // достанется следующему снимку.
+            android.view.ViewGroup.LayoutParams мера0 = imagePreview.getLayoutParams();
+            if (мера0 != null && мера0.height != android.view.ViewGroup.LayoutParams.WRAP_CONTENT) {
+                мера0.height = android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
+                imagePreview.setLayoutParams(мера0);
+            }
             imagePreview.setOnClickListener(null); // убираем старый обработчик
             // Точка «в сети» живёт у края аватара: без него её показывать негде,
             // а от прошлого сообщения в этой же вьюхе она уезжала к краю экрана
@@ -1586,7 +1596,47 @@ public class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.MessageV
 
                 String lowerFileUrl = fileUrl.toLowerCase();
 
-                if (lowerFileUrl.endsWith(".jpg") || lowerFileUrl.endsWith(".jpeg") ||
+                boolean видеоли = "video".equalsIgnoreCase(message.getMessageType())
+                        || lowerFileUrl.endsWith(".mp4") || lowerFileUrl.endsWith(".mov")
+                        || lowerFileUrl.endsWith(".m4v");
+
+                if (видеоли) {
+                    /*
+                      Ролик показываем заставкой, а не проигрывателем: десяток
+                      проигрывателей в строках списка — это десяток кодировщиков
+                      разом и подогретый телефон. Нажали — открывается во весь
+                      экран, и сервер отдаёт файл кусками.
+                     */
+                    fileLinkContainer.setVisibility(View.GONE);
+                    audioContainer.setVisibility(View.GONE);
+                    attachmentUnavailable.setVisibility(View.GONE);
+                    imagePreview.setVisibility(View.VISIBLE);
+                    if (imageCard != null) imageCard.setVisibility(View.VISIBLE);
+                    if (videoBadge != null) videoBadge.setVisibility(View.VISIBLE);
+
+                    /* Заставке задаём рост сами. Запись экрана — кадр
+                       телефона целиком, и в полную высоту он занял бы
+                       пол-ленты; обрезанная по центру полоска читается
+                       не хуже и не распирает переписку. */
+                    android.view.ViewGroup.LayoutParams мера = imagePreview.getLayoutParams();
+                    мера.height = Math.round(240 * context.getResources().getDisplayMetrics().density);
+                    imagePreview.setLayoutParams(мера);
+                    imagePreview.setScaleType(ImageView.ScaleType.CENTER_CROP);
+
+                    String заставка = message.getPreviewUrl();
+                    стекло(context)
+                            .load(заставка != null && !заставка.isEmpty() ? заставка : fileUrl)
+                            .placeholder(R.drawable.bg_message_image_placeholder)
+                            .into(imagePreview);
+
+                    imagePreview.setOnClickListener(v -> {
+                        if (выбор != null && выбор.идёт()) { выбор.переключить(message); return; }
+                        context.startActivity(new Intent(context,
+                                com.example.unlimitedpossibilities12.messenger.video.VideoPlayerActivity.class)
+                                .putExtra(com.example.unlimitedpossibilities12.messenger.video.VideoPlayerActivity.АДРЕС, fileUrl));
+                    });
+
+                } else if (lowerFileUrl.endsWith(".jpg") || lowerFileUrl.endsWith(".jpeg") ||
                         lowerFileUrl.endsWith(".png") || lowerFileUrl.endsWith(".gif")) {
                     // Изображение — превью
                     fileLinkContainer.setVisibility(View.GONE);

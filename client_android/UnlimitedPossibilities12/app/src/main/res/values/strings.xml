@@ -67,6 +67,19 @@
     <string name="settings_sound_hint">Play a sound with the notification</string>
     <string name="settings_system_notifications">Android notification settings</string>
     <string name="settings_system_notifications_hint">Channel, importance and permission</string>
+    <!-- Видеосообщения и запись экрана -->
+    <string name="video_what_to_record">What to record</string>
+    <string name="video_camera">Camera</string>
+    <string name="video_camera_hint">Up to 60 seconds</string>
+    <string name="video_screen">Screen</string>
+    <string name="video_screen_hint">With your voice, up to 3 minutes</string>
+    <string name="video_screen_running">Recording the screen.\n\nLeave the app and show what you need — the recording keeps going. Stop it from the notification shade, or come back here and press Stop.</string>
+    <string name="video_cancel">Cancel</string>
+    <string name="video_stop">Stop</string>
+    <string name="video_record">Record</string>
+    <string name="video_send">Send</string>
+    <string name="video_again">Record again</string>
+    <string name="video_play">Play the video</string>
     <string name="settings_account">Account</string>
     <string name="settings_recovery_code">Recovery code</string>
     <string name="settings_recovery_code_hint">The only way back if you forget your password. Getting a new code cancels the previous one</string>

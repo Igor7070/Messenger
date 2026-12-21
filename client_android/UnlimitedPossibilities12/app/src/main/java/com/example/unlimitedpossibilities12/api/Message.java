@@ -12,6 +12,8 @@ public class Message {
     private User sender;
     private Chat chat;
     private String fileUrl;
+    /** Обложка видео: первый кадр, снятый при записи. */
+    private String previewUrl;
     @SerializedName("delivered_status")
     private boolean delivered;
     @SerializedName("read_status")
@@ -81,6 +83,14 @@ public class Message {
 
     public void setChat(Chat chat) {
         this.chat = chat;
+    }
+
+    public String getPreviewUrl() {
+        return previewUrl;
+    }
+
+    public void setPreviewUrl(String previewUrl) {
+        this.previewUrl = previewUrl;
     }
 
     public String getFileUrl() {

@@ -152,6 +152,17 @@
                     android:contentDescription="@string/image_viewer_photo"
                     android:clickable="true"
                     android:focusable="true" />
+
+                <!-- Треугольник поверх заставки: иначе кадр видео не
+                     отличить от обычного снимка -->
+                <ImageView
+                    android:id="@+id/video_play_badge"
+                    android:layout_width="54dp"
+                    android:layout_height="54dp"
+                    android:layout_gravity="center"
+                    android:src="@drawable/ic_video_play"
+                    android:contentDescription="@string/video_play"
+                    android:visibility="gone" />
             </com.google.android.material.card.MaterialCardView>
 
             <!-- Содержимое сообщения -->

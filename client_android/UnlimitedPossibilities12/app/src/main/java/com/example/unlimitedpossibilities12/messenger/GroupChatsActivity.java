@@ -304,6 +304,7 @@ public class GroupChatsActivity extends AppCompatActivity implements GroupMessag
         if (aiSparkleDrawable != null) {
             aiSparkleDrawable.setTint(Color.parseColor("#757575"));
         }
+        завестиЗаписьВидео();
         updateInputIcons();  // Обновляем сразу, чтобы иконки появились корректно
 
         // Иконка ассистента — по центру панели иконок
@@ -1731,6 +1732,10 @@ public class GroupChatsActivity extends AppCompatActivity implements GroupMessag
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == ЗАПИСЬ_ВИДЕО) {
+            if (resultCode == RESULT_OK && data != null) принятьЗаписьВидео(data);
+            return;
+        }
         if (requestCode == FILE_PICKER_REQUEST_CODE && resultCode == RESULT_OK && data != null) {
             selectedFileUri = data.getData();
             if (selectedFileUri != null) {
@@ -1884,6 +1889,52 @@ public class GroupChatsActivity extends AppCompatActivity implements GroupMessag
         }
     }
 
+
+    // ---------- видеосообщения ----------
+
+    /** Какой ответ ждём от окна записи. */
+    private static final int ЗАПИСЬ_ВИДЕО = 9811;
+
+    /** Обложка снятого ролика: приходит отдельным файлом вместе с ним. */
+    private void завестиЗаписьВидео() {
+        android.widget.ImageView значок = findViewById(R.id.video_icon);
+        if (значок == null) return;
+        значок.setOnClickListener(в -> startActivityForResult(
+                new Intent(this, com.example.unlimitedpossibilities12.messenger.video.VideoRecordActivity.class),
+                ЗАПИСЬ_ВИДЕО));
+    }
+
+    /**
+     * Снятое окном записи уходит в переписку.
+     *
+     * Сперва на сервер уезжает сам ролик, затем его первый кадр, и только
+     * после этого уходит сообщение: иначе у собеседника на миг появилась бы
+     * пустая строка без заставки.
+     */
+    private void принятьЗаписьВидео(Intent данные) {
+        String ролик = данные.getStringExtra(
+                com.example.unlimitedpossibilities12.messenger.video.VideoRecordActivity.РОЛИК);
+        String обложка = данные.getStringExtra(
+                com.example.unlimitedpossibilities12.messenger.video.VideoRecordActivity.ОБЛОЖКА);
+        if (ролик == null) return;
+
+        com.example.unlimitedpossibilities12.messenger.video.ВидеоОтправка.отправить(
+                this, apiService,
+                new java.io.File(ролик),
+                обложка == null ? null : new java.io.File(обложка),
+                (адресРолика, адресОбложки) -> sendVideoMessage(адресРолика, адресОбложки));
+    }
+
+    /** То же, что sendMessageWithFile, но с обложкой ролика. */
+    private void sendVideoMessage(String fileUrl, String previewUrl) {
+        видеоОбложка = previewUrl;
+        sendMessageWithFile("", fileUrl, "video");
+        видеоОбложка = null;
+    }
+
+    /** Обложка, которую надо вложить в ближайшее отправляемое сообщение. */
+    private String видеоОбложка;
+
     private void sendMessageWithFile(String content, String fileUrl, String messageType) {
         Message message = new Message();
         long tempId = System.currentTimeMillis();
@@ -1928,7 +1979,10 @@ public class GroupChatsActivity extends AppCompatActivity implements GroupMessag
                 }
                 jsonMessage.put("delivered_status", false);
                 jsonMessage.put("read_status", false);
-                jsonMessage.put("messageType", messageType); // *** ДОБАВЛЕНО: Добавление messageType в JSON ***
+                jsonMessage.put("messageType", messageType);
+                if (видеоОбложка != null) {
+                    jsonMessage.put("previewUrl", видеоОбложка);
+                } // *** ДОБАВЛЕНО: Добавление messageType в JSON ***
 
                 String destination = editingMessageId != null ?
                         "/app/editMessage/" + chatId :

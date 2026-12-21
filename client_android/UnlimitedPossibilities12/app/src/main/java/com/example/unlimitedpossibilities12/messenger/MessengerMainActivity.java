@@ -1437,6 +1437,11 @@ public class MessengerMainActivity extends AppCompatActivity {
         String body;
         if ("audio".equals(type)) {
             body = "Voice message";
+        } else if ("video".equals(type)) {
+            // Запись экрана и снятое на камеру различаем по имени файла:
+            // служба записи экрана кладёт его как screen_<время>.mp4
+            String файл = message.getFileUrl();
+            body = файл != null && файл.contains("screen_") ? "Screen recording" : "Video message";
         } else if ("file".equals(type)) {
             body = isImage(message) ? "Photo" : "File";
         } else {
