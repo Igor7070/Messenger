@@ -28,6 +28,7 @@ import TranscriptionSettingsModal from './TranscriptionSettingsModal';
 import AiMessageGeneratorDialog from './AiMessageGeneratorDialog';
 import { getCachedPreview, loadPreview, shortLinkLabel } from '../utils/linkPreviewCache';
 import { isMissingAttachment, rememberMissingAttachment } from '../utils/missingAttachments';
+import VideoRecorder from './VideoRecorder';
 import { loadCachedMessages, cacheMessages } from '../utils/messageCache';
 import AttachmentCard from './AttachmentCard';
 
@@ -217,6 +218,8 @@ const PrivateChat = () => {
   const [isRecording, setIsRecording] = useState(false);
   const [audioBlob, setAudioBlob] = useState(null);
   const [micIconState, setMicIconState] = useState('mic'); // 'mic', 'recording', 'sending'
+  /* Какую запись ведём: 'камера', 'экран' или ничего. */
+  const [записываем, setЗаписываем] = useState(null);
 
   // Состояния для аудиоплеера
   const [audioProgress, setAudioProgress] = useState({}); // { [msgId]: { currentTime: 0, duration: 0, isPlaying: false, isReady: false, error: null } }
@@ -1727,6 +1730,54 @@ const PrivateChat = () => {
   };
 
   // ИЗМЕНЕНО: Метод для отправки аудиосообщения
+  /**
+   * Отправка ролика: сам файл и отдельно его первый кадр.
+   *
+   * Обложка уходит вторым файлом, а не внутри ролика: лента показывает её
+   * сразу, не трогая само видео.
+   */
+  const отправитьВидео = async ({ blob, имя, тип, обложка: кадр }) => {
+    setЗаписываем(null);
+    try {
+      const ролик = new File([blob], имя, { type: тип });
+      const адресРолика = await uploadFile(ролик);
+
+      let адресОбложки = null;
+      if (кадр) {
+        try {
+          const картинка = new File([кадр], имя.replace(/\.\w+$/, '.jpg'), { type: 'image/jpeg' });
+          адресОбложки = await uploadFile(картинка);
+        } catch (е) {
+          console.warn('Обложка не ушла, обойдёмся без неё:', е);
+        }
+      }
+
+      const сообщение = {
+        id: Date.now(),
+        content: '',
+        sender: { id: userId, username },
+        chat: { id: chatId, name: chatName },
+        fileUrl: адресРолика,
+        previewUrl: адресОбложки,
+        delivered: false,
+        read: false,
+        timestamp: new Date().toISOString(),
+        messageType: 'video',
+        contentType: тип,
+      };
+
+      if (client && client.connected) {
+        client.publish({ destination: `/app/sendMessage/chat/${chatId}`, body: JSON.stringify(сообщение) });
+        sendNotification(сообщение, '');
+      } else {
+        toast.error('WebSocket not connected');
+      }
+    } catch (е) {
+      console.error('Ролик не отправился:', е);
+      toast.error('Failed to send the recording');
+    }
+  };
+
   const sendAudioMessage = async (audioBlob) => {
     if (!audioBlob || !userId) {
         console.warn('Audio or userId is missing');
@@ -2900,6 +2951,28 @@ const PrivateChat = () => {
                         {/* Снимок идёт перед подписью: прежде подпись стояла над фотографией,
                             а в переписке принято наоборот — сперва снимок, текст под ним. */}
                         {/* Превью изображения — показываем, если fileUrl заканчивается на картинку */}
+                        {/* Ролик с камеры или запись экрана: обложкой идёт
+                            первый кадр, снятый при записи. */}
+                        {(msg.messageType === 'video' || (msg.fileUrl && /\.(mp4|mov|m4v)$/i.test(msg.fileUrl))) && msg.fileUrl && (
+                          <div className="image-preview-container">
+                            {isMissingAttachment(msg.fileUrl) ? (
+                              <span className="attachment-unavailable">Video unavailable</span>
+                            ) : (
+                              <video
+                                src={msg.fileUrl}
+                                poster={msg.previewUrl || undefined}
+                                controls
+                                playsInline
+                                preload="metadata"
+                                className="up-video-message"
+                                onError={() => {
+                                  console.warn('Ролик не открылся:', msg.fileUrl);
+                                  rememberMissingAttachment(msg.fileUrl);
+                                }}
+                              />
+                            )}
+                          </div>
+                        )}
                         {msg.fileUrl && /\.(jpg|jpeg|png|gif|webp)$/i.test(msg.fileUrl) && (
                           <div className="image-preview-container">
                         {/*
@@ -3188,6 +3261,32 @@ const PrivateChat = () => {
                   <path d="M2 12L12 17L22 12" fill="#6200EA"/>
                 </svg>
               </span>
+              {content.length === 0 && micIconState !== 'sending' && !selectedFile && !isRecording && (
+                <>
+                  <span
+                    onClick={() => userId && setЗаписываем('камера')}
+                    className={`private-mic-icon ${!userId ? 'disabled' : ''}`}
+                    role="button"
+                    aria-label="Record a video message"
+                    title="Video message"
+                  >
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z" fill="#757575"/>
+                    </svg>
+                  </span>
+                  <span
+                    onClick={() => userId && setЗаписываем('экран')}
+                    className={`private-mic-icon ${!userId ? 'disabled' : ''}`}
+                    role="button"
+                    aria-label="Record the screen"
+                    title="Screen recording"
+                  >
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M3 4h18a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-7v2h3v2H7v-2h3v-2H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm1 2v9h16V6H4z" fill="#757575"/>
+                    </svg>
+                  </span>
+                </>
+              )}
               {content.length === 0 && micIconState !== 'sending' && !selectedFile && (
                   <div className="private-mic-icon-container">
                       <span
@@ -3311,6 +3410,13 @@ const PrivateChat = () => {
           callType={incomingCall.type}
           onAccept={() => acceptCall(navigate)}
           onReject={rejectCall}
+        />
+      )}
+      {записываем && (
+        <VideoRecorder
+          откуда={записываем}
+          приОтправке={отправитьВидео}
+          приЗакрытии={() => setЗаписываем(null)}
         />
       )}
       <AiMessageGeneratorDialog

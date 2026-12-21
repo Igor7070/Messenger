@@ -1,0 +1,219 @@
+/**
+ * Видеосообщения и записи экрана: запись, обложка, пределы.
+ *
+ * Общее место для трёх экранов переписки — иначе один и тот же десяток
+ * тонкостей (выбор формата, потолок длительности, снятие первого кадра)
+ * разъехался бы по ним в трёх немного разных видах.
+ */
+
+/** Потолки. Место на томе не бесконечно, а видео копится незаметно. */
+export const ПРЕДЕЛ = {
+  камера: 60,      // секунд
+  экран: 180,      // секунд
+  байт: 25 * 1024 * 1024,
+};
+
+/**
+ * В чём писать.
+ *
+ * MP4 с H.264 — единственный формат, который играют все: Chrome, Android и
+ * будущий айфон. Safari webm не открывает вовсе, поэтому webm берём только
+ * там, где mp4 записать нечем (Firefox), и знаем, что такой ролик на
+ * айфоне не откроется.
+ */
+export function лучшийФормат() {
+  const хочется = [
+    'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+    'video/mp4;codecs=h264,aac',
+    'video/mp4',
+    'video/webm;codecs=vp9,opus',
+    'video/webm;codecs=vp8,opus',
+    'video/webm',
+  ];
+  for (const тип of хочется) {
+    if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(тип)) {
+      return тип;
+    }
+  }
+  return '';
+}
+
+/** mp4 ли выбранный формат — чтобы предупредить, когда нет. */
+export function этоMp4(тип) {
+  return (тип || '').startsWith('video/mp4');
+}
+
+function расширение(тип) {
+  return этоMp4(тип) ? 'mp4' : 'webm';
+}
+
+/**
+ * Начать запись.
+ *
+ * Возвращает рукоять: поток для показа «как сейчас выглядит», остановку и
+ * отмену. Готовый ролик приходит в `приРолике` — после остановки или когда
+ * вышло время.
+ *
+ * @param {'камера'|'экран'} откуда
+ */
+export async function начатьЗапись(откуда, { приРолике, приВремени, приОшибке }) {
+  const тип = лучшийФормат();
+  if (!тип) {
+    приОшибке?.('This browser cannot record video');
+    return null;
+  }
+
+  let поток;
+  try {
+    if (откуда === 'экран') {
+      // Экран без голоса почти бесполезен: смысл в том, чтобы показать и
+      // рассказать. Звук самого устройства не просим — он капризен и на
+      // части машин рушит весь запрос целиком.
+      const экран = await navigator.mediaDevices.getDisplayMedia({
+        video: { frameRate: 15 },
+        audio: false,
+      });
+      let голос = null;
+      try {
+        голос = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch (е) {
+        console.warn('Микрофон недоступен, пишем экран без голоса:', е);
+      }
+      поток = new MediaStream([
+        ...экран.getVideoTracks(),
+        ...(голос ? голос.getAudioTracks() : []),
+      ]);
+      // Запас: человек может прекратить показ кнопкой самого браузера.
+      поток.__исходные = [экран, голос].filter(Boolean);
+    } else {
+      поток = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
+        audio: true,
+      });
+      поток.__исходные = [поток];
+    }
+  } catch (е) {
+    console.error('Не дали доступ к записи:', е);
+    приОшибке?.(откуда === 'экран' ? 'Screen sharing was not allowed' : 'Camera was not allowed');
+    return null;
+  }
+
+  const писарь = new MediaRecorder(поток, {
+    mimeType: тип,
+    videoBitsPerSecond: откуда === 'экран' ? 1500000 : 1000000,
+    audioBitsPerSecond: 96000,
+  });
+
+  const куски = [];
+  let отменено = false;
+
+  писарь.ondataavailable = (е) => {
+    if (е.data.size > 0) куски.push(е.data);
+  };
+
+  const погасить = () => {
+    (поток.__исходные || [поток]).forEach((п) => п.getTracks().forEach((д) => д.stop()));
+    clearInterval(часы);
+  };
+
+  писарь.onstop = async () => {
+    погасить();
+    if (отменено) return;
+    const ролик = new Blob(куски, { type: тип });
+    if (ролик.size > ПРЕДЕЛ.байт) {
+      приОшибке?.('The recording is too large (over 25 MB). Try a shorter one.');
+      return;
+    }
+    приРолике?.({
+      blob: ролик,
+      тип,
+      имя: `${откуда === 'экран' ? 'screen' : 'video'}_${Date.now()}.${расширение(тип)}`,
+    });
+  };
+
+  // Человек может остановить показ экрана кнопкой браузера, минуя нашу.
+  поток.getVideoTracks().forEach((дорожка) => {
+    дорожка.onended = () => {
+      if (писарь.state === 'recording') писарь.stop();
+    };
+  });
+
+  const потолок = откуда === 'экран' ? ПРЕДЕЛ.экран : ПРЕДЕЛ.камера;
+  let прошло = 0;
+  const часы = setInterval(() => {
+    прошло += 1;
+    приВремени?.(прошло, потолок);
+    if (прошло >= потолок && писарь.state === 'recording') писарь.stop();
+  }, 1000);
+
+  писарь.start(1000);
+
+  return {
+    поток,
+    тип,
+    потолок,
+    остановить: () => {
+      if (писарь.state === 'recording') писарь.stop();
+    },
+    отменить: () => {
+      отменено = true;
+      if (писарь.state === 'recording') писарь.stop();
+      else погасить();
+    },
+  };
+}
+
+/**
+ * Первый кадр ролика — картинкой.
+ *
+ * Без обложки лента и список переписок тянули бы ролик целиком ради одной
+ * заставки. Снимаем не нулевую секунду, а чуть позже: в самом начале кадр
+ * часто ещё чёрный.
+ */
+export function обложка(ролик) {
+  return new Promise((готово) => {
+    const видео = document.createElement('video');
+    видео.preload = 'metadata';
+    видео.muted = true;
+    видео.playsInline = true;
+    const адрес = URL.createObjectURL(ролик);
+
+    const прибрать = (итог) => {
+      URL.revokeObjectURL(адрес);
+      готово(итог);
+    };
+
+    видео.onloadeddata = () => {
+      try {
+        видео.currentTime = Math.min(0.2, (видео.duration || 1) / 2);
+      } catch (е) {
+        прибрать(null);
+      }
+    };
+
+    видео.onseeked = () => {
+      try {
+        const ширина = Math.min(480, видео.videoWidth || 480);
+        const высота = Math.round((видео.videoHeight || 360) * (ширина / (видео.videoWidth || 480)));
+        const холст = document.createElement('canvas');
+        холст.width = ширина;
+        холст.height = высота;
+        холст.getContext('2d').drawImage(видео, 0, 0, ширина, высота);
+        холст.toBlob((картинка) => прибрать(картинка), 'image/jpeg', 0.7);
+      } catch (е) {
+        console.warn('Не вышло снять обложку:', е);
+        прибрать(null);
+      }
+    };
+
+    видео.onerror = () => прибрать(null);
+    видео.src = адрес;
+  });
+}
+
+/** 95 секунд → «1:35». */
+export function часики(секунды) {
+  const м = Math.floor(секунды / 60);
+  const с = секунды % 60;
+  return `${м}:${с < 10 ? '0' : ''}${с}`;
+}

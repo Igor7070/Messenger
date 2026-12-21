@@ -8,8 +8,11 @@ import org.springframework.core.io.UrlResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpRange;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -26,8 +29,21 @@ public class FileDownloadController {
     @Autowired // ДОБАВЛЕНО
     private MessageService messageService; // Для доступа к messageType
 
+    /**
+     * Сколько отдавать за один заход, когда проигрыватель просит «от сих».
+     *
+     * Запрошенный конец часто равен концу файла: проигрыватель берёт всё
+     * оставшееся. Отдавать весь хвост — значит снова гнать ролик целиком,
+     * ради чего всё и затевалось. Поэтому режем по мегабайту: следующий
+     * кусок он попросит сам.
+     */
+    private static final long КУСОК = 1024L * 1024;
+
     @GetMapping({"/{filename:.+}", "/download/{filename:.+}"}) // Поддержка /uploads/photo.jpg и /api/files/download/photo.jpg
-    public ResponseEntity<Resource> downloadFile(@PathVariable String filename) {
+    public ResponseEntity<?> downloadFile(
+            @PathVariable String filename,
+            @RequestHeader(value = HttpHeaders.RANGE, required = false) String диапазон,
+            jakarta.servlet.http.HttpServletResponse ответ) {
         try {
             // Декодируем имя файла
             String decodedFilename = URLDecoder.decode(filename, StandardCharsets.UTF_8.toString());
@@ -47,6 +63,28 @@ public class FileDownloadController {
                     System.err.println("Warning: Serving .webm file: " + decodedFilename + " as audio/webm;codecs=opus (messageType=" + (message != null ? message.getMessageType() : "not found") + ")");
                 } else if (mimeType == null) {
                     mimeType = determineMimeType(decodedFilename);
+                }
+
+                /*
+                  Видео отдаём иначе, чем всё прочее.
+
+                  Прежде заголовок Accept-Ranges обещал выдачу по кускам, но
+                  запроса Range никто не разбирал — файл всегда уходил целиком
+                  и с пометкой «скачать». Для голосовых это сходило, а ролик
+                  из-за этого нельзя перемотать: чтобы увидеть середину, его
+                  приходилось выкачать весь.
+                 */
+                boolean видео = com.example.unl_pos12.service.MessageService
+                        .видеоли(mimeType, decodedFilename);
+                if (видео) {
+                    /*
+                      Пишем ответ сами, а не отдаём Spring готовый объект:
+                      преобразователь для кусков ресурса в этом приложении не
+                      зарегистрирован, и на каждый запрос с Range выходила
+                      пятисотая. Возврат null означает «ответ уже написан».
+                     */
+                    отдатьВидео(filePath, mimeType, resource.getFilename(), диапазон, ответ);
+                    return null;
                 }
 
                 // Проверка Content-Length
@@ -72,6 +110,116 @@ public class FileDownloadController {
             System.err.println("Error downloading file: " + e.getMessage());
             e.printStackTrace();
             return ResponseEntity.status(500).body(null);
+        }
+    }
+
+    /**
+     * Отдача видео: целиком или куском, если проигрыватель просит «от сих».
+     *
+     * Прежде заголовок Accept-Ranges обещал выдачу по кускам, но запроса
+     * Range никто не разбирал — файл всегда уходил целиком и с пометкой
+     * «скачать». Для голосовых это сходило, а ролик из-за этого нельзя было
+     * перемотать: чтобы увидеть середину, приходилось выкачать весь.
+     */
+    private void отдатьВидео(Path файл, String типСодержимого, String имя,
+                             String диапазон, jakarta.servlet.http.HttpServletResponse ответ) throws Exception {
+        long длина = Files.size(файл);
+        long начало = 0;
+        long конец = длина - 1;
+        boolean кусок = false;
+
+        if (диапазон != null && !диапазон.isBlank()) {
+            try {
+                HttpRange просьба = HttpRange.parseRanges(диапазон).get(0);
+                начало = просьба.getRangeStart(длина);
+                конец = просьба.getRangeEnd(длина);
+                кусок = true;
+            } catch (IllegalArgumentException плохаяПросьба) {
+                // Непонятный Range — отдаём файл целиком, это лучше отказа.
+                System.err.println("Не разобрал Range '" + диапазон + "': " + плохаяПросьба.getMessage());
+            }
+        }
+
+        // Конец запрошенного куска чаще всего равен концу файла: проигрыватель
+        // берёт всё оставшееся. Отдать весь хвост — значит снова гнать ролик
+        // целиком, ради чего всё и затевалось. Режем по мегабайту: следующий
+        // кусок он попросит сам.
+        long сколько = Math.min(КУСОК, конец - начало + 1);
+        конец = начало + сколько - 1;
+
+        ответ.setStatus(кусок ? HttpStatus.PARTIAL_CONTENT.value() : HttpStatus.OK.value());
+        ответ.setContentType(типСодержимого);
+        ответ.setHeader(HttpHeaders.ACCEPT_RANGES, "bytes");
+        ответ.setHeader(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + имя + "\"");
+        ответ.setHeader(HttpHeaders.CONTENT_LENGTH, String.valueOf(сколько));
+        if (кусок) {
+            ответ.setHeader(HttpHeaders.CONTENT_RANGE, "bytes " + начало + "-" + конец + "/" + длина);
+        }
+
+        try (java.io.InputStream чтение = Files.newInputStream(файл);
+             java.io.OutputStream письмо = ответ.getOutputStream()) {
+            long пропущено = чтение.skip(начало);
+            if (пропущено < начало) {
+                System.err.println("Не удалось отмотать к " + начало + " в файле " + имя);
+            }
+            byte[] ведро = new byte[64 * 1024];
+            long осталось = сколько;
+            int взято;
+            while (осталось > 0
+                    && (взято = чтение.read(ведро, 0, (int) Math.min(ведро.length, осталось))) != -1) {
+                письмо.write(ведро, 0, взято);
+                осталось -= взято;
+            }
+            письмо.flush();
+        }
+    }
+
+    /**
+     * Сколько места занято на томе.
+     *
+     * Видео копится незаметно и место не освобождается само: тома пять
+     * гигабайт, и упереться в потолок лучше заранее зная, а не в тот день,
+     * когда перестанут отправляться сообщения.
+     *
+     * Обход папки не бесплатен, поэтому ответ держим минуту: чаще эти цифры
+     * всё равно не меняются на глаз.
+     */
+    private static long занятоБайт = -1;
+    private static long когдаСчитали = 0;
+
+    @GetMapping("/usage")
+    public ResponseEntity<java.util.Map<String, Object>> usage() {
+        long теперь = System.currentTimeMillis();
+        if (занятоБайт < 0 || теперь - когдаСчитали > 60_000) {
+            занятоБайт = объём(com.example.unl_pos12.service.StoragePaths.root());
+            когдаСчитали = теперь;
+        }
+        String предел = System.getenv("VOLUME_LIMIT_BYTES");
+        long потолок = 5L * 1024 * 1024 * 1024; // том Railway, если не задано иное
+        if (предел != null && !предел.isBlank()) {
+            try {
+                потолок = Long.parseLong(предел.trim());
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        java.util.Map<String, Object> ответ = new java.util.LinkedHashMap<>();
+        ответ.put("usedBytes", занятоБайт);
+        ответ.put("limitBytes", потолок);
+        return ResponseEntity.ok(ответ);
+    }
+
+    private long объём(Path корень) {
+        try (java.util.stream.Stream<Path> обход = Files.walk(корень)) {
+            return обход.filter(Files::isRegularFile).mapToLong(путь -> {
+                try {
+                    return Files.size(путь);
+                } catch (Exception e) {
+                    return 0L;
+                }
+            }).sum();
+        } catch (Exception e) {
+            System.err.println("Не удалось посчитать занятое место: " + e.getMessage());
+            return -1;
         }
     }
 

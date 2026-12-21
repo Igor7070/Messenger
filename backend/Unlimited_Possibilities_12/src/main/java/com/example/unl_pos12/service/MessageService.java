@@ -147,6 +147,11 @@ public class MessageService {
                         contentType.equals("audio/webm") ||
                         contentType.equals("audio/webm;codecs=opus"))) {
                     message.setMessageType("audio");
+                } else if (видеоли(contentType, file.getOriginalFilename())) {
+                    // Видеосообщение с камеры и запись экрана: отдельный тип,
+                    // иначе в ленте они выглядели бы вложенным файлом, который
+                    // надо сперва скачать.
+                    message.setMessageType("video");
                 } else {
                     message.setMessageType("file");
                 }
@@ -288,12 +293,37 @@ public class MessageService {
         return messageRepository.save(message);
     }
 
+    /** Видео ли это: по типу содержимого, а если его нет — по имени файла. */
+    public static boolean видеоли(String contentType, String имяФайла) {
+        if (contentType != null && contentType.toLowerCase().startsWith("video/")) {
+            return true;
+        }
+        if (имяФайла == null) return false;
+        String имя = имяФайла.toLowerCase();
+        return имя.endsWith(".mp4") || имя.endsWith(".mov") || имя.endsWith(".m4v");
+    }
+
+    /**
+     * Потолок для видео — 25 МБ.
+     *
+     * Общий предел в 100 МБ оставлен для обычных вложений: их присылают
+     * изредка и с умыслом. Видео же пишется в один тык, и место на томе
+     * кончится незаметно — свободных там гигабайты, а не сотни.
+     */
+    private static final long ПРЕДЕЛ_ВИДЕО = 25L * 1024 * 1024;
+
     public String uploadFile(MultipartFile file) {
         if (file.isEmpty()) {
             throw new RuntimeException("Uploaded file is empty");
         }
         if (file.getOriginalFilename() == null) {
             throw new RuntimeException("Filename is null");
+        }
+
+        if (видеоли(file.getContentType(), file.getOriginalFilename())
+                && file.getSize() > ПРЕДЕЛ_ВИДЕО) {
+            System.out.println("Video exceeds 25 MB: size=" + file.getSize());
+            throw new RuntimeException("Video size exceeds 25 MB");
         }
 
         // Проверка размера файла (100 МБ = 100 * 1024 * 1024 байт)

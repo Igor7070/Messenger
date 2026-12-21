@@ -90,6 +90,23 @@ public class Message {
     }
 
     /**
+     * Обложка видео: первый кадр, снятый при записи.
+     *
+     * Без неё лента и список переписок тянули бы ролик целиком ради
+     * картинки-заставки — на телефоне это чужой трафик и пустое ожидание.
+     */
+    @Column(name = "preview_url")
+    private String previewUrl;
+
+    public String getPreviewUrl() {
+        return previewUrl;
+    }
+
+    public void setPreviewUrl(String previewUrl) {
+        this.previewUrl = previewUrl;
+    }
+
+    /**
      * Кому это сообщение больше не показывать: номера через запятую.
      *
      * Удаление «только у себя» не сносит запись — собеседник её видит, —
