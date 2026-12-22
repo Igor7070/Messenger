@@ -56,8 +56,34 @@ public class VideoRecordActivity extends AppCompatActivity {
     public static final String ОБЛОЖКА = "poster";
     public static final String ЭКРАН_ЛИ = "isScreen";
 
+    /** Просьба снимать строже: для секретной переписки. */
+    public static final String СТРОЖЕ = "stricter";
+
     private static final int ПРЕДЕЛ_КАМЕРЫ = 60;       // секунд
     private static final long ПРЕДЕЛ_БАЙТ = 25L * 1024 * 1024;
+
+    /*
+      В секретной переписке файл лежит на сервере зашифрованным, и собеседник
+      качает его целиком, прежде чем увидит хоть кадр: перемотки по ходу
+      загрузки там нет и быть не может. Двадцать пять мегабайт по мобильной
+      связи — это минута немого ожидания, поэтому потолки ниже.
+     */
+    private static final int ПРЕДЕЛ_КАМЕРЫ_СТРОГО = 30;
+    private static final long ПРЕДЕЛ_БАЙТ_СТРОГО = 15L * 1024 * 1024;
+
+    private boolean строже = false;
+
+    private int потолокКамеры() {
+        return строже ? ПРЕДЕЛ_КАМЕРЫ_СТРОГО : ПРЕДЕЛ_КАМЕРЫ;
+    }
+
+    private long потолокБайт() {
+        return строже ? ПРЕДЕЛ_БАЙТ_СТРОГО : ПРЕДЕЛ_БАЙТ;
+    }
+
+    private int потолокЭкрана() {
+        return строже ? 90 : ScreenRecordService.ПРЕДЕЛ_СЕКУНД;
+    }
     private static final int ПРОСЬБА_СОГЛАСИЯ = 9701;
     private static final int ПРОСЬБА_РАЗРЕШЕНИЙ = 9702;
 
@@ -85,6 +111,8 @@ public class VideoRecordActivity extends AppCompatActivity {
         super.onCreate(сохранённое);
         setContentView(R.layout.activity_video_record);
 
+        строже = getIntent() != null && getIntent().getBooleanExtra(СТРОЖЕ, false);
+
         глазок = findViewById(R.id.video_preview);
         просмотр = findViewById(R.id.video_review);
         выбор = findViewById(R.id.video_choice);
@@ -93,6 +121,15 @@ public class VideoRecordActivity extends AppCompatActivity {
         слева = findViewById(R.id.video_left);
         справа = findViewById(R.id.video_right);
         пояснение = findViewById(R.id.video_screen_note);
+
+        if (строже) {
+            // Пределы в секретной переписке другие — и подписи должны
+            // говорить правду, иначе запись оборвётся без объяснения.
+            ((android.widget.TextView) findViewById(R.id.video_camera_hint))
+                    .setText("Up to " + потолокКамеры() + " seconds");
+            ((android.widget.TextView) findViewById(R.id.video_screen_hint))
+                    .setText("With your voice, up to " + (потолокЭкрана() / 60f == 1.5f ? "1.5" : String.valueOf(потолокЭкрана() / 60)) + " minutes");
+        }
 
         findViewById(R.id.video_pick_camera).setOnClickListener(в -> начатьКамеру());
         findViewById(R.id.video_pick_screen).setOnClickListener(в -> начатьЭкран());
@@ -189,7 +226,7 @@ public class VideoRecordActivity extends AppCompatActivity {
     private void записыватьКамеру() {
         File файл = new File(getCacheDir(), "video_" + System.currentTimeMillis() + ".mp4");
         FileOutputOptions куда = new FileOutputOptions.Builder(файл)
-                .setFileSizeLimit(ПРЕДЕЛ_БАЙТ)
+                .setFileSizeLimit(потолокБайт())
                 .build();
 
         идётЗапись = съёмка.getOutput()
@@ -216,7 +253,7 @@ public class VideoRecordActivity extends AppCompatActivity {
             if (идётЗапись != null) идётЗапись.stop();
             идётЗапись = null;
         });
-        пуститьЧасы(ПРЕДЕЛ_КАМЕРЫ, () -> {
+        пуститьЧасы(потолокКамеры(), () -> {
             if (идётЗапись != null) идётЗапись.stop();
             идётЗапись = null;
         });
@@ -264,7 +301,7 @@ public class VideoRecordActivity extends AppCompatActivity {
         справа.setText(R.string.video_stop);
         справа.setVisibility(View.VISIBLE);
         справа.setOnClickListener(в -> ScreenRecordService.остановить(this));
-        пуститьЧасы(ScreenRecordService.ПРЕДЕЛ_СЕКУНД, null);
+        пуститьЧасы(потолокЭкрана(), () -> ScreenRecordService.остановить(this));
 
         /*
           Окно остаётся на месте. Прежде оно само уходило в тень сразу после
@@ -310,8 +347,9 @@ public class VideoRecordActivity extends AppCompatActivity {
 
     private void отправить() {
         if (готовый == null) return;
-        if (готовый.length() > ПРЕДЕЛ_БАЙТ) {
-            Toast.makeText(this, "The recording is too large (over 25 MB)", Toast.LENGTH_LONG).show();
+        if (готовый.length() > потолокБайт()) {
+            Toast.makeText(this, "The recording is too large (over "
+                    + (потолокБайт() / 1024 / 1024) + " MB)", Toast.LENGTH_LONG).show();
             return;
         }
         File кадр = снятьОбложку(готовый);

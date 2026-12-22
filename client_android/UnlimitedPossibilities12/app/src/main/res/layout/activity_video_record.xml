@@ -58,6 +58,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:id="@+id/video_camera_hint"
                 android:text="@string/video_camera_hint"
                 android:textColor="#94A3B8"
                 android:textSize="13sp"
@@ -84,6 +85,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:id="@+id/video_screen_hint"
                 android:text="@string/video_screen_hint"
                 android:textColor="#94A3B8"
                 android:textSize="13sp"

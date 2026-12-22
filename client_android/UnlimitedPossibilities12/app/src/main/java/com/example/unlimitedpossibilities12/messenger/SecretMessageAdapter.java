@@ -563,6 +563,7 @@ public class SecretMessageAdapter extends RecyclerView.Adapter<SecretMessageAdap
         private Runnable seekBarUpdater;
         private final SecretMessageAdapter adapter;
         ImageView imagePreview;
+        ImageView videoBadge; // треугольник поверх заставки ролика
         View imageCard; // карточка со скруглением вокруг снимка
         TextView callCardText; // есть только у карточки звонка
         TextView callCardSub;
@@ -605,6 +606,7 @@ public class SecretMessageAdapter extends RecyclerView.Adapter<SecretMessageAdap
             audioSeekBar = itemView.findViewById(R.id.audio_seek_bar);
             imagePreview = itemView.findViewById(R.id.image_preview);
             PhotoBubble.keepInShape(imagePreview);
+            videoBadge = itemView.findViewById(R.id.video_play_badge);
             imageCard = itemView.findViewById(R.id.image_card);
 
             // Обработчик долгого клика
@@ -731,6 +733,12 @@ public class SecretMessageAdapter extends RecyclerView.Adapter<SecretMessageAdap
                     ", isTemporary=" + message.isTemporary() + ", contentType=" + message.getContentType());
             // ЯВНО скрываем image_preview в начале bind — чтобы старое превью не оставалось
             imagePreview.setVisibility(View.GONE);
+            if (videoBadge != null) videoBadge.setVisibility(View.GONE);
+            android.view.ViewGroup.LayoutParams мера0 = imagePreview.getLayoutParams();
+            if (мера0 != null && мера0.height != android.view.ViewGroup.LayoutParams.WRAP_CONTENT) {
+                мера0.height = android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
+                imagePreview.setLayoutParams(мера0);
+            }
             if (imageCard != null) imageCard.setVisibility(View.GONE);
             imagePreview.setOnClickListener(null);
             // Точка «в сети» живёт у края аватара: без него её показывать негде,
@@ -973,6 +981,54 @@ public class SecretMessageAdapter extends RecyclerView.Adapter<SecretMessageAdap
                 if (fileCard != null) fileCard.setVisibility(View.GONE);
                 fileLinkContainer.setText(message.getContent() != null ? "📄 " + message.getContent() : "📄 Failed to send");
                 Log.d(TAG, "Binding error message id=" + message.getId() + ", content=" + message.getContent());
+            } else if ("video".equalsIgnoreCase(messageType)) {
+                /*
+                  Ролик в секретной переписке.
+
+                  Заставка приехала внутри зашифрованных сведений и лежит
+                  рядом файлом, а сам ролик — нет: его качают и
+                  расшифровывают целиком по нажатию. Поэтому в ленте всегда
+                  виден кадр, а ждать приходится только тому, кто нажал.
+                 */
+                fileLinkContainer.setVisibility(View.GONE);
+                audioContainer.setVisibility(View.GONE);
+                attachmentUnavailable.setVisibility(View.GONE);
+                imagePreview.setVisibility(View.VISIBLE);
+                if (imageCard != null) imageCard.setVisibility(View.VISIBLE);
+                if (videoBadge != null) videoBadge.setVisibility(View.VISIBLE);
+
+                android.view.ViewGroup.LayoutParams мера = imagePreview.getLayoutParams();
+                мера.height = Math.round(240 * context.getResources().getDisplayMetrics().density);
+                imagePreview.setLayoutParams(мера);
+                imagePreview.setScaleType(ImageView.ScaleType.CENTER_CROP);
+
+                final File заставка = adapter.activity.файлЗаставки(message.getId());
+                if (заставка.exists()) {
+                    стекло(context)
+                            .load(заставка)
+                            .signature(new com.bumptech.glide.signature.ObjectKey(заставка.lastModified()))
+                            .into(imagePreview);
+                } else {
+                    imagePreview.setImageResource(R.drawable.bg_message_image_placeholder);
+                }
+
+                final String имяРолика = fileName != null && !fileName.isEmpty() ? fileName : "video.mp4";
+                final String типРолика = mimeType != null && mimeType.startsWith("video") ? mimeType : "video/mp4";
+                final int местоВСписке = position;
+                imagePreview.setOnClickListener(v -> {
+                    if (adapter.выбор != null && adapter.выбор.идёт()) { adapter.выбор.переключить(message); return; }
+                    File ролик = adapter.activity.getLocalFile(message, имяРолика);
+                    if (ролик != null && ролик.exists()) {
+                        context.startActivity(new Intent(context,
+                                com.example.unlimitedpossibilities12.messenger.video.VideoPlayerActivity.class)
+                                .putExtra(com.example.unlimitedpossibilities12.messenger.video.VideoPlayerActivity.АДРЕС,
+                                        android.net.Uri.fromFile(ролик).toString()));
+                    } else {
+                        Toast.makeText(context, "Loading the video…", Toast.LENGTH_SHORT).show();
+                        downloadFileFromServer(message, имяРолика, типРолика, местоВСписке);
+                    }
+                });
+
             } else if ("file".equalsIgnoreCase(messageType)) {
                 // Подпись к файлу (если есть) — над картинкой/ссылкой
                 String caption = adapter.activity.getLocalMessageContent(message.getId());

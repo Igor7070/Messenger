@@ -347,7 +347,8 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
         if (attachmentDrawable != null) {
             attachmentDrawable.setTint(Color.parseColor("#757575"));
         }
-        inputMessage.setCompoundDrawablesWithIntrinsicBounds(attachmentDrawable, null, micDrawable, null);
+        inputMessage.setCompoundDrawablesWithIntrinsicBounds(attachmentDrawable, null, null, null);
+        завестиЗначкиЗаписи();
 
         inputMessage.setOnTouchListener((v, event) -> {
             Drawable currentAttachmentDrawable = inputMessage.getCompoundDrawables()[0];
@@ -355,20 +356,7 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
             float attachmentWidth = currentAttachmentDrawable != null ? currentAttachmentDrawable.getBounds().width() : 0;
             float rightDrawableWidth = currentRightDrawable != null ? currentRightDrawable.getBounds().width() : 0;
 
-            if (event.getAction() == MotionEvent.ACTION_DOWN) {
-                if (currentRightDrawable != null &&
-                        event.getRawX() >= (inputMessage.getRight() - rightDrawableWidth - inputMessage.getPaddingEnd())) {
-                    if (!isRecording && (inputMessage.getText().length() > 0 || selectedFileUri != null)) {
-                        Drawable sendDrawable = ContextCompat.getDrawable(this, R.drawable.ic_send);
-                        if (sendDrawable != null) {
-                            sendDrawable.setTint(Color.parseColor("#01579B"));
-                            inputMessage.setCompoundDrawablesWithIntrinsicBounds(currentAttachmentDrawable, null, sendDrawable, null);
-                            inputMessage.animate().scaleX(0.9f).scaleY(0.9f).setDuration(100).start();
-                        }
-                        Log.d(TAG, "Send icon pressed (ACTION_DOWN)");
-                    }
-                }
-            } else if (event.getAction() == MotionEvent.ACTION_UP) {
+            if (event.getAction() == MotionEvent.ACTION_UP) {
                 inputMessage.animate().scaleX(1.0f).scaleY(1.0f).setDuration(100).start();
                 updateInputIcons();
                 if (currentAttachmentDrawable != null &&
@@ -377,17 +365,6 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
                     if (!isRecording) {
                         openFilePicker();
                         return true;
-                    }
-                    return true;
-                } else if (currentRightDrawable != null &&
-                        event.getRawX() >= (inputMessage.getRight() - rightDrawableWidth - inputMessage.getPaddingEnd())) {
-                    Log.d(TAG, "Right icon clicked, isRecording=" + isRecording + ", selectedFileUri=" + selectedFileUri);
-                    if (isRecording) {
-                        stopRecording();
-                    } else if (!isRecording && inputMessage.getText().length() == 0 && selectedFileUri == null) {
-                        requestAudioPermission();
-                    } else if (!isRecording && (inputMessage.getText().length() > 0 || selectedFileUri != null)) {
-                        sendMessage();
                     }
                     return true;
                 }
@@ -521,7 +498,9 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
                                 });
                             }
                             if (newMessage.getSender().getId() != currentUserId
-                                    && ("file".equals(newMessage.getMessageType()) || "audio".equals(newMessage.getMessageType()))) {
+                                    && ("file".equals(newMessage.getMessageType())
+                                        || "audio".equals(newMessage.getMessageType())
+                                        || "video".equals(newMessage.getMessageType()))) {
                                 applyDecryptedFileMetadata(newMessage); // имя, MIME, подпись
                             }
                             updateMessages(newMessage);
@@ -1527,7 +1506,8 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
                             // Для собственных сообщений
                             String localContent = getLocalMessageContent(msg.getId(), msg.getNonce(), true);
                             boolean файлИлиГолос = "file".equals(msg.getMessageType())
-                                    || "audio".equals(msg.getMessageType());
+                                    || "audio".equals(msg.getMessageType())
+                                    || "video".equals(msg.getMessageType());
                             if (localContent == null && файлИлиГолос && msg.getEncryptedContent() != null) {
                                 /* Подпись к своему файлу лежит в зашифрованных метаданных на
                                    сервере — местной копии может и не быть, а она там есть. */
@@ -1584,7 +1564,8 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
                                     Log.w(TAG, "Failed to decrypt message id=" + msg.getId());
                                 }
                             }
-                        } else if ("file".equals(msg.getMessageType()) && msg.getEncryptedContent() != null) {
+                        } else if (("file".equals(msg.getMessageType()) || "video".equals(msg.getMessageType()))
+                                && msg.getEncryptedContent() != null) {
                             // Для чужих файловых сообщений
                             String localContent = getLocalMessageContent(msg.getId(), msg.getNonce(), false);
                             if (localContent != null) {
@@ -1889,6 +1870,11 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
             String fileName = metadata.optString("fileName", "Unknown file");
             String mimeType = metadata.optString("mimeType", metadata.optString("contentType", "application/octet-stream"));
             saveLocalFileMetadata(msg.getId(), fileName, mimeType, msg.getNonce());
+            // Заставка ролика приезжает внутри сведений — кладём её рядом файлом
+            String заставка = metadata.optString("poster", "");
+            if (!заставка.isEmpty()) {
+                сохранитьЗаставку(msg.getId(), заставка);
+            }
             String caption = metadata.optString("caption", "");
             if (!caption.isEmpty()) {
                 saveLocalMessageContent(msg.getId(), caption, msg.getNonce());
@@ -1998,6 +1984,32 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
         }
     }
 
+    /** Какой ответ ждём от окна записи. */
+    private static final int ЗАПИСЬ_ВИДЕО = 9812;
+
+    /** Микрофон и камера справа от поля. */
+    private void завестиЗначкиЗаписи() {
+        ImageView микрофон = findViewById(R.id.mic_icon);
+        if (микрофон != null) {
+            микрофон.setOnClickListener(в -> {
+                if (isRecording) {
+                    stopRecording();
+                } else if (inputMessage.getText().length() == 0 && selectedFileUri == null) {
+                    requestAudioPermission();
+                } else {
+                    sendMessage();
+                }
+            });
+        }
+        ImageView камера = findViewById(R.id.video_icon);
+        if (камера != null) {
+            камера.setOnClickListener(в -> startActivityForResult(
+                    new Intent(this, com.example.unlimitedpossibilities12.messenger.video.VideoRecordActivity.class)
+                            .putExtra(com.example.unlimitedpossibilities12.messenger.video.VideoRecordActivity.СТРОЖЕ, true),
+                    ЗАПИСЬ_ВИДЕО));
+        }
+    }
+
     private void updateInputIcons() {
         Drawable attachmentDrawable = ContextCompat.getDrawable(this, R.drawable.ic_attachment);
         Drawable micDrawable = ContextCompat.getDrawable(this, R.drawable.ic_mic);
@@ -2013,16 +2025,26 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
             sendDrawable.setTint(Color.parseColor("#0288D1"));
         }
 
+        inputMessage.setCompoundDrawablesWithIntrinsicBounds(attachmentDrawable, null, null, null);
+
+        ImageView микрофон = findViewById(R.id.mic_icon);
+        ImageView камера = findViewById(R.id.video_icon);
+        if (микрофон == null) return;
+
         if (isRecording) {
-            Drawable recordingDrawable = ContextCompat.getDrawable(this, R.drawable.ic_recording);
-            if (recordingDrawable != null) {
-                recordingDrawable.setColorFilter(Color.parseColor("#EF4444"), android.graphics.PorterDuff.Mode.SRC_IN);
-            }
-            inputMessage.setCompoundDrawablesWithIntrinsicBounds(null, null, recordingDrawable, null);
+            микрофон.setImageResource(R.drawable.ic_recording);
+            микрофон.setColorFilter(Color.parseColor("#EF4444"));
+            if (камера != null) камера.setVisibility(View.GONE);
         } else if (inputMessage.getText().length() > 0 || selectedFileUri != null) {
-            inputMessage.setCompoundDrawablesWithIntrinsicBounds(attachmentDrawable, null, sendDrawable, null);
+            микрофон.setImageResource(R.drawable.ic_send);
+            микрофон.setColorFilter(Color.parseColor("#0288D1"));
+            // Есть что отправить — камера уступает место: нажать её сейчас
+            // значило бы потерять набранное.
+            if (камера != null) камера.setVisibility(View.GONE);
         } else {
-            inputMessage.setCompoundDrawablesWithIntrinsicBounds(attachmentDrawable, null, micDrawable, null);
+            микрофон.setImageResource(R.drawable.ic_mic);
+            микрофон.setColorFilter(Color.parseColor("#757575"));
+            if (камера != null) камера.setVisibility(View.VISIBLE);
         }
     }
 
@@ -2975,6 +2997,18 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == ЗАПИСЬ_ВИДЕО) {
+            if (resultCode == RESULT_OK && data != null) {
+                String ролик = data.getStringExtra(
+                        com.example.unlimitedpossibilities12.messenger.video.VideoRecordActivity.РОЛИК);
+                String кадр = data.getStringExtra(
+                        com.example.unlimitedpossibilities12.messenger.video.VideoRecordActivity.ОБЛОЖКА);
+                if (ролик != null) {
+                    отправитьРолик(new java.io.File(ролик), кадр == null ? null : new java.io.File(кадр));
+                }
+            }
+            return;
+        }
         if (requestCode == FILE_PICKER_REQUEST_CODE && resultCode == RESULT_OK && data != null) {
             selectedFileUri = data.getData();
             if (selectedFileUri != null) {
@@ -4105,6 +4139,210 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
                 audioFile = null;
             }
         }
+    }
+
+    /**
+     * Видеосообщение в секретной переписке.
+     *
+     * Путь тот же, что у голосового: шифруем сведения и файл разными
+     * nonce, сохраняем сообщение, заливаем. Разница одна — заставка едет
+     * внутри зашифрованных сведений, а не отдельным файлом: на сервере
+     * первый кадр лежал бы открытым, а лицо говорит не меньше текста.
+     */
+    private void отправитьРолик(java.io.File ролик, java.io.File кадр) {
+        if (ролик == null || !ролик.exists()) {
+            Toast.makeText(this, "No recording to send", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            byte[] байты = Files.readAllBytes(ролик.toPath());
+            String имя = ролик.getName();
+            String тип = "video/mp4";
+            String заставка = кадрСтрокой(кадр);
+
+            long tempId = System.currentTimeMillis();
+            Message сообщение = new Message();
+            сообщение.setId(tempId);
+            сообщение.setChat(new Chat(chatId, chatName));
+            сообщение.setSender(new User(currentUserId, username, null));
+            сообщение.setMessageType("video");
+            сообщение.setContent("");
+            сообщение.setDelivered(false);
+            сообщение.setRead(false);
+            сообщение.setTimestamp(generateCurrentTimestamp());
+            сообщение.setTemporary(true);
+
+            saveLocalFileMetadata(tempId, имя, тип);
+            saveLocalFileContent(tempId, байты, имя);
+            if (заставка != null) сохранитьЗаставку(tempId, заставка);
+            сообщение.setFileUrl("file://" + getLocalFile(tempId, имя).getAbsolutePath());
+
+            runOnUiThread(() -> {
+                messages.add(сообщение);
+                messageAdapter.notifyItemInserted(messages.size() - 1);
+                scrollToBottom();
+            });
+
+            byte[] свой = getPrivateKeyFromKeystore();
+            if (свой == null) {
+                runOnUiThread(() -> Toast.makeText(this, "Private key not found", Toast.LENGTH_SHORT).show());
+                return;
+            }
+
+            final String заставкаДляСведений = заставка;
+            fetchPublicKeyAsync(partnerId).whenComplete((чужойB64, беда) -> {
+                if (беда != null || чужойB64 == null) {
+                    runOnUiThread(() -> {
+                        updateTempMessageStatus(tempId, "Public key not found");
+                        Toast.makeText(this, "Public key not found", Toast.LENGTH_SHORT).show();
+                    });
+                    return;
+                }
+                try {
+                    byte[] чужой = decodeBase64(чужойB64);
+                    if (чужой == null || чужой.length != Box.PUBLICKEYBYTES) {
+                        runOnUiThread(() -> updateTempMessageStatus(tempId, "Invalid public key"));
+                        return;
+                    }
+
+                    byte[] nonceСведений = new byte[Box.NONCEBYTES];
+                    sodium.randombytes_buf(nonceСведений, nonceСведений.length);
+                    String nonceСведенийB64 = Base64.encodeToString(nonceСведений, Base64.URL_SAFE | Base64.NO_WRAP).replace("=", "");
+                    byte[] nonceФайла = new byte[Box.NONCEBYTES];
+                    sodium.randombytes_buf(nonceФайла, nonceФайла.length);
+                    String nonceФайлаB64 = Base64.encodeToString(nonceФайла, Base64.URL_SAFE | Base64.NO_WRAP).replace("=", "");
+
+                    JSONObject сведения = new JSONObject();
+                    сведения.put("fileName", имя);
+                    сведения.put("mimeType", тип);
+                    if (заставкаДляСведений != null) сведения.put("poster", заставкаДляСведений);
+                    byte[] сведенияБайты = сведения.toString().getBytes(StandardCharsets.UTF_8);
+
+                    byte[] шифрСведений = new byte[сведенияБайты.length + Box.MACBYTES];
+                    if (sodium.crypto_box_easy(шифрСведений, сведенияБайты, сведенияБайты.length, nonceСведений, чужой, свой) != 0) {
+                        runOnUiThread(() -> updateTempMessageStatus(tempId, "Failed to encrypt metadata"));
+                        return;
+                    }
+                    String шифрСведенийB64 = Base64.encodeToString(шифрСведений, Base64.URL_SAFE | Base64.NO_WRAP).replace("=", "");
+
+                    byte[] шифрФайла = new byte[байты.length + Box.MACBYTES];
+                    if (sodium.crypto_box_easy(шифрФайла, байты, байты.length, nonceФайла, чужой, свой) != 0) {
+                        runOnUiThread(() -> updateTempMessageStatus(tempId, "Failed to encrypt the video"));
+                        return;
+                    }
+
+                    сообщение.setEncryptedContent(шифрСведенийB64);
+                    сообщение.setNonce(nonceСведенийB64);
+
+                    sendMessageToServer(сообщение, null, "video", tempId, new Callback<Message>() {
+                        @Override
+                        public void onResponse(Call<Message> call, Response<Message> ответ) {
+                            if (!ответ.isSuccessful() || ответ.body() == null) {
+                                runOnUiThread(() -> updateTempMessageStatus(tempId, "Failed to send message"));
+                                return;
+                            }
+                            Message наСервере = ответ.body();
+                            long серверныйId = наСервере.getId();
+
+                            saveLocalFileMetadata(серверныйId, имя, тип);
+                            saveLocalFileContent(серверныйId, байты, имя);
+                            if (заставкаДляСведений != null) сохранитьЗаставку(серверныйId, заставкаДляСведений);
+                            наСервере.setContent(имя);
+
+                            RequestBody тело = RequestBody.create(MediaType.parse(тип), шифрФайла);
+                            MultipartBody.Part часть = MultipartBody.Part.createFormData("file", имя, тело);
+                            RequestBody nonceТело = RequestBody.create(MediaType.parse("text/plain"), nonceФайлаB64);
+                            RequestBody idТело = RequestBody.create(MediaType.parse("text/plain"), String.valueOf(серверныйId));
+
+                            apiService.uploadEncryptedFile(часть, nonceТело, idТело).enqueue(new Callback<FileUploadResponse>() {
+                                @Override
+                                public void onResponse(Call<FileUploadResponse> call, Response<FileUploadResponse> ответФайла) {
+                                    if (ответФайла.isSuccessful() && ответФайла.body() != null) {
+                                        наСервере.setFileUrl(ответФайла.body().getFileUrl());
+                                        наСервере.setTemporary(false);
+                                        runOnUiThread(() -> {
+                                            for (int i = 0; i < messages.size(); i++) {
+                                                if (messages.get(i).getId() == tempId) {
+                                                    messages.set(i, наСервере);
+                                                    messageAdapter.notifyItemChanged(i);
+                                                    scrollToBottom();
+                                                    break;
+                                                }
+                                            }
+                                            ролик.delete();
+                                            if (кадр != null) кадр.delete();
+                                        });
+                                    } else {
+                                        runOnUiThread(() -> updateTempMessageStatus(tempId, "Failed to upload the video"));
+                                    }
+                                }
+
+                                @Override
+                                public void onFailure(Call<FileUploadResponse> call, Throwable т) {
+                                    Log.e(TAG, "Ролик не залился: " + т.getMessage());
+                                    runOnUiThread(() -> updateTempMessageStatus(tempId, "Failed to upload the video"));
+                                }
+                            });
+                        }
+
+                        @Override
+                        public void onFailure(Call<Message> call, Throwable т) {
+                            Log.e(TAG, "Сообщение с роликом не ушло: " + т.getMessage());
+                            runOnUiThread(() -> updateTempMessageStatus(tempId, "Failed to send message"));
+                        }
+                    });
+                } catch (Exception е) {
+                    Log.e(TAG, "Шифрование ролика не удалось: " + е.getMessage());
+                    runOnUiThread(() -> updateTempMessageStatus(tempId, "Failed to process the video"));
+                }
+            });
+        } catch (Exception е) {
+            Log.e(TAG, "Ролик отправить не вышло: " + е.getMessage());
+            Toast.makeText(this, "Failed to send the video", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /**
+     * Заставка строкой: мелкий кадр в base64.
+     *
+     * Держим её мелкой нарочно — она едет внутри сообщения, а не файлом,
+     * и каждый лишний килобайт лежит в базе у каждого ролика.
+     */
+    private String кадрСтрокой(java.io.File кадр) {
+        if (кадр == null || !кадр.exists()) return null;
+        try {
+            android.graphics.Bitmap снимок = android.graphics.BitmapFactory.decodeFile(кадр.getAbsolutePath());
+            if (снимок == null) return null;
+            int ширина = Math.min(320, снимок.getWidth());
+            int высота = Math.round(снимок.getHeight() * (ширина / (float) снимок.getWidth()));
+            android.graphics.Bitmap мелкий = android.graphics.Bitmap.createScaledBitmap(снимок, ширина, высота, true);
+            java.io.ByteArrayOutputStream поток = new java.io.ByteArrayOutputStream();
+            мелкий.compress(android.graphics.Bitmap.CompressFormat.JPEG, 50, поток);
+            return "data:image/jpeg;base64," + Base64.encodeToString(поток.toByteArray(), Base64.NO_WRAP);
+        } catch (Exception е) {
+            Log.w(TAG, "Заставку уменьшить не вышло: " + е.getMessage());
+            return null;
+        }
+    }
+
+    /** Кладёт заставку рядом, файлом: в настройках ей не место, она тяжёлая. */
+    public void сохранитьЗаставку(long messageId, String строка) {
+        try {
+            String чистая = строка.contains(",") ? строка.substring(строка.indexOf(',') + 1) : строка;
+            byte[] байты = Base64.decode(чистая, Base64.DEFAULT);
+            java.io.File куда = файлЗаставки(messageId);
+            try (java.io.FileOutputStream поток = new java.io.FileOutputStream(куда)) {
+                поток.write(байты);
+            }
+        } catch (Exception е) {
+            Log.w(TAG, "Заставку сохранить не вышло: " + е.getMessage());
+        }
+    }
+
+    public java.io.File файлЗаставки(long messageId) {
+        java.io.File папка = new java.io.File(getFilesDir(), "secret_posters");
+        if (!папка.exists()) папка.mkdirs();
+        return new java.io.File(папка, "poster_" + messageId + ".jpg");
     }
 
     private void sendAudioMessage() {

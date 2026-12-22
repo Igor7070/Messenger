@@ -169,7 +169,8 @@ public class MessageService {
                 message.setContent(null);
                 message.setTranslatedContent(null);
                 message.setTranscribedContent(null);
-            } else if (!"audio".equals(message.getMessageType()) && !"file".equals(message.getMessageType())) {
+            } else if (!"audio".equals(message.getMessageType()) && !"file".equals(message.getMessageType())
+                    && !"video".equals(message.getMessageType())) {
                 throw new RuntimeException("Invalid message type for secret chat: " + message.getMessageType());
             }
         } else {

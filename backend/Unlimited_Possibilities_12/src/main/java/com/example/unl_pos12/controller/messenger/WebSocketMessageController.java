@@ -93,8 +93,10 @@ public class WebSocketMessageController {
                 message.setContent(null);
                 message.setTranslatedContent(null);
                 message.setTranscribedContent(null);
-            } else if ("file".equals(message.getMessageType()) || "audio".equals(message.getMessageType())) {
-                // [ADD] Проверяем наличие encryptedContent и nonce для файловых сообщений
+            } else if ("file".equals(message.getMessageType()) || "audio".equals(message.getMessageType())
+                    || "video".equals(message.getMessageType())) {
+                // Видео идёт тем же путём, что файл и голосовое: сам ролик
+                // зашифрован, сведения о нём — тоже.
                 if (message.getEncryptedContent() == null || message.getNonce() == null) {
                     throw new RuntimeException("Encrypted content or nonce is missing for secret chat file/audio message");
                 }

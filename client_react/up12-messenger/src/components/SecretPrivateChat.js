@@ -6,6 +6,8 @@ import { isReadFlag, isDeliveredFlag } from '../api/messageFlags';
 import { pageHidden } from '../desktopNotifications';
 import { stompAuthHeaders } from '../authToken';
 import { computeSafetyNumber } from './SafetyNumber';
+import VideoRecorder from './VideoRecorder';
+import { ПРЕДЕЛ_СЕКРЕТНЫЙ, обложкаСтрокой } from '../videoMessages';
 import SecretTranslationDialog from '../localTranslation/SecretTranslationDialog';
 import LocalTranslatedLine, { clearLocalTranslationCache } from '../localTranslation/LocalTranslatedLine';
 import { prepareOutgoingText, parseSecretText, isEnabled as isLocalTranslationEnabled, targetLanguage as localTargetLanguage } from '../localTranslation/localTranslator';
@@ -606,6 +608,11 @@ const SecretPrivateChat = () => {
   const { setCurrentUserId: setNotificationUserId, setCurrentChatId } = usePrivateMessageNotification();
   const [fullScreenImage, setFullScreenImage] = useState(null);
   const [decryptedImageBlobs, setDecryptedImageBlobs] = useState({}); // { [msg.id]: blobUrl }
+  // Ролики в секретной переписке: заставка приходит сразу внутри сведений,
+  // а сам файл качаем и расшифровываем по нажатию — целиком, как голосовые.
+  const [записываемРолик, setЗаписываемРолик] = useState(false);
+  const [открытыеРолики, setОткрытыеРолики] = useState({}); // { [msg.id]: blobUrl }
+  const [ходРолика, setХодРолика] = useState({});           // { [msg.id]: 'строка' }
 
   // Инициализация libsodium и генерация ключей
   useEffect(() => {
@@ -908,6 +915,52 @@ const SecretPrivateChat = () => {
                 content: caption || '',
                 delivered: msg.delivered_status,
                 read: msg.read_status
+              };
+            }
+
+            // === РОЛИК — РАЗБИРАЕМ ТОЛЬКО СВЕДЕНИЯ ===
+            // Сам файл не качаем: в переписке их может быть десяток, а
+            // каждый весит мегабайты. Показываем заставку из сведений, а
+            // ролик достаём по нажатию.
+            if (msg.messageType === 'video') {
+              let fileName = 'video.mp4';
+              let contentType = 'video/mp4';
+              let заставка = null;
+              let fileUrl = msg.fileUrl || msg.file_url;
+
+              if (msg.encryptedContent && msg.nonce) {
+                try {
+                  const publicKey = await keyToOpen(msg);
+                  const открытые = await decryptMessage(
+                    msg.encryptedContent, msg.nonce, msg.sender.id, msg.timestamp, publicKey
+                  );
+                  const сведения = JSON.parse(открытые);
+                  fileName = сведения.fileName || fileName;
+                  contentType = сведения.contentType || contentType;
+                  заставка = сведения.poster || null;
+                } catch (е) {
+                  console.error('[VIDEO] Сведения не разобрались:', е);
+                }
+              }
+
+              if (!fileUrl && msg.id) {
+                try {
+                  const сведения = await fetchFileMetadata(msg.id);
+                  fileUrl = сведения.fileUrl;
+                } catch (е) {
+                  console.warn(`[VIDEO] Нет сведений о файле ${msg.id}`);
+                }
+              }
+
+              return {
+                ...msg,
+                fileName,
+                contentType,
+                fileUrl,
+                file_url: fileUrl,
+                видеоЗаставка: заставка,
+                delivered: msg.delivered_status,
+                read: msg.read_status,
               };
             }
 
@@ -2003,7 +2056,7 @@ const SecretPrivateChat = () => {
     }
   };
 
-  const encryptFile = async (file, recipientId, userId, keyPair, publicKeys, caption = '') => {
+  const encryptFile = async (file, recipientId, userId, keyPair, publicKeys, caption = '', обложка = null) => {
     await sodium.ready;
 
     if (!keyPair || !publicKeys[recipientId]) {
@@ -2030,6 +2083,9 @@ const SecretPrivateChat = () => {
       fileName: file.name,
       contentType: file.type,
       ...(caption ? { caption } : {}),
+      // Заставка ролика лежит здесь же, под тем же шифром: отдельным файлом
+      // на сервере она была бы видна всем, кто дотянется до тома.
+      ...(обложка ? { poster: обложка } : {}),
     };
     const metadataBytes = sodium.from_string(JSON.stringify(metadata));
     const encryptedContent = sodium.crypto_box_easy(metadataBytes, nonce, publicKey, privateKey);
@@ -2500,6 +2556,215 @@ const SecretPrivateChat = () => {
       }
     } else {
       toast.warn('Enter a message or select a file');
+    }
+  };
+
+  /**
+   * Отправка видеосообщения в секретной переписке.
+   *
+   * Путь тот же, что у голосового: шифруем файл, сохраняем сообщение,
+   * заливаем зашифрованный файл, рассылаем. Разница одна — заставка едет
+   * не отдельным файлом, а внутри зашифрованных сведений, иначе первый
+   * кадр лежал бы на сервере открытым.
+   */
+  const отправитьРолик = async ({ blob, имя, тип, обложка }) => {
+    setЗаписываемРолик(false);
+    if (!blob || !userId || !keyPair) {
+      toast.error('Failed to send the video');
+      return;
+    }
+
+    const clientMessageId = `temp_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    let времянка = null;
+
+    try {
+      const recipientId = await resolveRecipientId();
+      const файл = new File([blob], имя, { type: тип || 'video/mp4' });
+
+      let заставка = null;
+      try {
+        заставка = await обложкаСтрокой(blob);
+      } catch (е) {
+        console.warn('Заставку снять не вышло:', е);
+      }
+      // Обложку отправитель кладёт и себе: своё сообщение он потом
+      // открывает тем же путём, что и чужое.
+      if (!заставка && обложка) заставка = null;
+
+      const { encryptedFile, nonce, fileNonce, encryptedContent } = await encryptFile(
+        файл, recipientId, userId, keyPair, publicKeys, '', заставка
+      );
+
+      времянка = URL.createObjectURL(blob);
+
+      setMessages((prev) => {
+        if (prev.some((m) => m.id === clientMessageId)) return prev;
+        return [...prev, {
+          id: clientMessageId,
+          clientMessageId,
+          sender: { id: userId, username },
+          chat: { id: chatId, name: chatName, isSecret: true },
+          messageType: 'video',
+          fileUrl: времянка,
+          fileName: имя,
+          contentType: тип || 'video/mp4',
+          видеоЗаставка: заставка,
+          delivered: false,
+          read: false,
+          timestamp: new Date().toISOString(),
+          nonce,
+          encryptedContent,
+        }];
+      });
+      // Свой ролик уже лежит у нас — качать и расшифровывать его незачем.
+      if (времянка) setОткрытыеРолики((prev) => ({ ...prev, [clientMessageId]: времянка }));
+
+      const ответ = await fetch('https://unlimitedpossibilities12.org/api/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat: { id: chatId, name: chatName, isSecret: true },
+          sender: { id: userId, username },
+          messageType: 'video',
+          encryptedContent,
+          nonce,
+          clientMessageId,
+          contentType: тип || 'video/mp4',
+          fileUrl: null,
+          delivered: false,
+          read: false,
+          timestamp: new Date().toISOString(),
+        }),
+      });
+      if (!ответ.ok) throw new Error(`Failed to save the video message: ${ответ.status}`);
+      const сохранённое = await ответ.json();
+
+      const адресНаСервере = await uploadFile(encryptedFile, fileNonce || nonce, сохранённое.id);
+      if (!адресНаСервере) throw new Error('Video upload failed');
+
+      setMessages((prev) => prev.map((m) => (m.id === clientMessageId ? {
+        ...m,
+        id: сохранённое.id,
+        fileUrl: адресНаСервере,
+        file_url: адресНаСервере,
+        clientMessageId: undefined,
+        delivered: сохранённое.delivered_status ?? false,
+        read: сохранённое.read_status ?? false,
+        timestamp: сохранённое.timestamp,
+      } : m)));
+      if (времянка) {
+        setОткрытыеРолики((prev) => {
+          const было = { ...prev };
+          было[сохранённое.id] = времянка;
+          delete было[clientMessageId];
+          return было;
+        });
+      }
+
+      if (client && client.connected) {
+        client.publish({
+          destination: `/app/sendMessage/chat/${chatId}`,
+          body: JSON.stringify({
+            id: сохранённое.id,
+            messageType: 'video',
+            fileUrl: адресНаСервере,
+            file_url: адресНаСервере,
+            fileName: имя,
+            contentType: тип || 'video/mp4',
+            encryptedContent,
+            nonce,
+            sender: { id: userId, username },
+            chat: { id: chatId, name: chatName, isSecret: true },
+            delivered: сохранённое.delivered_status ?? false,
+            read: сохранённое.read_status ?? false,
+            timestamp: сохранённое.timestamp,
+          }),
+        });
+        notifyPartner();
+      }
+
+      toast.success('Video message sent!');
+    } catch (беда) {
+      console.error('Ролик отправить не вышло:', беда);
+      toast.error(`Failed to send the video: ${беда.message}`);
+      setMessages((prev) => prev.filter((m) => m.id !== clientMessageId));
+    }
+  };
+
+  /**
+   * Открыть ролик: скачать, расшифровать и показать.
+   *
+   * Перемотки по ходу загрузки здесь нет и быть не может — файл
+   * зашифрован целиком, — поэтому показываем, сколько уже пришло.
+   */
+  const открытьРолик = async (msg) => {
+    if (открытыеРолики[msg.id] || ходРолика[msg.id]) return;
+    try {
+      setХодРолика((prev) => ({ ...prev, [msg.id]: 'Loading…' }));
+
+      let адрес = msg.fileUrl || msg.file_url;
+      let nonce = msg.nonce;
+      let publicKeyId = msg.publicKeyId || null;
+      try {
+        const сведения = await fetchFileMetadata(msg.id);
+        if (сведения) {
+          адрес = сведения.fileUrl || адрес;
+          if (сведения.nonce) nonce = сведения.nonce;
+          if (сведения.publicKeyId) publicKeyId = сведения.publicKeyId;
+        }
+      } catch (е) {
+        console.warn(`Сведений о ролике ${msg.id} нет, берём из сообщения`);
+      }
+      if (!адрес) throw new Error('No file address');
+
+      const ответ = await fetch(адрес);
+      if (!ответ.ok) throw new Error(`Fetch failed: ${ответ.status}`);
+
+      // Читаем потоком, чтобы показывать проценты: иначе на мобильной
+      // связи человек полминуты смотрит на неподвижный кадр.
+      const всего = Number(ответ.headers.get('content-length')) || 0;
+      let пришло = 0;
+      const куски = [];
+      const читатель = ответ.body && ответ.body.getReader ? ответ.body.getReader() : null;
+      if (читатель) {
+        for (;;) {
+          const { done, value } = await читатель.read();
+          if (done) break;
+          куски.push(value);
+          пришло += value.length;
+          if (всего) {
+            setХодРолика((prev) => ({ ...prev, [msg.id]: `${Math.round((пришло / всего) * 100)}%` }));
+          }
+        }
+      } else {
+        куски.push(new Uint8Array(await ответ.arrayBuffer()));
+      }
+      const зашифрованное = new Uint8Array(пришло || куски.reduce((с, к) => с + к.length, 0));
+      let сдвиг = 0;
+      for (const к of куски) { зашифрованное.set(к, сдвиг); сдвиг += к.length; }
+
+      setХодРолика((prev) => ({ ...prev, [msg.id]: 'Decrypting…' }));
+
+      const отправительЛи = msg.sender.id === userId;
+      const комуРасшифровка = отправительЛи ? await resolveRecipientId() : userId;
+      if (отправительЛи) {
+        await keyForMessage(комуРасшифровка, null);
+      } else {
+        await keyForMessage(msg.sender.id, publicKeyId);
+      }
+
+      const открытое = await decryptFileContent(
+        зашифрованное, nonce, msg.sender.id, publicKeyId, publicKeys, keyPair, комуРасшифровка
+      );
+
+      const ролик = new Blob([открытое], { type: msg.contentType || 'video/mp4' });
+      const адресРолика = URL.createObjectURL(ролик);
+      setОткрытыеРолики((prev) => ({ ...prev, [msg.id]: адресРолика }));
+      setХодРолика((prev) => { const было = { ...prev }; delete было[msg.id]; return было; });
+    } catch (беда) {
+      console.error(`Ролик ${msg.id} открыть не вышло:`, беда);
+      setХодРолика((prev) => ({ ...prev, [msg.id]: 'Failed' }));
+      toast.error(`Failed to open the video: ${беда.message}`);
     }
   };
 
@@ -4104,6 +4369,37 @@ const SecretPrivateChat = () => {
                       </div>
                     ) : (
                       <>
+                        {/* Ролик: заставка пришла внутри сведений, сам файл
+                            достаём по нажатию и расшифровываем целиком. */}
+                        {msg.messageType === 'video' && (
+                          <div className="image-preview-container">
+                            {открытыеРолики[msg.id] ? (
+                              <video
+                                src={открытыеРолики[msg.id]}
+                                poster={msg.видеоЗаставка || undefined}
+                                controls
+                                autoPlay
+                                playsInline
+                                className="up-video-message"
+                              />
+                            ) : (
+                              <div
+                                className="up-secret-video"
+                                role="button"
+                                onClick={() => открытьРолик(msg)}
+                              >
+                                {msg.видеоЗаставка ? (
+                                  <img src={msg.видеоЗаставка} alt="Video message" />
+                                ) : (
+                                  <div className="up-secret-video-blank" />
+                                )}
+                                <span className="up-secret-video-play">
+                                  {ходРолика[msg.id] ? ходРолика[msg.id] : '▶'}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        )}
                         {/* Снимок идёт перед подписью: прежде подпись стояла над
                             фотографией, а принято наоборот — сперва снимок. */}
                         {/* Превью изображения — используем расшифрованный blob или локальный */}
@@ -4270,6 +4566,19 @@ const SecretPrivateChat = () => {
               id="secret-file-input"
             />
             {content.length === 0 && micIconState !== 'sending' && !selectedFile && (
+              <span
+                className="secret-rec-icon"
+                role="button"
+                aria-label="Record video"
+                title="Video message or screen recording"
+                onClick={() => setЗаписываемРолик(true)}
+              >
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M17 10.5V7a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h12a1 1 0 001-1v-3.5l4 4v-11l-4 4z" fill="currentColor"/>
+                </svg>
+              </span>
+            )}
+            {content.length === 0 && micIconState !== 'sending' && !selectedFile && (
               <div className="secret-mic-icon-container">
                 <span
                   onClick={isRecording ? stopRecording : startRecording}
@@ -4409,6 +4718,13 @@ const SecretPrivateChat = () => {
           callType={incomingCall.type}
           onAccept={() => acceptCall(navigate)}
           onReject={rejectCall}
+        />
+      )}
+      {записываемРолик && (
+        <VideoRecorder
+          приОтправке={отправитьРолик}
+          приЗакрытии={() => setЗаписываемРолик(false)}
+          пределы={ПРЕДЕЛ_СЕКРЕТНЫЙ}
         />
       )}
     </div>

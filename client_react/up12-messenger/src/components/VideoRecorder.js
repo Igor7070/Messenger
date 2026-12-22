@@ -15,11 +15,11 @@ import '../styles/VideoRecorder.css';
  *
  * @param {(данные: {blob: Blob, имя: string, тип: string, обложка: Blob|null}) => void} приОтправке
  */
-const VideoRecorder = ({ приОтправке, приЗакрытии }) => {
+const VideoRecorder = ({ приОтправке, приЗакрытии, пределы = ПРЕДЕЛ }) => {
   const [состояние, setСостояние] = useState('выбор'); // выбор | запись | просмотр
   const [откуда, setОткуда] = useState(null);
   const [прошло, setПрошло] = useState(0);
-  const [потолок, setПотолок] = useState(ПРЕДЕЛ.камера);
+  const [потолок, setПотолок] = useState(пределы.камера);
   const [готовый, setГотовый] = useState(null); // {blob, имя, тип}
   const [адрес, setАдрес] = useState(null);
   const [шлём, setШлём] = useState(false);
@@ -51,7 +51,7 @@ const VideoRecorder = ({ приОтправке, приЗакрытии }) => {
   const запустить = async (откудаЖе) => {
     setОткуда(откудаЖе);
     setПрошло(0);
-    setПотолок(откудаЖе === 'экран' ? ПРЕДЕЛ.экран : ПРЕДЕЛ.камера);
+    setПотолок(откудаЖе === 'экран' ? пределы.экран : пределы.камера);
     setСостояние('запись');
 
     const р = await начатьЗапись(откудаЖе, {
@@ -68,7 +68,7 @@ const VideoRecorder = ({ приОтправке, приЗакрытии }) => {
         toast.error(беда);
         приЗакрытии();
       },
-    });
+    }, пределы);
 
     рукоять.current = р;
     if (р && живое.current) {
@@ -128,14 +128,14 @@ const VideoRecorder = ({ приОтправке, приЗакрытии }) => {
                 <path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z" fill="currentColor"/>
               </svg>
               <b>Camera</b>
-              <small>{камера === false ? 'No camera on this computer' : `Up to ${ПРЕДЕЛ.камера} seconds`}</small>
+              <small>{камера === false ? 'No camera on this computer' : `Up to ${пределы.камера} seconds`}</small>
             </button>
             <button type="button" className="up-rec-pick" onClick={() => запустить('экран')}>
               <svg width="30" height="30" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M3 4h18a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-7v2h3v2H7v-2h3v-2H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm1 2v9h16V6H4z" fill="currentColor"/>
               </svg>
               <b>Screen</b>
-              <small>With your voice, up to {Math.round(ПРЕДЕЛ.экран / 60)} minutes</small>
+              <small>With your voice, up to {пределы.экран >= 60 ? `${Math.round(пределы.экран / 60 * 10) / 10} minutes` : `${пределы.экран} seconds`}</small>
             </button>
           </div>
         ) : (
