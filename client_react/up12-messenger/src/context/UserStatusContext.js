@@ -56,11 +56,8 @@ export const UserStatusProvider = ({ children }) => {
           }
         });
 
-        if (isTabActiveRef.current) {
-          //sendHeartbeat();
-          startHeartbeat();
-          sendOnlineStatus();
-        }
+        startHeartbeat();
+        sendOnlineStatus();
         // Связь поднялась (впервые или после обрыва) — переспрашиваем про всех,
         // кем интересуемся: перемены, что были без нас, мимо нас и прошли.
         спроситьПроВсех();
@@ -108,17 +105,22 @@ export const UserStatusProvider = ({ children }) => {
 
   const startHeartbeat = () => {
     if (!heartbeatIntervalRef.current) {
+      /*
+       * Бьём сердцем, пока вкладка открыта, — а не пока она в руках.
+       *
+       * Прежде стоило окну потерять внимание, как веб объявлял себя ушедшим:
+       * посмотреть на телефон — и там ты уже «offline», хотя вкладка открыта
+       * и переписка на экране. Телефон ведёт себя иначе: его служба шлёт
+       * отметки и из-за спины других приложений. Теперь так же и здесь, а
+       * уход виден серверу по обрыву соединения.
+       */
       heartbeatIntervalRef.current = setInterval(() => {
-        if (isTabActiveRef.current) {
-          sendHeartbeat();
-          sendOnlineStatus();
-          // Переспрашиваем про всех раз в полминуты: вдруг весть о перемене
-          // мимо нас прошла. Чаще незачем — в списках людей бывает много.
-          тактов.current += 1;
-          if (тактов.current % 3 === 0) спроситьПроВсех();
-        } else {
-          sendOfflineStatus();
-        }
+        sendHeartbeat();
+        sendOnlineStatus();
+        // Переспрашиваем про всех раз в полминуты: вдруг весть о перемене
+        // мимо нас прошла. Чаще незачем — в списках людей бывает много.
+        тактов.current += 1;
+        if (тактов.current % 3 === 0) спроситьПроВсех();
       }, 10000);
       console.log('Heartbeat started');
     }
@@ -185,44 +187,31 @@ export const UserStatusProvider = ({ children }) => {
   };
 
   useEffect(() => {
-    const handleVisibilityChange = () => {
+    /* Вернулись к вкладке — сразу напоминаем о себе и переспрашиваем про
+       других: пока вкладка была в стороне, браузер придерживал таймеры. */
+    const вернулись = () => {
       isTabActiveRef.current = !document.hidden;
-      console.log(`Tab active: ${isTabActiveRef.current}`);
-      if (isTabActiveRef.current) {
-        //sendHeartbeat();
-        startHeartbeat();
-        sendOnlineStatus();
-        спроситьПроВсех();
-      } else {
-        sendOfflineStatus();
-        stopHeartbeat();
-      }
-    };
-
-    const handleFocus = () => {
-      isTabActiveRef.current = true;
-      console.log('Window focused');
-      //sendHeartbeat();
       startHeartbeat();
       sendOnlineStatus();
       спроситьПроВсех();
     };
 
-    const handleBlur = () => {
-      isTabActiveRef.current = false;
-      console.log('Window blurred');
+    /* Вкладку закрывают — говорим об уходе сразу, не дожидаясь, пока сервер
+       заметит обрыв. */
+    const уходим = () => {
       sendOfflineStatus();
-      stopHeartbeat();
     };
 
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('focus', handleFocus);
-    window.addEventListener('blur', handleBlur);
+    document.addEventListener('visibilitychange', вернулись);
+    window.addEventListener('focus', вернулись);
+    window.addEventListener('pagehide', уходим);
+    window.addEventListener('beforeunload', уходим);
 
     return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('focus', handleFocus);
-      window.removeEventListener('blur', handleBlur);
+      document.removeEventListener('visibilitychange', вернулись);
+      window.removeEventListener('focus', вернулись);
+      window.removeEventListener('pagehide', уходим);
+      window.removeEventListener('beforeunload', уходим);
       stopHeartbeat();
       if (stompClientRef.current && stompClientRef.current.connected) {
         sendOfflineStatus();

@@ -45,6 +45,9 @@ public class WebSocketMessageController {
 
     private static final long OFFLINE_TIMEOUT = 20_000; // 20 секунд
 
+    @Autowired
+    private com.example.unl_pos12.service.OnlineSessions onlineSessions;
+
     @PostConstruct
     public void init() {
         startHeartbeatCheck(); // Запускаем проверку таймаута при старте
@@ -293,10 +296,15 @@ public class WebSocketMessageController {
     }
 
     @MessageMapping("/heartbeat")
-    public void handleHeartbeat(@Payload HeartbeatMessage message) {
+    public void handleHeartbeat(@Payload HeartbeatMessage message,
+                                org.springframework.messaging.simp.SimpMessageHeaderAccessor headers) {
         Long userId = message.getUserId();
         System.out.println("Received heartbeat for userId: " + userId);
         boolean wasOnline = userService.isUserOnline(userId);
+        // Привязываем соединение к человеку: пока оно живо, он в сети, даже
+        // если отметки времени запаздывают (браузер придерживает таймеры во
+        // вкладке, которая не на виду).
+        onlineSessions.пришёл(headers != null ? headers.getSessionId() : null, userId);
         userService.updateHeartbeat(userId); // Обновляем lastHeartbeat
         userService.setUserOnline(userId, true); // Устанавливаем онлайн
         if (!wasOnline) {
@@ -321,10 +329,12 @@ public class WebSocketMessageController {
     }
 
     @MessageMapping("/setOnline")
-    public void handleSetOnline(@Payload HeartbeatMessage message) {
+    public void handleSetOnline(@Payload HeartbeatMessage message,
+                                org.springframework.messaging.simp.SimpMessageHeaderAccessor headers) {
         Long userId = message.getUserId();
         System.out.println("Received setOnline for userId: " + userId);
         boolean wasOnline = userService.isUserOnline(userId);
+        onlineSessions.пришёл(headers != null ? headers.getSessionId() : null, userId);
         userService.setUserOnline(userId, true); // Устанавливаем онлайн и lastHeartbeat
         if (!wasOnline) {
             webSocketService.sendUserStatusUpdate(userId, true);
@@ -348,6 +358,9 @@ public class WebSocketMessageController {
             long currentTime = System.currentTimeMillis();
             List<User> onlineUsers = userService.getOnlineUsers();
             for (User user : onlineUsers) {
+                // Живое соединение — главное свидетельство: отметки времени
+                // могут запаздывать, а человек при этом здесь.
+                if (onlineSessions.наСвязи(user.getId())) continue;
                 Long lastHeartbeat = user.getLastHeartbeat();
                 if (lastHeartbeat != null && currentTime - lastHeartbeat > OFFLINE_TIMEOUT) {
                     System.out.println("User " + user.getId() + " timed out, setting offline");
