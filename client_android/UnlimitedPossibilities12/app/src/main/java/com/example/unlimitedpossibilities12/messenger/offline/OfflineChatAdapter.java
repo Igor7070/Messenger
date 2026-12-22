@@ -66,6 +66,13 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
      * строка, половину нижняя. Прежде в офлайне у всех был один и тот
      * же отступ, и череды сливались.
      */
+    /** Над этой репликой стоит плашка с датой? */
+    private boolean сПлашкойДня(int место) {
+        LocalDate мой = деньРеплики(место);
+        if (мой == null) return false;
+        return место == 0 || !мой.equals(деньРеплики(место - 1));
+    }
+
     private void развестиСтроки(View строка, int место) {
         if (строка == null || место < 0 || место >= messages.size()) return;
         boolean тотЖеСверху = место > 0
@@ -74,6 +81,13 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
                 && messages.get(место + 1).isMine() == messages.get(место).isMine();
         float плотность = строка.getResources().getDisplayMetrics().density;
         int сверху = Math.round((тотЖеСверху ? 1 : 5) * плотность);
+        /* Под плашкой с датой отступ ровно 10dp (его задаёт отступПодДатой),
+           а сверху набиралось лишь поле строки да поле предыдущей — и дата
+           сидела вплотную к тому, что над ней. Добираем до тех же 10dp. */
+        if (сПлашкойДня(место)) {
+            int полеПредыдущей = Math.round((тотЖеСверху ? 1 : 5) * плотность);
+            сверху = Math.max(0, Math.round(10 * плотность) - полеПредыдущей);
+        }
         int снизу = Math.round((тотЖеСнизу ? 1 : 5) * плотность);
         if (строка.getPaddingTop() != сверху || строка.getPaddingBottom() != снизу) {
             строка.setPadding(строка.getPaddingLeft(), сверху, строка.getPaddingRight(), снизу);
@@ -445,7 +459,9 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
         View колонка = моё ? holder.outgoingColumn : holder.incomingColumn;
         ImageView снимок = моё ? holder.outgoingImage : holder.incomingImage;
         if (колонка == null) return;
-        boolean сФотографией = message.isImage() && снимок != null
+        /* Ролик показываем тем же видом, что и снимок, и поля пузыря под
+           ним снимаются так же: иначе кадр сидел в рамке. */
+        boolean сФотографией = (message.isImage() || message.isVideo()) && снимок != null
                 && снимок.getVisibility() == View.VISIBLE;
         float плотность = колонка.getResources().getDisplayMetrics().density;
         int поле = Math.round(12 * плотность);
