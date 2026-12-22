@@ -74,6 +74,12 @@ dependencies {
     implementation("androidx.camera:camera-video:1.3.4")
     implementation("androidx.camera:camera-view:1.3.4")
 
+    // Проигрыватель роликов. Встроенный MediaPlayer по сети читает только
+    // первый кусок mp4, записанного фрагментами (а веб-клиент пишет именно
+    // такие): ролик замирал через треть секунды.
+    implementation("androidx.media3:media3-exoplayer:1.3.1")
+    implementation("androidx.media3:media3-ui:1.3.1")
+
     testImplementation(libs.junit)
     androidTestImplementation(libs.ext.junit)
     androidTestImplementation(libs.espresso.core)

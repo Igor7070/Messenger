@@ -3532,7 +3532,10 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
         mimeToExtension.put("text/html", "html");
         mimeToExtension.put("image/tiff", "tiff");
 
-        String extension = mimeType != null ? mimeToExtension.get(mimeType.toLowerCase()) : null;
+        // Веб-клиент шлёт тип с кодеками: «video/mp4;codecs=avc1…». В таблице
+        // такого ключа нет, и ролик сохранялся как .bin — отсекаем хвост.
+        String чистыйТип = mimeType == null ? null : mimeType.toLowerCase().split(";")[0].trim();
+        String extension = чистыйТип != null ? mimeToExtension.get(чистыйТип) : null;
         if (extension != null) {
             return extension;
         }
