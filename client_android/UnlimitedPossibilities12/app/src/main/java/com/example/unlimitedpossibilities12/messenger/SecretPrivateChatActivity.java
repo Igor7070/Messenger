@@ -1077,7 +1077,7 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
                 /* Не сошлось — возможно, в памяти осел ключ не того времени.
                    Пробуем нынешний ключ человека, и если он подходит, им же
                    память и поправляем. */
-                String нынешний = fetchPublicKeyAsync(чейКлюч).get(5, java.util.concurrent.TimeUnit.SECONDS);
+                String нынешний = нынешнийКлюч(чейКлюч);
                 if (нынешний != null && !нынешний.equals(publicKeyStr)) {
                     byte[] другой = decodeBase64(нынешний);
                     if (другой != null && другой.length == Box.PUBLICKEYBYTES) {
@@ -1249,7 +1249,7 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
             if (result != 0) {
                 // Тот же запасной ход, что и для текста: пробуем нынешний ключ.
                 long чей = senderId == currentUserId ? partnerId : senderId;
-                String нынешний = fetchPublicKeyAsync(чей).get(5, java.util.concurrent.TimeUnit.SECONDS);
+                String нынешний = нынешнийКлюч(чей);
                 if (нынешний != null && !нынешний.equals(publicKeyStr)) {
                     byte[] другой = decodeBase64(нынешний);
                     if (другой != null && другой.length == Box.PUBLICKEYBYTES) {
@@ -1266,6 +1266,31 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
         } catch (Exception e) {
             Log.e(TAG, "Error decrypting file for senderId=" + senderId + ", publicKeyId=" + publicKeyId + ": " + e.getMessage(), e);
             return null;
+        }
+    }
+
+    /* Нынешний ключ человека, со сроком годности в минуту.
+       Запасной ход при неудачной расшифровке зовут по разу на сообщение, а
+       в ленте их десятки: без этой памяти открытие переписки превращалось в
+       десятки походов на сервер подряд и растягивалось на минуту. */
+    private final java.util.Map<Long, String> нынешниеКлючи = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.Map<Long, Long> когдаВзяты = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final long СРОК_КЛЮЧА = 60_000L;
+
+    private String нынешнийКлюч(long userId) {
+        Long когда = когдаВзяты.get(userId);
+        if (когда != null && System.currentTimeMillis() - когда < СРОК_КЛЮЧА) {
+            return нынешниеКлючи.get(userId);
+        }
+        try {
+            String ключ = fetchPublicKeyAsync(userId).get(2, java.util.concurrent.TimeUnit.SECONDS);
+            когдаВзяты.put(userId, System.currentTimeMillis());
+            if (ключ != null) нынешниеКлючи.put(userId, ключ);
+            return ключ;
+        } catch (Exception е) {
+            // Не дозвонились — отметим попытку, чтобы не долбить сервер подряд
+            когдаВзяты.put(userId, System.currentTimeMillis());
+            return нынешниеКлючи.get(userId);
         }
     }
 
