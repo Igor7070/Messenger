@@ -126,8 +126,27 @@ public class MessageService {
     }
 
     public void deleteMessage(Long id) {
+        убратьВложения(findById(id));
         translationRepository.deleteByMessageId(id); // переводы живут отдельно — убираем вместе с сообщением
         messageRepository.deleteById(id);
+    }
+
+    /**
+     * Снять с тома всё, что висело на сообщении.
+     *
+     * Удаляли прежде одну запись в базе, а файл оставался на томе навсегда:
+     * ни из приложения, ни запросом его больше было не достать, а место он
+     * занимал. Пересылки у нас нет, так что файл принадлежит ровно одному
+     * сообщению и делить его не с кем.
+     */
+    void убратьВложения(Message сообщение) {
+        if (сообщение == null) return;
+        StoredFiles.убрать(сообщение.getFileUrl(), сообщение.getPreviewUrl());
+        FileMetadata сведения = fileMetadataRepository.findByMessageId(сообщение.getId());
+        if (сведения != null && сведения.getFileUrl() != null
+                && !сведения.getFileUrl().equals(сообщение.getFileUrl())) {
+            StoredFiles.убрать(сведения.getFileUrl());
+        }
     }
 
     // Изменённый метод

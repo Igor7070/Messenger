@@ -22,6 +22,8 @@ public class ChatService {
     private MessageRepository messageRepository;
     @Autowired
     private com.example.unl_pos12.repo.MessageTranslationRepository translationRepository;
+    @Autowired
+    private MessageService messageService;
 
     @Transactional
     public Chat createChat(Chat chat) {
@@ -95,6 +97,13 @@ public class ChatService {
     public void deleteChat(Long id) {
         Chat chat = chatRepository.findById(id).orElse(null);
         if (chat == null) return;
+
+        // Вложения снимаем с тома до того, как записи уйдут из базы: после
+        // удаления адресов файлов уже не узнать, и они остались бы лежать
+        // в uploads навсегда.
+        for (Message сообщение : messageRepository.findByChatId(id)) {
+            messageService.убратьВложения(сообщение);
+        }
 
         translationRepository.deleteByChatId(id);
         messageRepository.deleteByChatId(id);
