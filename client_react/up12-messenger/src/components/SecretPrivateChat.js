@@ -1714,18 +1714,21 @@ const SecretPrivateChat = () => {
 
   /** Сколько сообщений пришло, пока мы не у конца ленты. */
   const [новых, setНовых] = useState(0);
-  const былоСообщений = useRef(0);
+  /** Номера сообщений, пришедших по связи при открытой переписке. */
+  const поСвязи = useRef(new Set());
+  /* Раньше считали по длине списка: насколько он вырос, столько и «новых».
+     Но лента набирается рывками — расшифровка идёт по сообщению, и список
+     после входа приходит ещё раз, — и каждый рывок попадал в счётчик. Отсюда
+     и брались непрочитанные на кружке при каждом обновлении страницы, хотя
+     всё давно прочитано. Теперь счётчик растёт там, где сообщение
+     действительно приходит по связи, — в updateMessages. */
 
   useEffect(() => {
     const список = messageListRef.current;
     const внизу = !список || список.scrollHeight - список.scrollTop - список.clientHeight < 60;
-    const прибыло = messages.length - былоСообщений.current;
-    былоСообщений.current = messages.length;
-    /* Первую загрузку не считаем: это не «новые», это вся переписка. */
-    if (!didInitialScroll.current) return;
-    if (прибыло > 0 && !внизу) setНовых((было) => было + прибыло);
+
     if (внизу) setНовых(0);
-  }, [messages.length]);
+  }, [messages, userId]);
 
   /** К последнему сообщению — по кружку. */
   const кПоследнему = () => {
@@ -1771,6 +1774,23 @@ const SecretPrivateChat = () => {
   };
 
   const updateMessages = (newMessage) => {
+    /* Вот здесь сообщение и впрямь новое: пришло по связи, а не подгрузилось
+       вместе с лентой. Только такое и зажигает число на кружке прокрутки.
+       Повторные вести об одном и том же номере (доставлено, прочитано)
+       счётчик не трогают. */
+    const номерВести = newMessage.id;
+    if (
+      newMessage.content !== 'Message deleted'
+      && newMessage.sender?.id !== userId
+      && номерВести != null
+      && !поСвязи.current.has(номерВести)
+    ) {
+      поСвязи.current.add(номерВести);
+      const лист = messageListRef.current;
+      const внизу = !лист || лист.scrollHeight - лист.scrollTop - лист.clientHeight < 60;
+      if (внизу) setНовых(0); else setНовых((было) => было + 1);
+    }
+
     setMessages(prev => {
       // УДАЛЕНИЕ
       if (newMessage.content === 'Message deleted') {
