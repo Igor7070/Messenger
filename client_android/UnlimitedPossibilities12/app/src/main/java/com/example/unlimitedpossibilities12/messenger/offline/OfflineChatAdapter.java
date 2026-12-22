@@ -218,12 +218,17 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
         if (holder.incomingUnavailable != null) holder.incomingUnavailable.setVisibility(View.GONE);
         if (holder.outgoingFileRow != null) holder.outgoingFileRow.setVisibility(View.GONE);
         if (holder.incomingFileRow != null) holder.incomingFileRow.setVisibility(View.GONE);
+        if (holder.outgoingVideoBadge != null) holder.outgoingVideoBadge.setVisibility(View.GONE);
+        if (holder.incomingVideoBadge != null) holder.incomingVideoBadge.setVisibility(View.GONE);
 
         if (message.isMine()) {
             holder.outgoingBubble.setVisibility(View.VISIBLE);
 
             if (message.isAudio() && message.getFileUri() != null) {
                 setupAudioHolder(holder, message, true);
+                holder.outgoingTime.setText(time);
+            } else if (message.isVideo() && message.getFileUri() != null) {
+                setupVideoHolder(holder, message, true);
                 holder.outgoingTime.setText(time);
             } else if (message.isImage() && message.getFileUri() != null) {
                 setupImageHolder(holder, message, true);
@@ -245,6 +250,9 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
 
             if (message.isAudio() && message.getFileUri() != null) {
                 setupAudioHolder(holder, message, false);
+                holder.incomingTime.setText(time);
+            } else if (message.isVideo() && message.getFileUri() != null) {
+                setupVideoHolder(holder, message, false);
                 holder.incomingTime.setText(time);
             } else if (message.isImage() && message.getFileUri() != null) {
                 setupImageHolder(holder, message, false);
@@ -786,6 +794,49 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
     }
 
     /**
+     * Ролик — кадром с треугольником, как в сетевой переписке.
+     *
+     * Проигрыватель в строке списка не заводим: десяток строк — десяток
+     * кодировщиков разом. Кадр берём из самого файла: он уже лежит на
+     * устройстве, и заставку по сети гонять незачем. Нажали — открывается
+     * во весь экран.
+     */
+    private void setupVideoHolder(ViewHolder holder, OfflineMessage message, boolean isMine) {
+        ImageView кадр = isMine ? holder.outgoingImage : holder.incomingImage;
+        ImageView треугольник = isMine ? holder.outgoingVideoBadge : holder.incomingVideoBadge;
+        if (кадр == null) return;
+        кадр.setVisibility(View.VISIBLE);
+        кадр.setBackground(null);
+        PhotoBubble.keepInShape(кадр);
+        PhotoBubble.matchBubbleCorner(кадр, PhotoBubble.SQUARE_NONE);
+
+        /* Рост задаём сами: запись экрана — кадр телефона целиком, и в
+           полную высоту он занял бы пол-ленты. */
+        android.view.ViewGroup.LayoutParams мера = кадр.getLayoutParams();
+        мера.height = Math.round(240 * кадр.getContext().getResources().getDisplayMetrics().density);
+        кадр.setLayoutParams(мера);
+        кадр.setScaleType(ImageView.ScaleType.CENTER_CROP);
+
+        com.bumptech.glide.Glide.with(кадр.getContext())
+                .load(message.getFileUri())
+                .placeholder(R.drawable.bg_message_image_placeholder)
+                .into(кадр);
+
+        if (треугольник != null) треугольник.setVisibility(View.VISIBLE);
+
+        View.OnClickListener открыть = v -> {
+            if (выборИдёт()) { выбор.переключить(message); return; }
+            v.getContext().startActivity(new android.content.Intent(v.getContext(),
+                    com.example.unlimitedpossibilities12.messenger.video.VideoPlayerActivity.class)
+                    .putExtra(com.example.unlimitedpossibilities12.messenger.video.VideoPlayerActivity.АДРЕС,
+                            message.getFileUri().toString()));
+        };
+        кадр.setOnClickListener(открыть);
+        if (треугольник != null) треугольник.setOnClickListener(открыть);
+        долгоеВыбирает(кадр, message, holder.getAdapterPosition());
+    }
+
+    /**
      * Обычный файл — строкой, как и положено вложению: значок на
      * подложке, имя и вес рядом. Прежде под него брали тот же вид, что
      * под снимок, и значок раздувался на весь пузырь, а имя шло под ним
@@ -898,6 +949,7 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
         TextView outgoingFileSize, incomingFileSize;
 
         ImageView outgoingImage, incomingImage;
+        ImageView outgoingVideoBadge, incomingVideoBadge;   // треугольник поверх кадра
         ImageView statusWaiting, statusSent, statusDelivered;   // доставка своего сообщения
 
         LinearLayout outgoingAudioLayout, incomingAudioLayout;
@@ -941,6 +993,8 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
 
             outgoingImage = itemView.findViewById(R.id.outgoing_image);
             incomingImage = itemView.findViewById(R.id.incoming_image);
+            outgoingVideoBadge = itemView.findViewById(R.id.outgoing_video_badge);
+            incomingVideoBadge = itemView.findViewById(R.id.incoming_video_badge);
 
             outgoingAudioLayout = itemView.findViewById(R.id.outgoing_audio_layout);
             incomingAudioLayout = itemView.findViewById(R.id.incoming_audio_layout);

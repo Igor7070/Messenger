@@ -130,17 +130,33 @@
                  считает PhotoBubble по пропорциям снимка, как в обычной
                  переписке; прежде здесь стоял квадрат 220dp, и от
                  вертикальной фотографии оставалась середина. -->
-            <com.google.android.material.imageview.ShapeableImageView
-                android:id="@+id/incoming_image"
-                android:layout_width="252dp"
-                android:layout_height="wrap_content"
-                android:adjustViewBounds="true"
-                android:maxHeight="420dp"
-                android:minHeight="120dp"
-                android:scaleType="centerCrop"
-                android:visibility="gone"
-                android:background="@drawable/bg_message_image_placeholder"
-                android:contentDescription="Image" />
+            <FrameLayout
+                android:id="@+id/incoming_image_box"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content">
+
+                <com.google.android.material.imageview.ShapeableImageView
+                    android:id="@+id/incoming_image"
+                    android:layout_width="252dp"
+                    android:layout_height="wrap_content"
+                    android:adjustViewBounds="true"
+                    android:maxHeight="420dp"
+                    android:minHeight="120dp"
+                    android:scaleType="centerCrop"
+                    android:visibility="gone"
+                    android:background="@drawable/bg_message_image_placeholder"
+                    android:contentDescription="Image" />
+
+                <!-- Треугольник поверх кадра: иначе ролик не отличить от снимка -->
+                <ImageView
+                    android:id="@+id/incoming_video_badge"
+                    android:layout_width="54dp"
+                    android:layout_height="54dp"
+                    android:layout_gravity="center"
+                    android:src="@drawable/ic_video_play"
+                    android:contentDescription="@string/video_play"
+                    android:visibility="gone" />
+            </FrameLayout>
 
             <!-- Подпись к снимку -->
             <TextView
@@ -329,17 +345,33 @@
                  считает PhotoBubble по пропорциям снимка, как в обычной
                  переписке; прежде здесь стоял квадрат 220dp, и от
                  вертикальной фотографии оставалась середина. -->
-            <com.google.android.material.imageview.ShapeableImageView
-                android:id="@+id/outgoing_image"
-                android:layout_width="252dp"
-                android:layout_height="wrap_content"
-                android:adjustViewBounds="true"
-                android:maxHeight="420dp"
-                android:minHeight="120dp"
-                android:scaleType="centerCrop"
-                android:visibility="gone"
-                android:background="@drawable/bg_message_image_placeholder"
-                android:contentDescription="Image" />
+            <FrameLayout
+                android:id="@+id/outgoing_image_box"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content">
+
+                <com.google.android.material.imageview.ShapeableImageView
+                    android:id="@+id/outgoing_image"
+                    android:layout_width="252dp"
+                    android:layout_height="wrap_content"
+                    android:adjustViewBounds="true"
+                    android:maxHeight="420dp"
+                    android:minHeight="120dp"
+                    android:scaleType="centerCrop"
+                    android:visibility="gone"
+                    android:background="@drawable/bg_message_image_placeholder"
+                    android:contentDescription="Image" />
+
+                <!-- Треугольник поверх кадра: иначе ролик не отличить от снимка -->
+                <ImageView
+                    android:id="@+id/outgoing_video_badge"
+                    android:layout_width="54dp"
+                    android:layout_height="54dp"
+                    android:layout_gravity="center"
+                    android:src="@drawable/ic_video_play"
+                    android:contentDescription="@string/video_play"
+                    android:visibility="gone" />
+            </FrameLayout>
 
             <!-- Подпись к снимку -->
             <TextView

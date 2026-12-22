@@ -14,6 +14,8 @@ public class OfflineMessage {
     private boolean isImage;
     private boolean isFile;
     private boolean isAudio;
+    /** Ролик с камеры или запись экрана: показываем кадром с треугольником. */
+    private boolean isVideo;
     private String fileName;
     private String mimeType;
     private String caption;
@@ -151,6 +153,14 @@ public class OfflineMessage {
 
     public boolean isAudio() {
         return isAudio;
+    }
+
+    public boolean isVideo() {
+        return isVideo;
+    }
+
+    public void setIsVideo(boolean isVideo) {
+        this.isVideo = isVideo;
     }
 
     public String getFileName() {

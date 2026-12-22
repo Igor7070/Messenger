@@ -207,7 +207,7 @@
             android:minHeight="48dp"
             android:padding="12dp"
             android:paddingStart="16dp"
-            android:paddingEnd="60dp"
+            android:paddingEnd="96dp"
             android:hint="Enter your message..."
             android:textColor="#E2E8F0"
             android:textColorHint="#94A3B8"
@@ -216,6 +216,22 @@
             android:drawableStart="@drawable/ic_attachment"
             android:drawableTint="#94A3B8"
             android:drawablePadding="8dp" />
+
+        <!-- Камера: снять ролик или записать экран, как в сетевой переписке -->
+        <ImageView
+            android:id="@+id/video_icon"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:src="@drawable/ic_video_message"
+            android:tint="#94A3B8"
+            android:scaleType="centerInside"
+            android:layout_alignParentEnd="true"
+            android:layout_centerVertical="true"
+            android:layout_marginEnd="54dp"
+            android:clickable="true"
+            android:focusable="true"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/video_record" />
 
         <!-- Иконка микрофона (будет по умолчанию) -->
         <ImageView

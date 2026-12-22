@@ -117,6 +117,8 @@ public class OfflineChatActivity extends AppCompatActivity
         messageInput = findViewById(R.id.message_input);
         sendIcon = findViewById(R.id.send_icon);
         micIcon = findViewById(R.id.mic_icon);
+        videoIcon = findViewById(R.id.video_icon);
+        if (videoIcon != null) videoIcon.setOnClickListener(в -> снятьРолик());
 
         attachmentPreviewContainer = findViewById(R.id.attachment_preview_container);
         attachmentPreview = findViewById(R.id.attachment_preview);
@@ -290,9 +292,35 @@ public class OfflineChatActivity extends AppCompatActivity
         updateInputIcons();
     }
 
+    private ImageView videoIcon;
+
+    /** Запись ролика: камера или экран — то же окно, что и в сетевой переписке. */
+    private static final int ЗАПИСЬ_ВИДЕО = 9814;
+
+    private void снятьРолик() {
+        if (isMeshChat()) {
+            Toast.makeText(this, "Video is direct-only for now (not over mesh)", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (!isPeerConnected()) {
+            Toast.makeText(this, "No connection", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        startActivityForResult(new Intent(this,
+                com.example.unlimitedpossibilities12.messenger.video.VideoRecordActivity.class),
+                ЗАПИСЬ_ВИДЕО);
+    }
+
     private void updateInputIcons() {
         boolean hasText = !messageInput.getText().toString().trim().isEmpty();
         boolean hasPendingImage = pendingImageUri != null;
+
+        /* Есть что отправить — камера уступает место: нажать её сейчас
+           значило бы потерять набранное. Так же и в сетевой переписке. */
+        if (videoIcon != null) {
+            videoIcon.setVisibility(!isRecording && !hasText && !hasPendingImage
+                    ? View.VISIBLE : View.GONE);
+        }
 
         if (isRecording) {
             micIcon.setVisibility(View.VISIBLE);
@@ -420,6 +448,12 @@ public class OfflineChatActivity extends AppCompatActivity
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == ЗАПИСЬ_ВИДЕО && resultCode == RESULT_OK && data != null) {
+            String ролик = data.getStringExtra(
+                    com.example.unlimitedpossibilities12.messenger.video.VideoRecordActivity.РОЛИК);
+            if (ролик != null) отправитьРолик(new java.io.File(ролик));
+            return;
+        }
         if (requestCode == PICK_IMAGE_REQUEST && resultCode == RESULT_OK && data != null) {
             Uri fileUri = data.getData();
             if (fileUri != null) {
@@ -571,6 +605,41 @@ public class OfflineChatActivity extends AppCompatActivity
 
     private boolean isMeshChat() {
         return com.example.unlimitedpossibilities12.messenger.offline.mesh.MeshNode.isVirtual(endpointId);
+    }
+
+    /**
+     * Снятый ролик уходит собеседнику.
+     *
+     * Заставку по сети не гоняем: файл и так ляжет на устройство, и кадр
+     * из него возьмёт сам получатель. Через посредника (mesh) ролики, как
+     * и остальные файлы, пока не ходят.
+     */
+    private void отправитьРолик(java.io.File ролик) {
+        if (ролик == null || !ролик.exists()) return;
+        if (!isPeerConnected()) {
+            Toast.makeText(this, "No connection", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        OfflineMessage сообщение = new OfflineMessage(Uri.fromFile(ролик), true, false);
+        сообщение.setIsVideo(true);
+        сообщение.setFileName(ролик.getName());
+
+        // Сперва мета (номер и имя), затем сам файл — как и у прочих вложений
+        nearbyManager.sendMessage(endpointId,
+                "___FILE___" + сообщение.getMessageId() + "|" + ролик.getName());
+
+        messages.add(сообщение);
+        показатьНовое();
+        увестиВниз(true);
+        chatStorage.saveMessage(endpointId, сообщение);
+
+        try {
+            nearbyManager.sendFile(endpointId, Payload.fromFile(ролик));
+        } catch (Exception беда) {
+            Log.e("OfflineChat", "Не вышло отправить ролик", беда);
+            Toast.makeText(this, "Could not send the video", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void sendFile(Uri fileUri, String caption) {
@@ -1013,6 +1082,7 @@ public class OfflineChatActivity extends AppCompatActivity
 
             boolean isImage = false;
             boolean isAudio = false;
+            boolean isVideo = false;
 
             if (fileName != null) {
                 String lower = fileName.toLowerCase(Locale.ROOT);
@@ -1024,6 +1094,9 @@ public class OfflineChatActivity extends AppCompatActivity
                         lower.endsWith(".aac") || lower.endsWith(".wav") ||
                         lower.endsWith(".ogg")) {
                     isAudio = true;
+                } else if (lower.endsWith(".mp4") || lower.endsWith(".mov")
+                        || lower.endsWith(".m4v") || lower.endsWith(".webm")) {
+                    isVideo = true;
                 }
             }
 
@@ -1043,6 +1116,9 @@ public class OfflineChatActivity extends AppCompatActivity
             }
             if (isAudio) {
                 msg.setIsAudio(true);
+            }
+            if (isVideo) {
+                msg.setIsVideo(true);
             }
 
             messages.add(msg);
