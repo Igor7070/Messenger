@@ -80,6 +80,12 @@ public class NearbyManager {
                             // Сообщение из сети приходит в чат под виртуальным endpointId "mesh:<nodeId>"
                             Log.d(TAG, "MESH: message from " + fromName + " (" + fromNodeId + ")");
                             String virtualEp = MeshRouter.VIRTUAL_PREFIX + fromNodeId;
+                            if (body.startsWith(READ_PREFIX)) {
+                                String прочитанId = body.substring(READ_PREFIX.length());
+                                new OfflineChatStorage(appContext).updateStatus(virtualEp, прочитанId, OfflineMessage.STATUS_READ);
+                                if (statusListener != null) statusListener.onMessageStatusChanged(virtualEp, прочитанId, OfflineMessage.STATUS_READ);
+                                return;
+                            }
                             if (body.startsWith(ACK_PREFIX)) {
                                 String ackId = body.substring(ACK_PREFIX.length());
                                 new OfflineChatStorage(appContext).updateStatus(virtualEp, ackId, OfflineMessage.STATUS_DELIVERED);
@@ -407,6 +413,12 @@ public class NearbyManager {
     /** Префикс подтверждения доставки: получатель отвечает им на каждое текстовое сообщение. */
     public static final String ACK_PREFIX = "___ACK___";
     /**
+     * Префикс отметки «прочитано»: получатель шлёт её, когда сообщение
+     * и впрямь попало ему на экран. Доставка на устройство — ещё не
+     * прочтение: человек может читать выше или вовсе не открывать чат.
+     */
+    public static final String READ_PREFIX = "___READ___";
+    /**
      * Представление при соединении: постоянный идентификатор устройства и имя.
      * Nearby выдаёт новый endpointId каждое подключение, а имя пользователь
      * может сменить — по ключу собеседник опознаётся в любом случае.
@@ -457,6 +469,12 @@ public class NearbyManager {
     private void sendAck(String endpointId, String messageId) {
         if (messageId == null || messageId.isEmpty()) return;
         sendMessage(endpointId, ACK_PREFIX + messageId);
+    }
+
+    /** Сказать отправителю, что его сообщение увидели. */
+    public boolean отметитьПрочитанным(String endpointId, String messageId) {
+        if (messageId == null || messageId.isEmpty()) return false;
+        return sendMessage(endpointId, READ_PREFIX + messageId);
     }
 
     public void sendFile(String endpointId, Payload payload) {
@@ -651,6 +669,17 @@ public class NearbyManager {
                     if (peerName != null) endpointNames.put(endpointId, peerName);
                     Log.d(TAG, "Собеседник представился: " + peerName + " (" + peerId + ")");
                     if (peerIdentityListener != null) peerIdentityListener.onPeerIdentified(endpointId, peerId, peerName);
+                    return;
+                }
+
+                // ===== ОТМЕТКА «ПРОЧИТАНО» =====
+                if (text.startsWith(READ_PREFIX)) {
+                    String прочитанId = text.substring(READ_PREFIX.length());
+                    Log.d(TAG, "Прочитано: " + прочитанId);
+                    new OfflineChatStorage(context).updateStatus(endpointId, прочитанId, OfflineMessage.STATUS_READ);
+                    if (statusListener != null) {
+                        statusListener.onMessageStatusChanged(endpointId, прочитанId, OfflineMessage.STATUS_READ);
+                    }
                     return;
                 }
 

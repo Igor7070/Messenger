@@ -150,13 +150,16 @@ public class OfflineChatAdapter extends RecyclerView.Adapter<OfflineChatAdapter.
 
     /**
      * Доставка своего сообщения — значками, как в обычной переписке:
-     * часики (ждёт встречи), одна галочка (ушло), две (получено).
-     * Прежде это были знаки «⏳ ✓ ✓✓» прямо в строке времени, и
-     * рисовал их шрифт телефона — белые, чужие остальному.
+     * часики (ждёт встречи), одна галочка (дошло до устройства),
+     * две (собеседник увидел на экране).
+     *
+     * Две галочки прежде значили здесь «устройство получило», а в сетевой
+     * переписке — «человек прочитал»: один и тот же значок обещал разное.
+     * Теперь язык значков один и тот же везде.
      */
     private static void пометкаДоставки(ViewHolder holder, OfflineMessage m) {
         boolean ждёт = m.isMine() && m.getStatus() == OfflineMessage.STATUS_QUEUED;
-        boolean дошло = m.isMine() && m.getStatus() == OfflineMessage.STATUS_DELIVERED;
+        boolean дошло = m.isMine() && m.getStatus() == OfflineMessage.STATUS_READ;
         boolean ушло = m.isMine() && !ждёт && !дошло;
         if (holder.statusWaiting != null) holder.statusWaiting.setVisibility(ждёт ? View.VISIBLE : View.GONE);
         if (holder.statusSent != null) holder.statusSent.setVisibility(ушло ? View.VISIBLE : View.GONE);

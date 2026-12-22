@@ -751,6 +751,37 @@ public class OfflineChatActivity extends AppCompatActivity
     private android.widget.TextView счётНовых;
     private int новыхСообщений = 0;
 
+    /** О чьём прочтении уже сказали — второй раз не повторяемся. */
+    private final java.util.Set<String> сказалиОПрочтении = new java.util.HashSet<>();
+
+    /**
+     * Сказать собеседнику, что его сообщения попали нам на экран.
+     *
+     * Доставка на устройство — ещё не прочтение: чат может лежать закрытым,
+     * а человек читать выше. Поэтому отмечаем ровно те строки, что сейчас
+     * видны; остальные — когда до них долистают.
+     */
+    private void отметитьУвиденные() {
+        if (nearbyManager == null || chatRecyclerView == null || endpointId == null) return;
+        androidx.recyclerview.widget.RecyclerView.LayoutManager расклад =
+                chatRecyclerView.getLayoutManager();
+        if (!(расклад instanceof LinearLayoutManager)) return;
+        int первая = ((LinearLayoutManager) расклад).findFirstVisibleItemPosition();
+        int последняя = ((LinearLayoutManager) расклад).findLastVisibleItemPosition();
+        if (первая < 0 || последняя < 0) return;
+        for (int и = первая; и <= последняя && и < messages.size(); и++) {
+            OfflineMessage м = messages.get(и);
+            if (м == null || м.isMine() || м.isSystemMessage()) continue;
+            String номер = м.getMessageId();
+            if (номер == null || сказалиОПрочтении.contains(номер)) continue;
+            /* Не дошло до собеседника — и запоминать нечего: скажем снова,
+               когда связь вернётся и строка опять попадётся на глаза. */
+            if (nearbyManager.отметитьПрочитанным(endpointId, номер)) {
+                сказалиОПрочтении.add(номер);
+            }
+        }
+    }
+
     /** Лента у самого конца? */
     private boolean лентаВнизу() {
         return chatRecyclerView == null || !chatRecyclerView.canScrollVertically(1);
@@ -784,6 +815,13 @@ public class OfflineChatActivity extends AppCompatActivity
             public void onScrolled(androidx.recyclerview.widget.RecyclerView список, int dx, int dy) {
                 обновитьКружок();
                 if (лентаВнизу()) обнулитьСчёт();
+            }
+
+            @Override
+            public void onScrollStateChanged(androidx.recyclerview.widget.RecyclerView список, int состояние) {
+                if (состояние == androidx.recyclerview.widget.RecyclerView.SCROLL_STATE_IDLE) {
+                    отметитьУвиденные();
+                }
             }
         });
 
@@ -958,6 +996,7 @@ public class OfflineChatActivity extends AppCompatActivity
             показатьНовое();
             увестиВниз(false);
             chatStorage.saveMessage(endpointId, msg);
+            chatRecyclerView.postDelayed(this::отметитьУвиденные, 300);
         });
     }
 
@@ -1093,6 +1132,9 @@ public class OfflineChatActivity extends AppCompatActivity
         подтянутьПрежнююИсторию();
         сверитьсяСХранилищем();
         statusHandler.postDelayed(this::сверитьсяСХранилищем, 1500);
+        /* Пока связи не было, сказать о прочтении было некому — говорим
+           теперь: то, что на экране, собеседник уже видел прочитанным. */
+        statusHandler.postDelayed(this::отметитьУвиденные, 1800);
     }
 
     private void updateConnectionStatus(boolean connected) {
@@ -1113,6 +1155,8 @@ public class OfflineChatActivity extends AppCompatActivity
         super.onResume();
         // Вернулись из звонка или свернутого состояния — приём сообщений снова наш
         if (chatListener != null) NearbyManager.setGlobalMessageListener(chatListener);
+        // И то, что на экране, считается увиденным.
+        if (chatRecyclerView != null) chatRecyclerView.postDelayed(this::отметитьУвиденные, 400);
         подтянутьПрежнююИсторию();
         сверитьсяСХранилищем();
         statusHandler.removeCallbacks(statusTask);

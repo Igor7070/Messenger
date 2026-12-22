@@ -20,10 +20,14 @@ public class OfflineMessage {
 
     private boolean isSystemMessage = false;
 
-    /** Статус своего сообщения: 0 — в очереди, 1 — отправлено, 2 — доставлено. */
+    /**
+     * Статус своего сообщения: 0 — в очереди, 1 — отправлено,
+     * 2 — доставлено на устройство, 3 — собеседник увидел его на экране.
+     */
     public static final int STATUS_QUEUED = 0;
     public static final int STATUS_SENT = 1;
     public static final int STATUS_DELIVERED = 2;
+    public static final int STATUS_READ = 3;
     private int status = STATUS_SENT; // старые сообщения из истории считаем отправленными
 
     // ==================== КОНСТРУКТОРЫ ====================

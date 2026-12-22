@@ -444,10 +444,11 @@
             android:orientation="horizontal">
 
             <!--
-                Доставка: часики — ждёт встречи, одна галочка — ушло,
-                две — собеседник получил. Те же значки, что в обычной
-                переписке; прежде здесь стояли знаки «⏳ ✓ ✓✓» прямо в
-                строке времени, и выглядели они шрифтом телефона.
+                Доставка: часики — ждёт встречи, одна галочка — дошло
+                до устройства, две — собеседник увидел на экране. Те же
+                значки и то же их значение, что в сетевой переписке;
+                прежде здесь стояли знаки «⏳ ✓ ✓✓» прямо в строке
+                времени, и выглядели они шрифтом телефона.
             -->
             <ImageView
                 android:id="@+id/status_waiting"
@@ -472,7 +473,7 @@
                 android:layout_width="21dp"
                 android:layout_height="16dp"
                 android:layout_marginEnd="6dp"
-                android:contentDescription="Delivered"
+                android:contentDescription="Read"
                 android:src="@drawable/ic_ticks_read"
                 android:visibility="gone" />
 
