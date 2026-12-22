@@ -1047,13 +1047,13 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
                             throw new Exception("Failed to fetch public key for peerId=" + чейКлюч);
                         }
                     }
-                    // Кэшируем ключ по senderId и publicKeyId
-                    cachePublicKey(чейКлюч, publicKeyStr);
+                    /* Память под человека держим только для нынешнего ключа.
+                       Исторический туда класть нельзя: ею же шифруются
+                       исходящие, и одно открытое старое вложение делало все
+                       следующие отправки нечитаемыми. */
                     cachePublicKeyById(publicKeyId, publicKeyStr);
                     Log.d(TAG, "Fetched and cached public key for senderId=" + senderId + ", publicKeyId=" + publicKeyId + ": " + publicKeyStr);
                 } else {
-                    // Ключ найден в кэше по publicKeyId, кэшируем также по senderId
-                    cachePublicKey(чейКлюч, publicKeyStr);
                     Log.d(TAG, "Using cached public key for publicKeyId=" + publicKeyId + ": " + publicKeyStr);
                 }
             } else if (publicKeyStr == null) {
@@ -1073,6 +1073,19 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
             byte[] nonceBytes = decodeBase64(nonce);
             byte[] decryptedContent = new byte[encryptedBytes.length - Box.MACBYTES];
             int result = sodium.crypto_box_open_easy(decryptedContent, encryptedBytes, encryptedBytes.length, nonceBytes, publicKey, privateKey);
+            if (result != 0 && publicKeyId != null) {
+                /* Не сошлось — возможно, в памяти осел ключ не того времени.
+                   Пробуем нынешний ключ человека, и если он подходит, им же
+                   память и поправляем. */
+                String нынешний = fetchPublicKeyAsync(чейКлюч).get(5, java.util.concurrent.TimeUnit.SECONDS);
+                if (нынешний != null && !нынешний.equals(publicKeyStr)) {
+                    byte[] другой = decodeBase64(нынешний);
+                    if (другой != null && другой.length == Box.PUBLICKEYBYTES) {
+                        result = sodium.crypto_box_open_easy(decryptedContent, encryptedBytes, encryptedBytes.length, nonceBytes, другой, privateKey);
+                        if (result == 0) cachePublicKey(чейКлюч, нынешний);
+                    }
+                }
+            }
             if (result != 0) {
                 throw new Exception("Decryption failed, result=" + result);
             }
@@ -1180,7 +1193,6 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
                         if (publicKeyStr == null) {
                             throw new Exception("Failed to fetch public key for publicKeyId=" + publicKeyId);
                         }
-                        cachePublicKey(partnerId, publicKeyStr);
                         cachePublicKeyById(publicKeyId, publicKeyStr);
                     }
                 } else if (publicKeyStr == null) {
@@ -1201,7 +1213,6 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
                     if (publicKeyStr == null) {
                         throw new Exception("Failed to fetch public key for publicKeyId=" + publicKeyId);
                     }
-                    cachePublicKey(senderId, publicKeyStr);
                     cachePublicKeyById(publicKeyId, publicKeyStr);
                 } else if (publicKeyStr == null) {
                     CompletableFuture<String> keyFuture = fetchPublicKeyAsync(senderId);
@@ -1235,6 +1246,18 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
 
             byte[] decryptedFile = new byte[encryptedFile.length - Box.MACBYTES];
             int result = sodium.crypto_box_open_easy(decryptedFile, encryptedFile, encryptedFile.length, nonceBytes, publicKey, privateKey);
+            if (result != 0) {
+                // Тот же запасной ход, что и для текста: пробуем нынешний ключ.
+                long чей = senderId == currentUserId ? partnerId : senderId;
+                String нынешний = fetchPublicKeyAsync(чей).get(5, java.util.concurrent.TimeUnit.SECONDS);
+                if (нынешний != null && !нынешний.equals(publicKeyStr)) {
+                    byte[] другой = decodeBase64(нынешний);
+                    if (другой != null && другой.length == Box.PUBLICKEYBYTES) {
+                        result = sodium.crypto_box_open_easy(decryptedFile, encryptedFile, encryptedFile.length, nonceBytes, другой, privateKey);
+                        if (result == 0) cachePublicKey(чей, нынешний);
+                    }
+                }
+            }
             if (result != 0) {
                 throw new Exception("File decryption failed, result=" + result);
             }

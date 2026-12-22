@@ -1903,21 +1903,65 @@ const SecretPrivateChat = () => {
     }
   };
 
+  /* Ключ для шифрования берём живой, а не из памяти страницы: память за
+     сеанс могла смениться на исторический ключ, и сообщение ушло бы
+     нечитаемым — отправитель видит его у себя, получатель не видит ничего. */
+  const ключДляОтправки = async (recipientId) => {
+    try {
+      const свежий = await getPublicKey(recipientId);
+      if (свежий) {
+        if (publicKeys[recipientId] !== свежий) {
+          setPublicKeys((prev) => ({ ...prev, [recipientId]: свежий }));
+        }
+        return свежий;
+      }
+    } catch (беда) {
+      console.warn('Не вышло забрать нынешний ключ собеседника:', беда);
+    }
+    return publicKeys[recipientId];
+  };
+
   const encryptMessage = async (content, recipientId) => {
-    if (!keyPair || !publicKeys[recipientId]) {
+    const ключПолучателя = await ключДляОтправки(recipientId);
+    if (!keyPair || !ключПолучателя) {
       throw new Error('Encryption keys not available');
     }
     const nonce = sodium.randombytes_buf(sodium.crypto_box_NONCEBYTES);
     const encrypted = sodium.crypto_box_easy(
       content,
       nonce,
-      sodium.from_base64(publicKeys[recipientId]),
+      sodium.from_base64(ключПолучателя),
       sodium.from_base64(keyPair.privateKey)
     );
     return {
       encryptedContent: sodium.to_base64(encrypted),
       nonce: sodium.to_base64(nonce)
     };
+  };
+
+  /**
+   * Открытые ключи прежних времён, какие знаем.
+   *
+   * Нужны, чтобы спасти сообщения, зашифрованные на ключ, который к моменту
+   * отправки уже сменился. Такие письма не открывались ни у кого: отправитель
+   * видел их только до перезагрузки страницы. Перебор идёт локально и только
+   * тогда, когда обычный путь не сработал.
+   */
+  const прежниеКлючи = () => {
+    const найденные = [];
+    try {
+      for (let и = 0; и < localStorage.length; и += 1) {
+        const имя = localStorage.key(и);
+        if (!имя || !имя.startsWith('history_key_')) continue;
+        const значение = localStorage.getItem(имя);
+        if (значение && значение.length > 40 && !найденные.includes(значение)) {
+          найденные.push(значение);
+        }
+      }
+    } catch (е) {
+      // хранилище недоступно — обойдёмся без спасательного перебора
+    }
+    return найденные;
   };
 
   const decryptMessage = async (encryptedContent, nonce, senderId, timestamp, publicKey, originalPublicKeyId = null) => {
@@ -2052,6 +2096,17 @@ const SecretPrivateChat = () => {
         }
       }
 
+      // Последняя попытка — ключи прежних времён.
+      for (const прежний of прежниеКлючи()) {
+        try {
+          const байты = sodium.crypto_box_open_easy(
+            encryptedBytes, nonceBytes, sodium.from_base64(прежний), privateKeyBytes
+          );
+          console.log('Открылось прежним ключом собеседника');
+          return sodium.to_string(байты);
+        } catch (е) { /* не этот — пробуем следующий */ }
+      }
+
       throw new Error(`Decryption failed: ${error.message}`);
     }
   };
@@ -2059,12 +2114,13 @@ const SecretPrivateChat = () => {
   const encryptFile = async (file, recipientId, userId, keyPair, publicKeys, caption = '', обложка = null) => {
     await sodium.ready;
 
-    if (!keyPair || !publicKeys[recipientId]) {
+    const ключПолучателя = await ключДляОтправки(recipientId);
+    if (!keyPair || !ключПолучателя) {
       throw new Error('Encryption keys not available for file');
     }
 
     const privateKey = sodium.from_base64(keyPair.privateKey);
-    const publicKey = sodium.from_base64(publicKeys[recipientId]);
+    const publicKey = sodium.from_base64(ключПолучателя);
 
     // Читаем файл как массив байтов
     // Два РАЗНЫХ nonce: один для содержимого файла, другой для метаданных.
@@ -2128,12 +2184,21 @@ const SecretPrivateChat = () => {
         }
 
         // Если не получилось или publicKeyId не было — берём текущий ключ
+        let этоИсторический = Boolean(publicKey);
         if (!publicKey) {
             console.log(`[INCOMING FILE] Fetching current public key for senderId=${senderId}`);
             publicKey = await getPublicKey(senderId); // без publicKeyId → текущий
+            этоИсторический = false;
         }
 
-        setPublicKeys((prev) => ({ ...prev, [senderId]: publicKey }));
+        /* Исторический ключ в общую память не кладём. Она питает шифрование
+           исходящих, и один открытый старый файл делал все последующие
+           отправки нечитаемыми: ролик уходил зашифрованным на ключ, которого
+           у собеседника давно нет. Отсюда же брался отпечаток на экране
+           «сведения о собеседнике» — и показывал чужую строку. */
+        if (!этоИсторический) {
+            setPublicKeys((prev) => ({ ...prev, [senderId]: publicKey }));
+        }
     }
 
     if (!publicKey || !keyPair?.privateKey) {
@@ -2186,6 +2251,17 @@ const SecretPrivateChat = () => {
                 console.error(`Retry also failed:`, retryError);
                 throw new Error(`File decryption failed even with current key: ${retryError.message}`);
             }
+        }
+
+        // Тот же спасательный перебор, что и для текста.
+        for (const прежний of прежниеКлючи()) {
+          try {
+            const байты = sodium.crypto_box_open_easy(
+              encryptedFileBytes, nonceBytes, sodium.from_base64(прежний), privateKeyBytes
+            );
+            console.log('Файл открылся прежним ключом собеседника');
+            return байты;
+          } catch (е) { /* не этот — пробуем следующий */ }
         }
 
         throw new Error(`File decryption failed: ${error.message}`);
