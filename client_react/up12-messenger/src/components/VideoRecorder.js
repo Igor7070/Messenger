@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { toast } from 'react-toastify';
-import { начатьЗапись, обложка, часики, этоMp4, камераЕсть, ПРЕДЕЛ } from '../videoMessages';
+import { начатьЗапись, обложка, часики, этоMp4, камераЕсть, перепаковать, ПРЕДЕЛ } from '../videoMessages';
 import '../styles/VideoRecorder.css';
 
 /**
@@ -88,9 +88,13 @@ const VideoRecorder = ({ приОтправке, приЗакрытии, пре�
     if (!готовый || шлём) return;
     setШлём(true);
     try {
-      const кадр = await обложка(готовый.blob);
+      // Сперва перепаковываем: браузер пишет mp4 без общей длительности в
+      // заголовке, и на телефоне такой ролик шёл с полосой «00:13 из 00:07»
+      // и без перемотки.
+      const ровный = await перепаковать(готовый.blob, готовый.тип);
+      const кадр = await обложка(ровный);
       отправлено.current = true;
-      приОтправке({ ...готовый, обложка: кадр });
+      приОтправке({ ...готовый, blob: ровный, тип: ровный.type || готовый.тип, обложка: кадр });
     } catch (е) {
       console.error('Не удалось отправить ролик:', е);
       toast.error('Failed to send the recording');
@@ -167,7 +171,7 @@ const VideoRecorder = ({ приОтправке, приЗакрытии, пре�
           )}
           {состояние === 'просмотр' && (
             <button type="button" className="up-rec-main" onClick={отправить} disabled={шлём}>
-              {шлём ? 'Sending…' : 'Send'}
+              {шлём ? 'Preparing…' : 'Send'}
             </button>
           )}
         </div>
