@@ -1034,13 +1034,37 @@ const PrivateChat = () => {
    * сама по себе ничего не значит: она может висеть на чате всю ночь, пока
    * человек работает в другом окне, — а собеседник видел две галочки и
    * думал, что его прочитали и не ответили. */
+  /**
+   * Какие сообщения сейчас и впрямь на экране.
+   *
+   * Открытая переписка — ещё не прочтение: человек может читать выше, а
+   * внизу копиться непрочитанное. Галочка — обещание собеседнику, поэтому
+   * ставим её по тому, что попало на глаза.
+   */
+  const видимыеСообщения = () => {
+    const набор = new Set();
+    const лист = messageListRef.current;
+    if (!лист) return набор;
+    const рамка = лист.getBoundingClientRect();
+    лист.querySelectorAll('[data-row]').forEach((узел) => {
+      const место = узел.getBoundingClientRect();
+      const видно = Math.min(место.bottom, рамка.bottom) - Math.max(место.top, рамка.top);
+      if (видно > Math.min(24, место.height * 0.5)) набор.add(String(узел.dataset.row));
+    });
+    return набор;
+  };
+
   useEffect(() => {
     const отметить = () => {
       if (pageHidden()) return; // вкладка не на виду — читать некому
-      if (client && client.connected && messages.length > 0 &&
-          messages.some((msg) => !isReadFlag(msg) && msg.sender && msg.sender.id !== userId)) {
-        markAllMessagesAsRead(messages);
-      }
+      if (!client || !client.connected || messages.length === 0) return;
+      const непрочитанные = messages.filter(
+        (msg) => !isReadFlag(msg) && msg.sender && msg.sender.id !== userId
+      );
+      if (непрочитанные.length === 0) return;
+      const наГлазах = видимыеСообщения();
+      const увиденные = непрочитанные.filter((msg) => наГлазах.has(String(msg.id)));
+      if (увиденные.length > 0) markAllMessagesAsRead(увиденные);
     };
     const interval = setInterval(отметить, 1000);
     const приОткрытии = () => отметить(); // вернулись к вкладке — галочки уходят сразу

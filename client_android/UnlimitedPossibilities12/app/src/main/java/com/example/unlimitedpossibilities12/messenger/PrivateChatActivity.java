@@ -301,6 +301,13 @@ public class PrivateChatActivity extends AppCompatActivity implements MessageAda
         }
         messageAdapter = new MessageAdapter(this, messages, currentUserId, this, isTranslationEnabled, isTranscriptionEnabled);
         messageList.setAdapter(messageAdapter);
+        /* Долистали до непрочитанного — ставим галочки тому, что на глазах. */
+        messageList.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrollStateChanged(RecyclerView лента, int состояние) {
+                if (состояние == RecyclerView.SCROLL_STATE_IDLE) markAllMessagesAsRead();
+            }
+        });
         messageAdapter.setСлушательЗвонков(new MessageAdapter.СлушательЗвонков() {
             @Override
             public void убрать(Message карточка) {
@@ -1461,8 +1468,10 @@ public class PrivateChatActivity extends AppCompatActivity implements MessageAda
                     Log.d(TAG, "Skipping scroll: isMessageJustSent=" + isMessageJustSent +
                             ", isNewMessage=" + isNewMessage + ", senderId=" + newMessage.getSender().getId());
                 }
+                /* Пришедшее отмечаем не безоглядно: если человек читает
+                   выше, он его ещё не видел. Отметится, когда долистает. */
                 if (newMessage.getSender().getId() != currentUserId && !newMessage.isRead()) {
-                    markMessageAsRead(newMessage);
+                    markAllMessagesAsRead();
                 }
                 isMessageJustSent = false;
             }
@@ -2905,13 +2914,29 @@ public class PrivateChatActivity extends AppCompatActivity implements MessageAda
                 );
     }
 
+    /**
+     * Галочка «прочитано» — за увиденное, а не за открытую переписку.
+     *
+     * Открытый чат сам по себе ничего не значит: человек может читать выше,
+     * а внизу копиться непрочитанное, — и собеседник видел две галочки,
+     * хотя его ещё не прочли. Отмечаем ровно те строки, что на экране.
+     */
     private void markAllMessagesAsRead() {
         if (stompClient == null || !stompClient.isConnected()) {
             Log.d(TAG, "Отметки «прочитано» отложены: соединение не готово");
             return;
         }
-        for (Message msg : messages) {
-            if (msg.getSender().getId() != currentUserId && !msg.isRead()) {
+        if (messageList == null || !(messageList.getLayoutManager() instanceof LinearLayoutManager)) {
+            return;
+        }
+        LinearLayoutManager расклад = (LinearLayoutManager) messageList.getLayoutManager();
+        int первая = расклад.findFirstVisibleItemPosition();
+        int последняя = расклад.findLastVisibleItemPosition();
+        if (первая < 0 || последняя < 0) return;
+        for (int и = первая; и <= последняя && и < messages.size(); и++) {
+            Message msg = messages.get(и);
+            if (msg != null && msg.getSender() != null
+                    && msg.getSender().getId() != currentUserId && !msg.isRead()) {
                 if (stompClient != null && stompClient.isConnected()) {
                     stompClient.send("/app/readMessage/" + chatId, String.valueOf(msg.getId()))
                             .subscribeOn(Schedulers.io())
@@ -3109,6 +3134,9 @@ public class PrivateChatActivity extends AppCompatActivity implements MessageAda
     @Override
     protected void onResume() {
         super.onResume();
+        // Вернулись к переписке — то, что на экране, считается увиденным.
+        new android.os.Handler(android.os.Looper.getMainLooper())
+                .postDelayed(this::markAllMessagesAsRead, 400);
         Intent serviceIntent = new Intent(this, CallService.class);
         serviceIntent.putExtra("action", "SUBSCRIBE_CHAT");
         serviceIntent.putExtra("chatId", chatId);

@@ -278,6 +278,7 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
         currentUserId = getSharedPreferences("prefs", MODE_PRIVATE).getInt("userId", -1);
         messageAdapter = new SecretMessageAdapter(this, messages, currentUserId, this, apiService);
         messageList.setAdapter(messageAdapter);
+        следитьЗаПрокруткой();   // долистали до непрочитанного — ставим галочки
         messageAdapter.setСлушательЗвонков(new SecretMessageAdapter.СлушательЗвонков() {
             @Override
             public void убрать(Message карточка) {
@@ -1888,8 +1889,10 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
                     || (newMessage.getSender().getId() != currentUserId && лентаВнизу())) {
                 scrollToBottom();
             }
+            /* Пришедшее отмечаем не безоглядно: если человек читает выше,
+               сообщение он ещё не видел. Отметится, когда долистает. */
             if (newMessage.getSender().getId() != currentUserId && !newMessage.isRead()) {
-                markMessageAsRead(newMessage);
+                markAllMessagesAsRead();
             }
 
             isMessageJustSent = false;
@@ -2580,6 +2583,17 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
     private boolean человекЛистал = false;
 
     /** Лента у самого конца? */
+    /** Долистали до непрочитанного — ставим галочки тому, что на глазах. */
+    private void следитьЗаПрокруткой() {
+        if (messageList == null) return;
+        messageList.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrollStateChanged(RecyclerView лента, int состояние) {
+                if (состояние == RecyclerView.SCROLL_STATE_IDLE) markAllMessagesAsRead();
+            }
+        });
+    }
+
     private boolean лентаВнизу() {
         return messageList == null || !messageList.canScrollVertically(1);
     }
@@ -3992,13 +4006,30 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
                 );
     }
 
+    /**
+     * Галочка «прочитано» — за увиденное, а не за открытую переписку.
+     *
+     * Открытый чат сам по себе ничего не значит: человек может читать выше,
+     * а внизу копиться непрочитанное. Приложение показывало бы «новое» у
+     * стрелки и в ту же секунду сообщало отправителю «прочитано». Поэтому
+     * отмечаем ровно те строки, что сейчас на экране.
+     */
     private void markAllMessagesAsRead() {
         if (stompClient == null || !stompClient.isConnected()) {
             Log.d(TAG, "Отметки «прочитано» отложены: соединение не готово");
             return;
         }
-        for (Message msg : messages) {
-            if (msg.getSender().getId() != currentUserId && !msg.isRead()) {
+        if (messageList == null || !(messageList.getLayoutManager() instanceof LinearLayoutManager)) {
+            return;
+        }
+        LinearLayoutManager расклад = (LinearLayoutManager) messageList.getLayoutManager();
+        int первая = расклад.findFirstVisibleItemPosition();
+        int последняя = расклад.findLastVisibleItemPosition();
+        if (первая < 0 || последняя < 0) return;
+        for (int и = первая; и <= последняя && и < messages.size(); и++) {
+            Message msg = messages.get(и);
+            if (msg != null && msg.getSender() != null
+                    && msg.getSender().getId() != currentUserId && !msg.isRead()) {
                 markMessageAsRead(msg);
             }
         }
@@ -4137,6 +4168,9 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
     @Override
     protected void onResume() {
         super.onResume();
+        // Вернулись к переписке — то, что на экране, считается увиденным.
+        new android.os.Handler(android.os.Looper.getMainLooper())
+                .postDelayed(this::markAllMessagesAsRead, 400);
         /* Вернулись со звонка — перечитываем их список: карточка
            нового звонка иначе появлялась лишь при следующем входе. */
         перечитатьЗвонки();

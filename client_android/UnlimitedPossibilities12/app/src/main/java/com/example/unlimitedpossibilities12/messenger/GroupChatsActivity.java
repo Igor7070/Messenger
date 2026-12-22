@@ -296,6 +296,13 @@ public class GroupChatsActivity extends AppCompatActivity implements GroupMessag
         }
         messageAdapter = new GroupMessageAdapter(this, messages, currentUserId, this, isTranslationEnabled, isTTSEnabled, isTranscriptionEnabled);
         messageList.setAdapter(messageAdapter);
+        /* Долистали до непрочитанного — ставим галочки тому, что на глазах. */
+        messageList.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrollStateChanged(RecyclerView лента, int состояние) {
+                if (состояние == RecyclerView.SCROLL_STATE_IDLE) markGroupMessagesAsRead(messages);
+            }
+        });
         завестиКружокВниз();
         завестиВыбор();
 
@@ -1195,12 +1202,31 @@ public class GroupChatsActivity extends AppCompatActivity implements GroupMessag
      * отправителя вторая галочка не появлялась никогда, сколько бы человек
      * ни прочитало. Сервер для этого один и тот же.
      */
+    /** Номера сообщений, что сейчас видны в ленте. */
+    private java.util.Set<Long> наЭкране() {
+        java.util.Set<Long> набор = new java.util.HashSet<>();
+        if (messageList == null || layoutManager == null) return набор;
+        int первая = layoutManager.findFirstVisibleItemPosition();
+        int последняя = layoutManager.findLastVisibleItemPosition();
+        if (первая < 0 || последняя < 0) return набор;
+        for (int и = первая; и <= последняя && и < messages.size(); и++) {
+            Message м = messages.get(и);
+            if (м != null) набор.add(м.getId());
+        }
+        return набор;
+    }
+
     private void markGroupMessagesAsRead(java.util.List<Message> list) {
         if (list == null || stompClient == null || !stompClient.isConnected()) return;
+        /* Галочка — за увиденное, а не за открытую группу: человек может
+           читать выше, а внизу копиться непрочитанное. Отмечаем то, что
+           сейчас на экране; остальное — когда долистает. */
+        java.util.Set<Long> наГлазах = наЭкране();
         for (Message message : list) {
             if (message == null || message.getSender() == null) continue;
             if (message.getSender().getId() == currentUserId) continue; // своё не отмечаем
             if (message.isRead()) continue;
+            if (!наГлазах.contains(message.getId())) continue;
             stompClient.send("/app/readMessage/" + chatId, String.valueOf(message.getId()))
                     .subscribeOn(Schedulers.io())
                     .observeOn(AndroidSchedulers.mainThread())
@@ -1308,7 +1334,12 @@ public class GroupChatsActivity extends AppCompatActivity implements GroupMessag
                 messageAdapter.updateMessages(messages);
                     messageList.post(GroupChatsActivity.this::вернутьсяНаМесто);
                     messageList.postDelayed(GroupChatsActivity.this::обновитьКружок, 600);
-                if (isMessageJustSent || (isNewMessage && newMessage.getSender().getId() != currentUserId)) {
+                /* За чужим сообщением уезжаем вниз, только если и так стоим
+                   у конца: иначе выдёргивает из того места, где читаешь, —
+                   как и в переписке вдвоём. Пропущенное покажет кружок. */
+                if (isMessageJustSent
+                        || (isNewMessage && newMessage.getSender().getId() != currentUserId
+                            && лентаВнизу())) {
                     scrollToBottom();
                 }
                 isMessageJustSent = false;
@@ -2274,6 +2305,9 @@ public class GroupChatsActivity extends AppCompatActivity implements GroupMessag
     @Override
     protected void onResume() {
         super.onResume();
+        // Вернулись к группе — то, что на экране, считается увиденным.
+        new android.os.Handler(android.os.Looper.getMainLooper())
+                .postDelayed(() -> markGroupMessagesAsRead(messages), 400);
         Intent serviceIntent = new Intent(this, CallService.class);
         serviceIntent.putExtra("action", "SUBSCRIBE_CHAT");
         serviceIntent.putExtra("chatId", chatId);

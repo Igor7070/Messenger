@@ -1024,12 +1024,34 @@ const Messenger = () => {
      * в групповой не было — и у отправителя вторая галочка не появлялась
      * никогда, сколько бы человек ни прочитало.
      */
+    /**
+     * Какие сообщения сейчас и впрямь на экране.
+     *
+     * Открытая группа — ещё не прочтение: человек может читать выше, а внизу
+     * копиться непрочитанное. Галочка — обещание отправителю, поэтому ставим
+     * её по тому, что попало на глаза.
+     */
+    const видимыеСообщения = () => {
+        const набор = new Set();
+        const лист = messageListRef.current;
+        if (!лист) return набор;
+        const рамка = лист.getBoundingClientRect();
+        лист.querySelectorAll('[data-row]').forEach((узел) => {
+            const место = узел.getBoundingClientRect();
+            const видно = Math.min(место.bottom, рамка.bottom) - Math.max(место.top, рамка.top);
+            if (видно > Math.min(24, место.height * 0.5)) набор.add(String(узел.dataset.row));
+        });
+        return набор;
+    };
+
     const markGroupMessagesAsRead = (list) => {
         if (Array.isArray(list)) {
+            const наГлазах = видимыеСообщения();
             list.forEach((msg) => {
                 if (!msg || !msg.sender) return;
                 if (Number(msg.sender.id) === Number(userIdRef.current)) return; // своё не отмечаем
                 if (msg.read || msg.read_status) return;
+                if (!наГлазах.has(String(msg.id))) return;  // ещё не на глазах
                 pendingReadRef.current.add(msg.id);
             });
         }
@@ -1040,6 +1062,28 @@ const Messenger = () => {
         });
         pendingReadRef.current.clear();
     };
+
+    /* Лента приходит целиком, а человек может смотреть выше: пока
+       непрочитанное есть, раз в секунду проверяем, не попало ли оно на
+       глаза. Заодно отмечаем сразу, как только вернулись к вкладке. */
+    useEffect(() => {
+        const отметить = () => {
+            if (pageHidden()) return;
+            const есть = messages.some((msg) => msg && msg.sender
+                && Number(msg.sender.id) !== Number(userIdRef.current)
+                && !(msg.read || msg.read_status));
+            if (есть) markGroupMessagesAsRead(messages);
+        };
+        const часы = setInterval(отметить, 1000);
+        const приОткрытии = () => отметить();
+        document.addEventListener('visibilitychange', приОткрытии);
+        window.addEventListener('focus', приОткрытии);
+        return () => {
+            clearInterval(часы);
+            document.removeEventListener('visibilitychange', приОткрытии);
+            window.removeEventListener('focus', приОткрытии);
+        };
+    }, [messages]);   // eslint-disable-line react-hooks/exhaustive-deps
 
     const updateMessages = (newMessage) => {
         // Сообщение пришло, а на группу правда смотрят — значит, прочитано.
