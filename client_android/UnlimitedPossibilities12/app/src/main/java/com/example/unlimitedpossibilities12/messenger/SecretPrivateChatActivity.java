@@ -849,6 +849,14 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
     }
 
     private void fetchPublicKeyWithRetry(long userId, Callback<String> callback, int retries) {
+        /* Тот же ключ при открытии переписки спрашивали трижды подряд —
+           два похода из разных мест и ещё один из расшифровки. Это около
+           двух секунд на пустом месте, поэтому полминуты держим ответ. */
+        String свежий = изПамяти(userId);
+        if (свежий != null) {
+            callback.onResponse(null, Response.success(свежий));
+            return;
+        }
         Log.d(TAG, "Fetching public key for userId: " + userId + ", retries left: " + retries);
         apiService.getPublicKey(userId).enqueue(new Callback<PublicKeyResponse>() {
             @Override
@@ -856,6 +864,7 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
                 if (response.isSuccessful() && response.body() != null) {
                     String publicKey = response.body().getPublicKey();
                     Log.d(TAG, "Successfully fetched public key for userId: " + userId + ": " + publicKey);
+                    вПамять(userId, publicKey);
                     cachePublicKey(userId, publicKey);
                     callback.onResponse(null, Response.success(publicKey));
                 } else if (retries > 0 && response.code() == 404) {
@@ -1277,6 +1286,21 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
     private final java.util.Map<Long, Long> когдаВзяты = new java.util.concurrent.ConcurrentHashMap<>();
     private static final long СРОК_КЛЮЧА = 60_000L;
 
+    /** Нынешний ключ из памяти, пока не выдохся. */
+    private String изПамяти(long userId) {
+        Long когда = когдаВзяты.get(userId);
+        if (когда != null && System.currentTimeMillis() - когда < СРОК_КЛЮЧА) {
+            return нынешниеКлючи.get(userId);
+        }
+        return null;
+    }
+
+    private void вПамять(long userId, String ключ) {
+        if (ключ == null) return;
+        нынешниеКлючи.put(userId, ключ);
+        когдаВзяты.put(userId, System.currentTimeMillis());
+    }
+
     private String нынешнийКлюч(long userId) {
         Long когда = когдаВзяты.get(userId);
         if (когда != null && System.currentTimeMillis() - когда < СРОК_КЛЮЧА) {
@@ -1296,6 +1320,11 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
 
     private CompletableFuture<String> fetchPublicKeyAsync(long userId) {
         CompletableFuture<String> future = new CompletableFuture<>();
+        String свежий = изПамяти(userId);
+        if (свежий != null) {
+            future.complete(свежий);
+            return future;
+        }
         Log.d(TAG, "Fetching public key for userId: " + userId);
         apiService.getPublicKey(userId).enqueue(new Callback<PublicKeyResponse>() {
             @Override
@@ -1304,6 +1333,7 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
                 if (response.isSuccessful() && response.body() != null && response.body().getPublicKey() != null) {
                     String publicKey = response.body().getPublicKey();
                     Log.d(TAG, "Successfully fetched public key for userId: " + userId + ", publicKeyBase64=" + publicKey);
+                    вПамять(userId, publicKey);
                     future.complete(publicKey);
                 } else {
                     String errorMsg = "Failed to fetch public key, code=" + (response.errorBody() != null ? response.code() : "unknown");
@@ -4726,6 +4756,8 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
                     try {
                         JSONObject json = new JSONObject(new String(message.getPayload()));
                         String updatedPublicKey = json.getString("publicKey");
+                        // Сменился — значит, память о «нынешнем» устарела.
+                        вПамять(partnerId, updatedPublicKey);
                         cachePublicKey(partnerId, updatedPublicKey);
                         Log.d(TAG, "Received updated public key for partnerId=" + partnerId + ": " + updatedPublicKey);
                     } catch (Exception e) {
