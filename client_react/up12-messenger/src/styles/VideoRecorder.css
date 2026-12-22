@@ -172,7 +172,9 @@
 .private-rec-icon,
 .group-rec-icon {
   position: absolute;
-  right: 76px;
+  /* Камера стоит сразу за микрофоном: оба — запись, а ИИ про другое,
+     и держать его между ними значило разрывать пару. */
+  right: 44px;
   top: 50%;
   transform: translateY(-50%);
   display: flex;

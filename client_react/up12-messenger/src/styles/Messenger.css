@@ -1499,7 +1499,7 @@
 /* ─── Иконка AI-генерации сообщений в групповом чате ─── */
 .group-ai-icon {
     position: absolute;
-    right: 30px;
+    right: 76px; /* за камерой: микрофон и камера — пара */
     top: 50%;
     transform: translateY(-50%);
     display: flex;

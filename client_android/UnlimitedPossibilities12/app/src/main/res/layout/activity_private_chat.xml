@@ -407,7 +407,7 @@
                 android:scaleType="centerInside"
                 android:layout_alignParentEnd="true"
                 android:layout_centerVertical="true"
-                android:layout_marginEnd="64dp"
+                android:layout_marginEnd="36dp"
                 android:contentDescription="@string/video_record"
                 android:clickable="true"
                 android:focusable="true" />
@@ -422,7 +422,7 @@
                 android:scaleType="centerInside"
                 android:layout_alignParentEnd="true"
                 android:layout_centerVertical="true"
-                android:layout_marginEnd="36dp"
+                android:layout_marginEnd="64dp"
                 android:contentDescription="AI Assistant"
                 android:clickable="true"
                 android:focusable="true" />
