@@ -4381,9 +4381,13 @@ const SecretPrivateChat = () => {
                   // Время в углу последней строки — только у простых сообщений
                   msg.messageType !== 'audio' && msg.messageType !== 'file' && !msg.fileUrl ? 'inline-time' : ''
                 } ${
-                  // Снимок занимает пузырь целиком, без полей-рамки
-                  msg.messageType === 'file' && msg.fileUrl
-                    && (decryptedImageBlobs[msg.id] || msg.fileUrl.startsWith('blob:')) ? 'with-photo' : ''
+                  /* Снимок и ролик занимают пузырь целиком, без полей-рамки.
+                     Ролик прежде сюда не попадал — и сидел в рамке, хотя в
+                     переписке вдвоём стоял вровень с краями. */
+                  (msg.messageType === 'video')
+                    || (msg.messageType === 'file' && msg.fileUrl
+                        && (decryptedImageBlobs[msg.id] || msg.fileUrl.startsWith('blob:')))
+                    ? 'with-photo' : ''
                 }`}
               >
                 <div className="secret-message-body">
