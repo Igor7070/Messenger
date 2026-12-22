@@ -751,9 +751,13 @@ public class NearbyManager {
 
             if (Boolean.TRUE.equals(аватар)) {
                 Log.d(TAG, "→ Это АВАТАР (по метке)");
-                avatarStorage.saveAvatar(endpointId, fileUri);
+                // Перекладываем к себе и запоминаем ещё и по ключу устройства:
+                // номер соединения Nearby выдаёт заново каждую встречу, и
+                // снимок собеседника терялся на следующий же раз.
+                Uri свой = avatarStorage.принять(endpointId, peerIdOf(endpointId),
+                        endpointName(endpointId), fileUri);
                 if (globalMessageListener != null) {
-                    globalMessageListener.onAvatarReceived(endpointId, fileUri);
+                    globalMessageListener.onAvatarReceived(endpointId, свой != null ? свой : fileUri);
                 }
             } else {
                 Log.d(TAG, "→ Это ОБЫЧНЫЙ ФАЙЛ");

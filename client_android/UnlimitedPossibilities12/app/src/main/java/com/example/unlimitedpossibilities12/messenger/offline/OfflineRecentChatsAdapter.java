@@ -29,10 +29,16 @@ public class OfflineRecentChatsAdapter extends RecyclerView.Adapter<OfflineRecen
     }
 
     private Досягаемость досягаемость;
+    private OfflineAvatarStorage аватары;
 
     public OfflineRecentChatsAdapter(List<OfflineRecentChats.RecentChat> chats, OnRecentChatClickListener listener) {
         this.chats = chats;
         this.listener = listener;
+    }
+
+    /** Откуда брать снимки собеседников: без него в списке одни буквы. */
+    public void знатьПроАватары(OfflineAvatarStorage хранилище) {
+        this.аватары = хранилище;
     }
 
     public void знатьПроДосягаемость(Досягаемость кто) {
@@ -59,11 +65,32 @@ public class OfflineRecentChatsAdapter extends RecyclerView.Adapter<OfflineRecen
          * отказа в соединении.
          */
         if (holder.avatar != null) {
-            /* Кружок с буквой — такой же, как в списке найденных рядом */
+            /*
+             * Снимок собеседника, а не только буква.
+             *
+             * Прежде здесь всегда рисовался кружок с буквой: про присланные
+             * аватары список недавних не знал вовсе, хотя рядом, в списке
+             * найденных устройств, тот же человек был со снимком.
+             */
             String имя = chat.name == null ? "" : chat.name.trim();
-            String буква = имя.isEmpty() ? "?" : имя.substring(0, 1).toUpperCase();
-            holder.avatar.setImageDrawable(
-                    new com.example.unlimitedpossibilities12.messenger.LetterAvatarDrawable(буква));
+            android.graphics.drawable.Drawable буква =
+                    new com.example.unlimitedpossibilities12.messenger.LetterAvatarDrawable(
+                            имя.isEmpty() ? "?" : имя.substring(0, 1).toUpperCase());
+            android.net.Uri снимок = аватары == null
+                    ? null : аватары.найти(chat.endpointId, chat.peerId, chat.name);
+            if (снимок == null) {
+                com.bumptech.glide.Glide.with(holder.avatar).clear(holder.avatar);
+                holder.avatar.setImageDrawable(буква);
+            } else {
+                // Кружком, как везде: снимок прямоугольный, и без обрезки
+                // он выбивался из ряда круглых значков.
+                com.bumptech.glide.Glide.with(holder.avatar)
+                        .load(снимок)
+                        .circleCrop()
+                        .placeholder(буква)
+                        .error(буква)
+                        .into(holder.avatar);
+            }
         }
         if (holder.stateText != null) {
             boolean рядом = досягаемость != null && досягаемость.рядомЛи(chat);

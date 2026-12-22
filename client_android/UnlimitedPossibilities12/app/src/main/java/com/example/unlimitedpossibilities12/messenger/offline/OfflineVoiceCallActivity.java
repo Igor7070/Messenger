@@ -106,7 +106,7 @@ public class OfflineVoiceCallActivity extends AppCompatActivity {
                 new com.example.unlimitedpossibilities12.messenger.LetterAvatarDrawable(
                         userName == null || userName.trim().isEmpty()
                                 ? "?" : userName.trim().substring(0, 1).toUpperCase());
-        Uri avatarUri = avatarStorage.getAvatar(endpointId);
+        Uri avatarUri = avatarStorage.найти(endpointId, NearbyManager.peerIdOf(endpointId), userName);
         if (avatarUri != null) {
             Glide.with(this)
                     .load(avatarUri)

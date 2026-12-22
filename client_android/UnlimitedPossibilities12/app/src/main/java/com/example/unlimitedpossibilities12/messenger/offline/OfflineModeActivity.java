@@ -73,6 +73,11 @@ public class OfflineModeActivity extends AppCompatActivity {
         nicknameTextView = findViewById(R.id.tv_nickname);
         avatarImageView = findViewById(R.id.iv_avatar);
 
+        // Хранилище аватаров заводим до списков: оба берут снимки из него, а
+        // прежде оно создавалось ниже — и спискам доставалась пустота, отчего
+        // в них у всех были одни буквы.
+        avatarStorage = new OfflineAvatarStorage(this);
+
         // RecyclerView
         recyclerView = findViewById(R.id.offline_users_recycler);
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
@@ -85,6 +90,7 @@ public class OfflineModeActivity extends AppCompatActivity {
             @Override public void onRecentChatClick(OfflineRecentChats.RecentChat chat) { onRecentChatClicked(chat); }
             @Override public void onRecentChatLongClick(OfflineRecentChats.RecentChat chat) { showRecentChatMenu(chat); }
         });
+        recentAdapter.знатьПроАватары(avatarStorage);
         recentAdapter.знатьПроДосягаемость(чат -> {
             for (NearbyUser кто : foundDevices) if (тотЖе(кто, чат)) return true;
             return false;
@@ -93,7 +99,6 @@ public class OfflineModeActivity extends AppCompatActivity {
 
         // Инициализация
         offlinePreferences = new OfflinePreferences(this);
-        avatarStorage = new OfflineAvatarStorage(this);
         nearbyManager = new NearbyManager(this);
         recentChats = new OfflineRecentChats(this);
 
@@ -144,7 +149,8 @@ public class OfflineModeActivity extends AppCompatActivity {
                     return;
                 }
 
-                avatarStorage.saveAvatar(endpointId, avatarUri);
+                avatarStorage.принять(endpointId, NearbyManager.peerIdOf(endpointId),
+                        NearbyManager.endpointName(endpointId), avatarUri);
 
                 runOnUiThread(() -> {
                     if (!isDestroyed() && !isFinishing()) {
@@ -704,7 +710,7 @@ public class OfflineModeActivity extends AppCompatActivity {
             for (NearbyUser user : foundDevices) {
                 if (user.getEndpointId().equals(endpointId)) {
                     // Обновляем аватар на случай, если он уже был получен ранее
-                    Uri savedAvatar = avatarStorage.getAvatar(endpointId);
+                    Uri savedAvatar = avatarStorage.найти(endpointId, NearbyManager.peerIdOf(endpointId), name);
                     if (savedAvatar != null) {
                         user.setAvatarUri(savedAvatar);
                     }
@@ -716,7 +722,7 @@ public class OfflineModeActivity extends AppCompatActivity {
             // Новый пользователь
             NearbyUser newUser = new NearbyUser(endpointId, name);
 
-            Uri savedAvatar = avatarStorage.getAvatar(endpointId);
+            Uri savedAvatar = avatarStorage.найти(endpointId, NearbyManager.peerIdOf(endpointId), name);
             if (savedAvatar != null) {
                 newUser.setAvatarUri(savedAvatar);
             }

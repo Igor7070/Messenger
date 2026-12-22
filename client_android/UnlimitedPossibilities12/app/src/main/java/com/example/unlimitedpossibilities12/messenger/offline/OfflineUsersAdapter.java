@@ -91,7 +91,10 @@ public class OfflineUsersAdapter extends RecyclerView.Adapter<OfflineUsersAdapte
 
         // Если аватара нет в объекте — пытаемся взять из хранилища
         if (avatarStorage != null) {
-            Uri savedUri = avatarStorage.getAvatar(user.getEndpointId());
+            // По ключу устройства, а не только по номеру соединения: номер
+            // Nearby выдаёт заново каждую встречу.
+            Uri savedUri = avatarStorage.найти(user.getEndpointId(),
+                    NearbyManager.peerIdOf(user.getEndpointId()), user.getName());
             if (savedUri != null) {
                 user.setAvatarUri(savedUri);           // кэшируем в объект
                 loadWithGlide(holder, savedUri);

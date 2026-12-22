@@ -140,7 +140,7 @@ public class OfflineChatActivity extends AppCompatActivity
 
         // 5. Создаём адаптер
         Uri partnerAvatarUri = (avatarStorage != null && endpointId != null)
-                ? avatarStorage.getAvatar(endpointId)
+                ? avatarStorage.найти(endpointId, NearbyManager.peerIdOf(endpointId), userName)
                 : null;
 
         chatRecyclerView.setLayoutManager(new LinearLayoutManager(this));
@@ -187,7 +187,11 @@ public class OfflineChatActivity extends AppCompatActivity
                     return;
                 }
 
-                avatarStorage.saveAvatar(fromEndpointId, avatarUri);
+                avatarStorage.принять(fromEndpointId,
+                        NearbyManager.peerIdOf(fromEndpointId),
+                        fromEndpointId != null && fromEndpointId.equals(endpointId)
+                                ? userName : NearbyManager.endpointName(fromEndpointId),
+                        avatarUri);
 
                 runOnUiThread(() -> {
                     if (!isDestroyed() && !isFinishing()) {
@@ -1730,7 +1734,7 @@ public class OfflineChatActivity extends AppCompatActivity
                         userName == null || userName.trim().isEmpty()
                                 ? "?" : userName.trim().substring(0, 1).toUpperCase());
 
-        Uri avatarUri = avatarStorage.getAvatar(endpointId);
+        Uri avatarUri = avatarStorage.найти(endpointId, NearbyManager.peerIdOf(endpointId), userName);
         partnerAvatarView.setBackground(null);
         if (avatarUri != null) {
             Glide.with(this)
