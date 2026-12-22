@@ -262,6 +262,24 @@ public class CallService extends Service {
         }
     }
 
+    /**
+     * Сказать о себе, когда связь и впрямь готова.
+     *
+     * В миг события OPENED клиент ещё не считает себя подключённым, и отправка
+     * уходит в ветку «не подключены», а та зовёт пересборку соединения — выходил
+     * бесконечный круг: открылись, не смогли сказать, порвали, открылись снова.
+     * Поэтому ждём полсекунды и проверяем сами, не трогая пересборку.
+     */
+    private void объявитьсяПослеСвязи() {
+        if (currentUserId == -1) return;
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            if (stompClient != null && stompClient.isConnected() && currentUserId != -1) {
+                sendOnlineStatus();
+                startHeartbeat();
+            }
+        }, 700);
+    }
+
     private void startHeartbeat() {
         if (heartbeatHandler == null) {
             heartbeatHandler = new Handler(Looper.getMainLooper());
@@ -505,6 +523,7 @@ public class CallService extends Service {
                 }
             } else if ("com.example.unlimitedpossibilities12.APP_FOREGROUND".equals(action)) {
                 sendOnlineStatus();
+                startHeartbeat();   // в сон уходили — часы гасли
                 Log.d(TAG, "App moved to foreground, online status sent");
             } else if ("com.example.unlimitedpossibilities12.APP_BACKGROUND".equals(action)) {
                 sendOfflineStatus();
@@ -708,8 +727,22 @@ public class CallService extends Service {
                         case OPENED:
                             Log.d(TAG, "STOMP connection opened for user: " + currentUserId);
                             socketOpen = true;
-                            subscribeToUserStatus();
                             reconnectAttempt = 0;
+                            /*
+                             * Объявляемся заново на каждом поднятии связи.
+                             *
+                             * Сервер считает человека в сети, пока живо его
+                             * соединение. После обрыва соединение другое, и
+                             * пока мы о себе не напомним, нас числят ушедшими.
+                             * Прежде отметки слал только завод службы и
+                             * переход приложения на передний план: после
+                             * переподключения (а оно бывает и при каждой
+                             * выкатке сервера) телефон оставался «offline»,
+                             * хотя переписка открыта. Заодно поднимаем
+                             * сердцебиение: оно гасло при уходе в сон и
+                             * обратно само не включалось.
+                             */
+                            объявитьсяПослеСвязи();
 
                             // Переподписка после обрыва.
                             //
@@ -736,6 +769,19 @@ public class CallService extends Service {
                             messageSubscriptions.clear();
                             subscribedChatIds.clear();
 
+                            /*
+                             * Подписку на состояния людей заводим здесь, а не
+                             * в начале обработчика.
+                             *
+                             * Прежде она создавалась первой строкой — и тут же
+                             * погибала: перебор ниже сбрасывает все подписки
+                             * разом, а она попадает в тот же список. Выходило,
+                             * что телефон не слышал ни одной вести о том, кто
+                             * вошёл и кто ушёл: зелёная точка показывала лишь
+                             * то, что пришло вместе с перепиской при открытии,
+                             * и больше не менялась.
+                             */
+                            subscribeToUserStatus();
                             subscribeToCalls();
                             subscribeToRemovedCalls();
                             subscribeToGroupCalls();
