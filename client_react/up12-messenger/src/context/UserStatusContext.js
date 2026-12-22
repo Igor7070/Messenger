@@ -6,6 +6,11 @@ const UserStatusContext = createContext();
 
 export const UserStatusProvider = ({ children }) => {
   const [usersStatus, setUsersStatus] = useState({});
+  /* Чьё состояние нам важно знать: собеседник открытой переписки, участники
+     группы. Сервер объявляет перемену, но не нынешнее положение дел, поэтому
+     про них мы спрашиваем сами — при входе и заново после каждого обрыва. */
+  const кемИнтересуемся = useRef(new Set());
+  const тактов = useRef(0);
   const stompClientRef = useRef(null);
   const heartbeatIntervalRef = useRef(null);
   const isTabActiveRef = useRef(true);
@@ -56,6 +61,9 @@ export const UserStatusProvider = ({ children }) => {
           startHeartbeat();
           sendOnlineStatus();
         }
+        // Связь поднялась (впервые или после обрыва) — переспрашиваем про всех,
+        // кем интересуемся: перемены, что были без нас, мимо нас и прошли.
+        спроситьПроВсех();
       },
       onStompError: (error) => {
         console.error('STOMP error:', error);
@@ -104,6 +112,10 @@ export const UserStatusProvider = ({ children }) => {
         if (isTabActiveRef.current) {
           sendHeartbeat();
           sendOnlineStatus();
+          // Переспрашиваем про всех раз в полминуты: вдруг весть о перемене
+          // мимо нас прошла. Чаще незачем — в списках людей бывает много.
+          тактов.current += 1;
+          if (тактов.current % 3 === 0) спроситьПроВсех();
         } else {
           sendOfflineStatus();
         }
@@ -118,6 +130,32 @@ export const UserStatusProvider = ({ children }) => {
       heartbeatIntervalRef.current = null;
       console.log('Heartbeat stopped');
     }
+  };
+
+  /**
+   * Спросить, в сети ли человек.
+   *
+   * Сервер шлёт в /topic/users/status только перемены: кто вошёл при нас, тот
+   * и загорится. Про того, кто был в сети до нашего прихода, мы не узнаем
+   * никогда — оттого зелёный кружок то был, то нет. Телефон про это
+   * спрашивает давно, в вебе такого запроса не было вовсе.
+   */
+  const requestUserStatus = (userId) => {
+    if (!userId) return;
+    кемИнтересуемся.current.add(Number(userId));
+    спросить(Number(userId));
+  };
+
+  const спросить = (userId) => {
+    if (!stompClientRef.current || !stompClientRef.current.connected) return;
+    stompClientRef.current.publish({
+      destination: '/app/requestUserStatus',
+      body: JSON.stringify({ userId }),
+    });
+  };
+
+  const спроситьПроВсех = () => {
+    кемИнтересуемся.current.forEach((кто) => спросить(кто));
   };
 
   const sendOnlineStatus = () => {
@@ -154,6 +192,7 @@ export const UserStatusProvider = ({ children }) => {
         //sendHeartbeat();
         startHeartbeat();
         sendOnlineStatus();
+        спроситьПроВсех();
       } else {
         sendOfflineStatus();
         stopHeartbeat();
@@ -166,6 +205,7 @@ export const UserStatusProvider = ({ children }) => {
       //sendHeartbeat();
       startHeartbeat();
       sendOnlineStatus();
+      спроситьПроВсех();
     };
 
     const handleBlur = () => {
@@ -195,6 +235,7 @@ export const UserStatusProvider = ({ children }) => {
     <UserStatusContext.Provider
       value={{
         usersStatus,
+        requestUserStatus,
         initializeWebSocket,
         disconnectWebSocket,
         sendHeartbeat,

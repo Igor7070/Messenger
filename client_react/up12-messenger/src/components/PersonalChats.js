@@ -25,7 +25,7 @@ const PersonalChats = () => {
     const { userInteracted, handleInteraction } = useUserInteraction();
     const currentUserName = location.state?.currentUserName || 'User';
     const currentUserId = userId;
-    const { usersStatus } = useUserStatusContext();
+    const { usersStatus, requestUserStatus } = useUserStatusContext();
     const { incomingCall, acceptCall, rejectCall, setCurrentUserId: setContextUserId } = useCallWebSocket();
     const { setCurrentUserId: setNotificationUserId } = usePrivateMessageNotification();
     const stompClientRef = useRef(null);
@@ -170,6 +170,8 @@ const PersonalChats = () => {
             }
         }
         setChatPartners(partners);
+        // Кто из них в сети — спрашиваем сами: сервер объявляет лишь перемены
+        Object.values(partners).forEach((кто) => кто && requestUserStatus(кто.id));
     };
 
     const fetchChatMessages = async (chats) => {

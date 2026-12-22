@@ -193,7 +193,16 @@ const PrivateChat = () => {
   const { chatId: chatIdParam } = useParams();
   const navigate = useNavigate();
   const { userInteracted, handleInteraction } = useUserInteraction();
-  const { usersStatus } = useUserStatusContext();
+  const { usersStatus, requestUserStatus } = useUserStatusContext();
+  /* Кто в сети — спрашиваем сами: сервер объявляет только перемены, и про
+     собеседника, вошедшего до нас, мы иначе не узнаем вовсе. */
+  useEffect(() => {
+    if (!partnerId) return undefined;
+    requestUserStatus(partnerId);
+    const часы = setInterval(() => requestUserStatus(partnerId), 15000);
+    return () => clearInterval(часы);
+  }, [partnerId]);   // eslint-disable-line react-hooks/exhaustive-deps
+
   const { incomingCall, acceptCall, rejectCall, setCurrentUserId: setContextUserId } = useCallWebSocket();
   const { setCurrentUserId: setNotificationUserId, setCurrentChatId } = usePrivateMessageNotification();
   const [currentUserId, setCurrentUserId] = useState(null);

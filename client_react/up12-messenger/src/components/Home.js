@@ -35,7 +35,7 @@ const Home = () => {
   const messageClient = useRef(null);
   const navigate = useNavigate();
   const { userInteracted, handleInteraction } = useUserInteraction();
-  const { usersStatus, initializeWebSocket, disconnectWebSocket, sendOnlineStatus } = useUserStatusContext();
+  const { usersStatus, requestUserStatus, initializeWebSocket, disconnectWebSocket, sendOnlineStatus } = useUserStatusContext();
   const { incomingCall, acceptCall, rejectCall, setCurrentUserId: setContextUserId } = useCallWebSocket();
   const { setCurrentUserId: setNotificationUserId } = usePrivateMessageNotification();
   const { openAssistant } = useAssistant();  // ← это позволит открыть окно по клику
@@ -133,6 +133,8 @@ const Home = () => {
         const data = await response.json();
         console.log('Users loaded:', data);
         setUsers(data);
+        // Кружки «в сети» иначе загораются только у тех, кто вошёл при нас
+        (Array.isArray(data) ? data : []).forEach((кто) => кто && requestUserStatus(кто.id));
       } else {
         toast.error('Failed to fetch users');
       }

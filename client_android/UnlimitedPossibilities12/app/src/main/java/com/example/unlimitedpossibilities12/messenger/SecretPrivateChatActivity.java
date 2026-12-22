@@ -1402,7 +1402,26 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
         if (partnerId != -1) {
             requestPartnerStatus();
         }
+        часыСостояния.removeCallbacks(спрашиватьСостояние);
+        часыСостояния.postDelayed(спрашиватьСостояние, 15000);
     }
+
+    /*
+     * Переспрашиваем, в сети ли собеседник, пока переписка открыта.
+     *
+     * Сервер объявляет только перемены. Если весть разминулась с нами —
+     * связь на миг оборвалась, приложение спало, — зелёная точка оставалась
+     * неверной до следующей перемены. Раз в четверть минуты спрашиваем сами.
+     */
+    private final android.os.Handler часыСостояния =
+            new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable спрашиватьСостояние = new Runnable() {
+        @Override
+        public void run() {
+            requestPartnerStatus();
+            часыСостояния.postDelayed(this, 15000);
+        }
+    };
 
     @Override
     public void onBackPressed() {
@@ -1416,6 +1435,7 @@ public class SecretPrivateChatActivity extends AppCompatActivity implements Secr
 
     @Override
     protected void onStop() {
+        часыСостояния.removeCallbacks(спрашиватьСостояние);
         запомнитьМесто();   // вернёмся сюда при следующем заходе
         super.onStop();
         LocalBroadcastManager.getInstance(getApplicationContext()).unregisterReceiver(callReceiver);

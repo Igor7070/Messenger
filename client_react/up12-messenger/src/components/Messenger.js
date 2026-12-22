@@ -243,7 +243,20 @@ const Messenger = () => {
     const { chatId } = useParams();
     const navigate = useNavigate();
     const { userInteracted, handleInteraction } = useUserInteraction();
-    const { usersStatus, initializeWebSocket, disconnectWebSocket, sendOnlineStatus } = useUserStatusContext();
+    const { usersStatus, requestUserStatus, initializeWebSocket, disconnectWebSocket, sendOnlineStatus } = useUserStatusContext();
+
+    /* Кто из собеседников в сети: спрашиваем про каждого, чьи сообщения видим.
+       Сервер шлёт только перемены, и кружки «в сети» иначе загорались бы лишь
+       у тех, кто вошёл при нас. */
+    const ужеСпросили = useRef(new Set());
+    useEffect(() => {
+        messages.forEach((msg) => {
+            const кто = msg && msg.sender && msg.sender.id;
+            if (!кто || ужеСпросили.current.has(кто)) return;
+            ужеСпросили.current.add(кто);
+            requestUserStatus(кто);
+        });
+    }, [messages]);   // eslint-disable-line react-hooks/exhaustive-deps
     const { incomingCall, acceptCall, rejectCall, setCurrentUserId: setContextUserId } = useCallWebSocket();
     const { setCurrentUserId: setNotificationUserId } = usePrivateMessageNotification();
 
