@@ -28,6 +28,13 @@ public class WebSocketEventListener {
     @Autowired
     private OnlineSessions onlineSessions;
 
+    /**
+     * Обрыв соединения: человек ушёл, если это было его последнее.
+     *
+     * Проверено на живом сервере 22 декабря 2026 года: приложение убили силой,
+     * и весть «ушёл» разошлась через две секунды — не дожидаясь обхода, что
+     * раз в пять секунд ищет умолкших дольше двадцати.
+     */
     @EventListener
     public void onSessionDisconnect(SessionDisconnectEvent event) {
         String sessionId = StompHeaderAccessor.wrap(event.getMessage()).getSessionId();
