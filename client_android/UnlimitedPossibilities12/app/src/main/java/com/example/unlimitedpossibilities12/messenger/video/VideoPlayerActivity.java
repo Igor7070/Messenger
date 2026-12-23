@@ -47,7 +47,18 @@ public class VideoPlayerActivity extends AppCompatActivity {
         }
 
         PlayerView окно = findViewById(R.id.player_video);
-        проигрыватель = new ExoPlayer.Builder(this).build();
+        /*
+           Шаг перемотки — пять секунд в обе стороны.
+
+           По умолчанию проигрыватель отступает на пять назад, а прыгает на
+           пятнадцать вперёд: это мерки для кино. В переписке ролик с камеры
+           не длиннее минуты, и прыжок на пятнадцать секунд означал просто
+           «в конец», а кнопки с разными числами сбивали с толку.
+         */
+        проигрыватель = new ExoPlayer.Builder(this)
+                .setSeekBackIncrementMs(5000)
+                .setSeekForwardIncrementMs(5000)
+                .build();
         окно.setPlayer(проигрыватель);
 
         проигрыватель.addListener(new Player.Listener() {
