@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { toast } from 'react-toastify';
-import { начатьЗапись, обложка, часики, этоMp4, камераЕсть, перепаковать, ПРЕДЕЛ } from '../videoMessages';
+import { начатьЗапись, обложка, обложкаСтрокой, часики, этоMp4, камераЕсть, перепаковать, ПРЕДЕЛ } from '../videoMessages';
 import '../styles/VideoRecorder.css';
 
 /**
@@ -22,6 +22,7 @@ const VideoRecorder = ({ приОтправке, приЗакрытии, пре�
   const [потолок, setПотолок] = useState(пределы.камера);
   const [готовый, setГотовый] = useState(null); // {blob, имя, тип}
   const [адрес, setАдрес] = useState(null);
+  const [заставка, setЗаставка] = useState(null);
   const [шлём, setШлём] = useState(false);
 
   /* null — ещё не спросили. На настольной машине камеры обычно нет, и
@@ -30,6 +31,7 @@ const VideoRecorder = ({ приОтправке, приЗакрытии, пре�
 
   const рукоять = useRef(null);
   const живое = useRef(null);
+  const снятое = useRef(null);
   const отправлено = useRef(false);
 
   /* Камеру и показ экрана гасим при закрытии окна: иначе лампочка на
@@ -48,6 +50,32 @@ const VideoRecorder = ({ приОтправке, приЗакрытии, пре�
     return () => { живо = false; };
   }, []);
 
+  /*
+    Длина ролика, если браузер её не знает.
+
+    Запись приходит одним куском без оглавления, и иной браузер объявляет
+    длительность вечностью — ползунок тогда ни о чём не говорит. Прыжок в
+    заведомо далёкую точку заставляет досчитать длину по самой записи.
+   */
+  useEffect(() => {
+    const окно = снятое.current;
+    if (!окно || !адрес) return undefined;
+
+    const досчитатьДлину = () => {
+      if (окно.duration !== Infinity && !Number.isNaN(окно.duration)) return;
+      const вернуться = () => {
+        окно.removeEventListener('timeupdate', вернуться);
+        try { окно.currentTime = 0; } catch (е) { /* не вышло — не беда */ }
+      };
+      окно.addEventListener('timeupdate', вернуться);
+      try { окно.currentTime = 1e7; } catch (е) { окно.removeEventListener('timeupdate', вернуться); }
+    };
+
+    окно.addEventListener('loadedmetadata', досчитатьДлину);
+    if (окно.readyState >= 1) досчитатьДлину();
+    return () => окно.removeEventListener('loadedmetadata', досчитатьДлину);
+  }, [адрес]);
+
   const запустить = async (откудаЖе) => {
     setОткуда(откудаЖе);
     setПрошло(0);
@@ -63,6 +91,13 @@ const VideoRecorder = ({ приОтправке, приЗакрытии, пре�
         setГотовый(ролик);
         setАдрес(URL.createObjectURL(ролик.blob));
         setСостояние('просмотр');
+        /* Окно просмотра показывает самый первый кадр, а у записи экрана он
+           сплошь чёрный: браузер отдаёт пустые кадры, пока не нарисует
+           первый настоящий. Человек видел черноту и не понимал, снялось ли
+           хоть что-то. Берём тот же живой кадр, что уходит заставкой в
+           переписку, и кладём его поверх до нажатия «играть». */
+        setЗаставка(null);
+        обложкаСтрокой(ролик.blob).then((кадр) => кадр && setЗаставка(кадр)).catch(() => {});
       },
       приОшибке: (беда) => {
         toast.error(беда);
@@ -80,6 +115,7 @@ const VideoRecorder = ({ приОтправке, приЗакрытии, пре�
   const переснять = () => {
     if (адрес) URL.revokeObjectURL(адрес);
     setАдрес(null);
+    setЗаставка(null);
     setГотовый(null);
     запустить(откуда);
   };
@@ -147,7 +183,15 @@ const VideoRecorder = ({ приОтправке, приЗакрытии, пре�
             {состояние === 'запись' ? (
               <video ref={живое} muted playsInline className="up-rec-video" />
             ) : (
-              <video src={адрес} controls playsInline className="up-rec-video" />
+              <video
+                ref={снятое}
+                src={адрес}
+                poster={заставка || undefined}
+                controls
+                playsInline
+                preload="auto"
+                className="up-rec-video"
+              />
             )}
           </div>
         )}
