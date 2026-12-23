@@ -150,6 +150,22 @@
             android:layout_height="1dp"
             android:layout_weight="1" />
 
+        <!-- Переворот камеры: видно только пока снимаем на камеру -->
+        <TextView
+            android:id="@+id/video_flip"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/video_flip"
+            android:textColor="#E2E8F0"
+            android:textSize="16sp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:paddingTop="11dp"
+            android:paddingBottom="11dp"
+            android:layout_marginEnd="12dp"
+            android:background="@drawable/video_pick_background"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/video_right"
             android:layout_width="wrap_content"

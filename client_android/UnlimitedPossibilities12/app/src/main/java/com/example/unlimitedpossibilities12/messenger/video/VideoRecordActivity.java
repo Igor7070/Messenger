@@ -97,6 +97,20 @@ public class VideoRecordActivity extends AppCompatActivity {
     private TextView пояснение;
 
     private VideoCapture<Recorder> съёмка;
+    private androidx.camera.core.Preview показ;
+    private ProcessCameraProvider поставщикКамер;
+    private TextView переворот;
+
+    /*
+     * С какой камеры снимаем.
+     *
+     * Прежде намертво стояла фронтальная: открывалось своё лицо, и повернуть
+     * объектив было нечем. Для видеосообщения чаще нужно показать то, что
+     * перед тобой, поэтому начинаем с основной, а переворот — кнопкой.
+     */
+    private androidx.camera.core.CameraSelector камера =
+            androidx.camera.core.CameraSelector.DEFAULT_BACK_CAMERA;
+
     private Recording идётЗапись;
     private File готовый;
     private boolean экранЛи = false;
@@ -121,6 +135,8 @@ public class VideoRecordActivity extends AppCompatActivity {
         слева = findViewById(R.id.video_left);
         справа = findViewById(R.id.video_right);
         пояснение = findViewById(R.id.video_screen_note);
+        переворот = findViewById(R.id.video_flip);
+        переворот.setOnClickListener(в -> перевернутьКамеру());
 
         if (строже) {
             // Пределы в секретной переписке другие — и подписи должны
@@ -192,8 +208,16 @@ public class VideoRecordActivity extends AppCompatActivity {
             try {
                 ProcessCameraProvider поставщик = будущее.get();
 
-                androidx.camera.core.Preview показ = new androidx.camera.core.Preview.Builder().build();
+                поставщикКамер = поставщик;
+
+                показ = new androidx.camera.core.Preview.Builder().build();
                 показ.setSurfaceProvider(глазок.getSurfaceProvider());
+
+                // На телефоне без основной камеры (бывает у планшетов и
+                // эмуляторов) берём ту, что есть, иначе привязка упадёт.
+                if (!поставщик.hasCamera(камера)) {
+                    камера = androidx.camera.core.CameraSelector.DEFAULT_FRONT_CAMERA;
+                }
 
                 // Среднее качество: ролик с телефона и так уходит на сервер,
                 // где места немного, а разглядывать в переписке нечего сверх
@@ -210,9 +234,9 @@ public class VideoRecordActivity extends AppCompatActivity {
                 съёмка = VideoCapture.withOutput(писарь);
 
                 поставщик.unbindAll();
-                поставщик.bindToLifecycle(this,
-                        androidx.camera.core.CameraSelector.DEFAULT_FRONT_CAMERA, показ, съёмка);
+                поставщик.bindToLifecycle(this, камера, показ, съёмка);
 
+                переворот.setVisibility(естьОбеКамеры(поставщик) ? View.VISIBLE : View.GONE);
                 записыватьКамеру();
             } catch (Exception е) {
                 Log.e(TAG, "Камера не открылась", е);
@@ -257,6 +281,47 @@ public class VideoRecordActivity extends AppCompatActivity {
             if (идётЗапись != null) идётЗапись.stop();
             идётЗапись = null;
         });
+    }
+
+    private boolean естьОбеКамеры(ProcessCameraProvider поставщик) {
+        try {
+            return поставщик.hasCamera(androidx.camera.core.CameraSelector.DEFAULT_BACK_CAMERA)
+                    && поставщик.hasCamera(androidx.camera.core.CameraSelector.DEFAULT_FRONT_CAMERA);
+        } catch (Exception е) {
+            return false;
+        }
+    }
+
+    /**
+     * Повернуть объектив, не обрывая запись.
+     *
+     * CameraX с версии 1.3 переживает такую перепривязку: та же запись
+     * продолжается, в ролике будет лишь мгновенный стык. Если железо всё же
+     * откажет, возвращаем прежнюю камеру и говорим об этом вслух, а не
+     * оставляем человека перед чёрным глазком.
+     */
+    private void перевернутьКамеру() {
+        if (поставщикКамер == null || съёмка == null || показ == null) return;
+
+        androidx.camera.core.CameraSelector прежняя = камера;
+        камера = камера == androidx.camera.core.CameraSelector.DEFAULT_BACK_CAMERA
+                ? androidx.camera.core.CameraSelector.DEFAULT_FRONT_CAMERA
+                : androidx.camera.core.CameraSelector.DEFAULT_BACK_CAMERA;
+        try {
+            поставщикКамер.unbindAll();
+            поставщикКамер.bindToLifecycle(this, камера, показ, съёмка);
+        } catch (Exception е) {
+            Log.e(TAG, "Не вышло перевернуть камеру", е);
+            камера = прежняя;
+            try {
+                поставщикКамер.unbindAll();
+                поставщикКамер.bindToLifecycle(this, камера, показ, съёмка);
+            } catch (Exception ещё) {
+                Log.e(TAG, "И обратно не вернулись", ещё);
+            }
+            Toast.makeText(this, "This phone cannot switch the camera while recording",
+                    Toast.LENGTH_LONG).show();
+        }
     }
 
     private boolean разрешеноСнимать() {
@@ -322,6 +387,7 @@ public class VideoRecordActivity extends AppCompatActivity {
         глазок.setVisibility(View.GONE);
         пояснение.setVisibility(View.GONE);
         часыКоробка.setVisibility(View.GONE);
+        переворот.setVisibility(View.GONE);
         просмотр.setVisibility(View.VISIBLE);
         просмотр.setVideoURI(Uri.fromFile(готовый));
         просмотр.setMediaController(new android.widget.MediaController(this));
