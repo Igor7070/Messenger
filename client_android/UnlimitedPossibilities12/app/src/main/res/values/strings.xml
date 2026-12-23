@@ -80,7 +80,7 @@
     <string name="video_send">Send</string>
     <string name="video_again">Record again</string>
     <string name="video_play">Play the video</string>
-    <string name="video_flip">Flip</string>
+    <string name="video_flip">Switch camera</string>
     <string name="settings_account">Account</string>
     <string name="settings_recovery_code">Recovery code</string>
     <string name="settings_recovery_code_hint">The only way back if you forget your password. Getting a new code cancels the previous one</string>

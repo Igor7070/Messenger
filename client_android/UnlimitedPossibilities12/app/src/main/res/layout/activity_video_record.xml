@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#0B1120">
@@ -94,6 +95,26 @@
         </LinearLayout>
     </LinearLayout>
 
+    <!-- Переворот камеры: круглые стрелки в углу кадра, как в видеозвонке.
+         Видно только пока наводимся: на ходу камеру не сменить, перепривязка
+         обрывает запись. -->
+    <ImageView
+        android:id="@+id/video_flip"
+        android:layout_width="52dp"
+        android:layout_height="52dp"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="24dp"
+        android:layout_marginEnd="20dp"
+        android:background="@drawable/circle_background"
+        android:backgroundTint="#CC1E293B"
+        android:clickable="true"
+        android:focusable="true"
+        android:contentDescription="@string/video_flip"
+        android:padding="14dp"
+        android:src="@drawable/ic_camera_switch"
+        android:visibility="gone"
+        app:tint="#E2E8F0" />
+
     <!-- Счётчик записи -->
     <LinearLayout
         android:id="@+id/video_clock_box"
@@ -149,22 +170,6 @@
             android:layout_width="0dp"
             android:layout_height="1dp"
             android:layout_weight="1" />
-
-        <!-- Переворот камеры: видно только пока снимаем на камеру -->
-        <TextView
-            android:id="@+id/video_flip"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/video_flip"
-            android:textColor="#E2E8F0"
-            android:textSize="16sp"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:paddingTop="11dp"
-            android:paddingBottom="11dp"
-            android:layout_marginEnd="12dp"
-            android:background="@drawable/video_pick_background"
-            android:visibility="gone" />
 
         <TextView
             android:id="@+id/video_right"

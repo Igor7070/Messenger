@@ -99,7 +99,7 @@ public class VideoRecordActivity extends AppCompatActivity {
     private VideoCapture<Recorder> съёмка;
     private androidx.camera.core.Preview показ;
     private ProcessCameraProvider поставщикКамер;
-    private TextView переворот;
+    private android.widget.ImageView переворот;
 
     /*
      * С какой камеры снимаем.
@@ -237,13 +237,29 @@ public class VideoRecordActivity extends AppCompatActivity {
                 поставщик.bindToLifecycle(this, камера, показ, съёмка);
 
                 переворот.setVisibility(естьОбеКамеры(поставщик) ? View.VISIBLE : View.GONE);
-                записыватьКамеру();
+                навестись();
             } catch (Exception е) {
                 Log.e(TAG, "Камера не открылась", е);
                 Toast.makeText(this, "Could not open the camera", Toast.LENGTH_LONG).show();
                 finish();
             }
         }, ContextCompat.getMainExecutor(this));
+    }
+
+    /**
+     * Кадр наведения: видно, что попадёт в ролик, и можно сменить объектив.
+     *
+     * Прежде запись начиналась сама, едва открывалась камера: человек не
+     * успевал ни навестись, ни выбрать, чем снимать, — а первые секунды
+     * ролика уходили на разглядывание собственного лица.
+     */
+    private void навестись() {
+        справа.setText(R.string.video_record);
+        справа.setVisibility(View.VISIBLE);
+        справа.setOnClickListener(в -> {
+            переворот.setVisibility(View.GONE);
+            записыватьКамеру();
+        });
     }
 
     @SuppressWarnings("MissingPermission") // разрешения проверены выше
@@ -293,15 +309,16 @@ public class VideoRecordActivity extends AppCompatActivity {
     }
 
     /**
-     * Повернуть объектив, не обрывая запись.
+     * Повернуть объектив — до того, как пошла запись.
      *
-     * CameraX с версии 1.3 переживает такую перепривязку: та же запись
-     * продолжается, в ролике будет лишь мгновенный стык. Если железо всё же
-     * откажет, возвращаем прежнюю камеру и говорим об этом вслух, а не
-     * оставляем человека перед чёрным глазком.
+     * На ходу не выйдет: перепривязка камеры обрывает источник, и запись
+     * заканчивается ошибкой ERROR_SOURCE_INACTIVE — проверено на этом самом
+     * телефоне. Поэтому выбор объектива живёт в кадре наведения, а с началом
+     * записи кнопка уходит.
      */
     private void перевернутьКамеру() {
         if (поставщикКамер == null || съёмка == null || показ == null) return;
+        if (идётЗапись != null) return;
 
         androidx.camera.core.CameraSelector прежняя = камера;
         камера = камера == androidx.camera.core.CameraSelector.DEFAULT_BACK_CAMERA
@@ -319,8 +336,7 @@ public class VideoRecordActivity extends AppCompatActivity {
             } catch (Exception ещё) {
                 Log.e(TAG, "И обратно не вернулись", ещё);
             }
-            Toast.makeText(this, "This phone cannot switch the camera while recording",
-                    Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Could not switch the camera", Toast.LENGTH_LONG).show();
         }
     }
 
