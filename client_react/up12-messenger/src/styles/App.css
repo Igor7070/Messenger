@@ -417,18 +417,23 @@ body {
       padding: 0 10px 6px;
     }
 
-    /* Прежде стрелка висела по центру под заголовком — справа от «To Main»
-       зияла пустота, а по высоте они не совпадали на три точки. Теперь это
-       один ряд: ссылка у левого края, стрелка у правого. */
+    /* Стрелка стоит по центру — так решено. Выровнена со ссылкой «To Main»
+       по высоте: прежде коробки расходились на три точки, а сам знак сидел
+       в строке низко. */
     .refresh-icon {
       display: flex !important;
       position: absolute !important;
-      left: auto !important;
-      right: 12px !important;
+      left: 50% !important;
+      right: auto !important;
       top: 61px !important;
-      transform: none !important;
+      transform: translateX(-50%) !important;
       width: 48px !important;
       height: 36px !important;
+      /* Коробки значка и ссылки стоят вровень, а вот сам знак «⟳» сидит в
+         своей строке низко: по пикселям он оказывался на пять точек ниже
+         надписи «To Main». Нижний отступ поднимает его ровно настолько. */
+      box-sizing: border-box !important;
+      padding-bottom: 10px !important;
       font-size: 2rem !important;
       color: #e2e8f0 !important;           /* светлый комфортный цвет */
       cursor: pointer !important;
@@ -442,7 +447,7 @@ body {
     .refresh-icon:hover,
     .refresh-icon:active {
       color: #ffffff !important;           /* ещё ярче при наведении */
-      transform: rotate(360deg) scale(1.15) !important;
+      transform: translateX(-50%) rotate(360deg) scale(1.15) !important;
       transition: transform 0.5s ease !important;
     }
 
