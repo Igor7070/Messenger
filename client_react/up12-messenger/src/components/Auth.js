@@ -23,6 +23,9 @@ import '../styles/Auth.css';
  * сервере лежит только отпечаток.
  */
 const Auth = () => {
+  // Телефон или большой экран — тот же порог, что и в стилях.
+  const широкийЭкран = typeof window !== 'undefined'
+    && window.matchMedia('(min-width: 801px)').matches;
   const navigate = useNavigate();
   const location = useLocation();
   const { initializeWebSocket, sendOnlineStatus } = useUserStatusContext();
@@ -284,11 +287,14 @@ const Auth = () => {
           </div>
         )}
 
+        {/* На телефоне курсор в поле сразу поднимает клавиатуру, а она
+            закрывает полэкрана: человек видит обрезанную карточку, не успев
+            понять, куда попал. На большом экране это удобно и остаётся. */}
         <input
           type="text"
           className="auth-input"
           placeholder="Username"
-          autoFocus
+          autoFocus={широкийЭкран}
           autoComplete="username"
           value={username}
           onChange={(e) => setUsername(e.target.value)}
