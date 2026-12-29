@@ -229,3 +229,46 @@
   justify-content: space-between;
   margin-top: 16px;
 }
+
+/*
+  На телефоне все кнопки в этом окне были 25 точек высотой и стояли в ряд
+  вплотную — а среди них «Remove», «Delete group» и «Leave group». Палец,
+  метивший в «Make admin», легко попадал в удаление. Поднимаем до 44 и
+  разводим опасные кнопки на свою строку.
+*/
+@media (max-width: 800px) {
+  .group-members-overlay button {
+    min-height: 44px;
+    padding: 8px 14px;
+  }
+
+  .group-members-rename,
+  .group-members-overlay select,
+  .group-members-overlay input[type='text'] {
+    min-height: 44px;
+  }
+
+  .group-members-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  /* Удаление участника — отдельной строкой, не впритык к «Make owner» */
+  .group-members-actions .danger {
+    flex: 1 0 100%;
+    margin-top: 2px;
+  }
+
+  .group-members-overlay input[type='checkbox'] {
+    width: 20px;
+    height: 20px;
+  }
+
+  .group-members-overlay label {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+}
