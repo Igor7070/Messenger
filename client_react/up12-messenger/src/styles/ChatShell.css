@@ -724,3 +724,41 @@ body.up-no-scroll {
   object-fit: cover;
   display: block;
 }
+
+/* Кнопка «назад» из переписки. На большом экране она не нужна: список виден
+   слева, и возвращаться неоткуда. */
+.up-shell-back {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .up-shell-back {
+    position: fixed;
+    top: 12px;
+    left: 8px;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: rgba(15, 23, 42, 0.55);
+    color: #e2e8f0;
+    cursor: pointer;
+  }
+
+  .up-shell-back:active {
+    background: rgba(15, 23, 42, 0.85);
+  }
+}
+
+/* Кнопки в шапке переписки на телефоне: 36 точек мало для пальца. */
+@media (max-width: 800px) {
+  .chat-header-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

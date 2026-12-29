@@ -292,3 +292,17 @@
 .up-list-menu button.up-list-menu-danger:hover {
   background: rgba(248, 113, 113, 0.14);
 }
+
+/* Цели для пальца в списке переписок: меню и поиск были по 34 точки,
+   кнопка «New chat» — 36. */
+@media (max-width: 800px) {
+  .up-list-avatar,
+  .up-list-icon-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .up-list-new {
+    min-height: 44px;
+  }
+}

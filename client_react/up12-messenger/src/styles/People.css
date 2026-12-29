@@ -300,3 +300,20 @@
     width: auto;
   }
 }
+
+/* Цели для пальца в списке людей: крестик был 30 точек, карточка — 32. */
+@media (max-width: 800px) {
+  .up-people-close {
+    width: 44px;
+    height: 44px;
+  }
+
+  .up-person-card {
+    width: 44px;
+    height: 44px;
+  }
+
+  .up-people-search {
+    min-height: 32px;
+  }
+}

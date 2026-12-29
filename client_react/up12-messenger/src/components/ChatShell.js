@@ -116,6 +116,26 @@ const ChatShell = () => {
         groupWanted={groupWanted}
       />
       <main className="up-shell-content">
+        {/*
+          Выход из переписки на телефоне. Колонка со списком на узком экране
+          уезжает за край, а своей кнопки «назад» у переписки не было: вернуться
+          можно было только стрелкой браузера — а её нет, если сайт открыт с
+          рабочего стола как приложение.
+        */}
+        {chatOpen && (
+          <button
+            type="button"
+            className="up-shell-back"
+            title="Back to chats"
+            aria-label="Back to chats"
+            onClick={() => navigate('/')}
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M15 5l-7 7 7 7" />
+            </svg>
+          </button>
+        )}
         {chatOpen ? (
           <Outlet />
         ) : (

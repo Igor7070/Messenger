@@ -2820,3 +2820,24 @@
     min-width: 0;
     text-align: left;
 }
+
+/* Пальцем по двадцати точкам не попасть: у значков в строке ввода область
+   нажатия доведена до сорока с лишним. Вид прежний — отступ растёт внутрь,
+   а отрицательное поле возвращает коробку на место, так что соседи не
+   разъезжаются. */
+@media (max-width: 800px) {
+  .private-attach-icon,
+  .private-mic-icon {
+    padding: 12px;
+    margin: -12px;
+  }
+
+  .private-rec-icon {
+    padding: 10px;
+    margin: -10px;
+  }
+
+  .private-translation-controls {
+    gap: 14px;
+  }
+}

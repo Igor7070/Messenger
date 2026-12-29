@@ -2680,3 +2680,17 @@
     min-width: 0;
     text-align: left;
 }
+
+/* То же, что в личной переписке: область нажатия у значков строки ввода. */
+@media (max-width: 800px) {
+  .attach-icon,
+  .mic-icon {
+    padding: 12px;
+    margin: -12px;
+  }
+
+  .rec-icon {
+    padding: 10px;
+    margin: -10px;
+  }
+}
