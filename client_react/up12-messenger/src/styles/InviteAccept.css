@@ -1,4 +1,10 @@
-/* Карточка группы перед вступлением по ссылке. */
+/* Карточка группы перед вступлением по ссылке.
+
+   Цвета — те же, что на экране входа. Прежде карточка была белой, а тёмный
+   вид включался только по `prefers-color-scheme: dark`, то есть по теме
+   системы: у кого в телефоне светлая тема, тот посреди тёмного мессенджера
+   получал белое окно. Приложение тёмное всегда, не по настроению системы,
+   поэтому и здесь цвета заданы прямо. */
 
 .invite-card-wrap {
   min-height: 60vh;
@@ -9,24 +15,28 @@
 }
 
 .invite-status {
+  margin: 0;
   font-size: 15px;
-  color: #546e7a;
+  color: #cbd5e1;
   text-align: center;
 }
 
 .invite-card {
+  box-sizing: border-box;
   width: 100%;
   max-width: 360px;
   text-align: center;
-  padding: 28px 20px;
-  border-radius: 14px;
-  background: #ffffff;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+  padding: 28px 20px 24px;
+  border-radius: 20px;
+  background: #1e2937;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
 }
 
 .invite-card h2 {
   margin: 14px 0 4px;
   font-size: 20px;
+  color: #e2e8f0;
   word-break: break-word;
 }
 
@@ -43,8 +53,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #cfd8dc;
-  color: #37474f;
+  background: #334155;
+  color: #e2e8f0;
   font-size: 36px;
   font-weight: 600;
 }
@@ -52,46 +62,38 @@
 .invite-meta {
   margin: 0 0 20px;
   font-size: 14px;
-  color: #78909c;
+  color: #94a3b8;
 }
 
 .invite-actions {
   display: flex;
   gap: 10px;
   justify-content: center;
+  margin-top: 18px;
 }
 
+/* 44 точки в высоту — чтобы попадать пальцем, а не курсором. */
 .invite-card button {
+  min-height: 44px;
   border: none;
-  border-radius: 8px;
-  padding: 10px 18px;
-  font-size: 14px;
+  border-radius: 10px;
+  padding: 12px 20px;
+  font-size: 15px;
+  font-weight: 600;
   cursor: pointer;
 }
 
 .invite-join {
-  background: #1565c0;
+  background: #6366f1;
   color: #ffffff;
 }
 
 .invite-join:disabled {
-  opacity: 0.6;
+  opacity: 0.65;
   cursor: default;
 }
 
 .invite-cancel {
-  background: #eceff1;
-  color: #37474f;
-}
-
-@media (prefers-color-scheme: dark) {
-  .invite-card {
-    background: #263238;
-    color: #eceff1;
-  }
-
-  .invite-cancel {
-    background: #37474f;
-    color: #eceff1;
-  }
+  background: #172033;
+  color: #cbd5e1;
 }

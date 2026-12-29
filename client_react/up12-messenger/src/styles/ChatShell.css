@@ -4,6 +4,11 @@
   display: flex;
   min-height: 0;
   height: calc(100vh - 120px);
+  /* В браузере телефона 100vh — это высота окна БЕЗ панелей браузера: на
+     деле их видно, и нижние 112 точек уезжают за край. Прокрутки там нет
+     (у html стоит overflow: hidden), так что всё, что внизу, пропадало
+     насовсем. dvh считает по-настоящему видимую высоту. */
+  height: calc(100dvh - 120px);
   overflow: hidden;
   background: var(--up-bg);
   border-top: 1px solid var(--up-border);
@@ -35,6 +40,21 @@
   min-height: 100%;
 }
 
+/*
+  На узком экране эти три экрана переходят в position: fixed, а у «плавающей»
+  коробки width: auto означает не «во всю ширину», а «по содержимому»: на
+  телефоне переписка сжималась до 282 точек при окне в 411 и жалась к левому
+  краю, оставляя справа пустую треть. Правило стоит ниже и перебивает
+  предыдущее только на телефоне.
+*/
+@media (max-width: 800px) {
+  .up-shell-content .messenger,
+  .up-shell-content .private-chat,
+  .up-shell-content .secret-chat {
+    width: 100% !important;
+  }
+}
+
 .up-shell-placeholder {
   height: 100%;
   display: flex;
@@ -49,6 +69,7 @@
 @media (max-width: 900px) {
   .up-shell {
     height: calc(100vh - 90px);
+    height: calc(100dvh - 90px);
     border: none;
     border-radius: 0;
   }
@@ -85,6 +106,7 @@
   max-width: none !important;
   width: 100% !important;
   height: 100vh !important;
+  height: 100dvh !important;
   margin: 0 !important;
   padding: 0 !important;
   box-sizing: border-box !important;
