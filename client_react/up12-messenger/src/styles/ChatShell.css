@@ -808,6 +808,19 @@ body.up-no-scroll {
     margin-left: auto;
   }
 
+  /*
+    Аватар в строке сжимался соседями и превращался в овал: 17 точек в
+    ширину при 28 в высоту. Запрещаем ему худеть.
+  */
+  .up-shell-content .partner-avatar-container,
+  .up-shell-content .partner-avatar,
+  .up-shell-content .group-avatar {
+    flex: 0 0 auto !important;
+    width: 28px !important;
+    height: 28px !important;
+    min-width: 28px;
+  }
+
   /* Имя длиннее своего места не рвёт строку, а подрезается многоточием */
   .up-shell-content .partner-name,
   .up-shell-content .group-name {
@@ -833,9 +846,16 @@ body.up-no-scroll {
 
   /* Точку ставим в конце предыдущей метки, а не перед следующей: при
      переносе строки она остаётся в конце строки, а не болтается в начале */
+  /*
+    Точки-разделители при переносе оставались висеть в конце строки.
+    Вместо них — просвет: строка читается так же, мусора нет.
+  */
   .up-shell-content .chat-status-line > *:not(:last-child)::after {
-    content: ' ·';
-    color: #64748b;
+    content: none;
+  }
+
+  .up-shell-content .chat-status-line {
+    column-gap: 9px;
   }
 }
 
