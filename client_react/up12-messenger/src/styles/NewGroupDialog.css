@@ -147,3 +147,30 @@
   background: transparent;
   color: var(--up-muted);
 }
+
+/*
+  На телефоне всё в окне было меньше подушечки пальца: поля 37 точек,
+  кнопки 33, а строка с галкой «Public group» — вовсе 19.
+*/
+@media (max-width: 800px) {
+  .up-modal-input {
+    min-height: 44px;
+  }
+
+  .up-modal-primary,
+  .up-modal-ghost {
+    min-height: 44px;
+    padding: 10px 16px;
+  }
+
+  .up-modal-check {
+    min-height: 44px;
+    align-items: center;
+  }
+
+  .up-modal-check input[type='checkbox'],
+  .up-modal-person input[type='checkbox'] {
+    width: 20px;
+    height: 20px;
+  }
+}

@@ -343,3 +343,28 @@
     padding: 10px;
   }
 }
+/*
+  На телефоне строки выбора были 17 точек высотой, а сами кружки — 13:
+  три варианта идут вплотную, и палец попадает в соседний.
+*/
+@media (max-width: 800px) {
+  .modal-content > label,
+  .translation-mode-selection label {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .translation-mode-selection input[type='radio'],
+  .modal-content > label input[type='checkbox'] {
+    width: 20px;
+    height: 20px;
+    flex: 0 0 auto;
+  }
+
+  .modal-buttons button {
+    min-height: 44px;
+    padding: 10px 18px;
+  }
+}

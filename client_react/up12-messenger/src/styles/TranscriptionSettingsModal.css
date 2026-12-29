@@ -174,3 +174,25 @@
     font-size: 13px;
   }
 }
+/* То же, что и в окне перевода: строки выбора были меньше подушечки пальца */
+@media (max-width: 800px) {
+  .modal-content > label,
+  .transcription-mode-selection label {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .transcription-mode-selection input[type='radio'],
+  .modal-content > label input[type='checkbox'] {
+    width: 20px;
+    height: 20px;
+    flex: 0 0 auto;
+  }
+
+  .modal-buttons button {
+    min-height: 44px;
+    padding: 10px 18px;
+  }
+}

@@ -317,3 +317,15 @@
     min-height: 32px;
   }
 }
+
+/* Кнопка «Close» внизу списка людей была 30 точек, поле поиска — 32 */
+@media (max-width: 800px) {
+  .up-people-done {
+    min-height: 44px;
+    padding: 10px 16px;
+  }
+
+  .up-people-search {
+    min-height: 40px;
+  }
+}

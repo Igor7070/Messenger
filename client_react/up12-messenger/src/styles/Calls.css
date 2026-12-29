@@ -875,6 +875,36 @@
     right: 10px;
     width: auto;
   }
+
+  /* Цели для пальца: крестик был 30 точек, кнопки у строки — 32,
+     «Group call» и «Close» внизу — 30 в высоту. */
+  .up-calls-close {
+    width: 44px;
+    height: 44px;
+  }
+
+  .up-call-again,
+  .up-call-drop {
+    width: 40px;
+    height: 40px;
+  }
+
+  .up-calls-group,
+  .up-calls-done {
+    min-height: 44px;
+  }
+}
+
+/*
+  Круглый ассистент висит над нижней полосой панели звонков и наезжает на
+  неё. В переписке мы его уже прячем — он всегда есть строкой в списке;
+  здесь на телефоне поступаем так же.
+*/
+@media (max-width: 800px) {
+  body:has(.up-calls-panel) .assistant-icon-large,
+  body:has(.up-people-backdrop) .assistant-icon-large {
+    display: none !important;
+  }
 }
 
 /* ======================================================================

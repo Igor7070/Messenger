@@ -2694,3 +2694,52 @@
     margin: -10px;
   }
 }
+
+/*
+  Строка ввода в групповой переписке: то же, что в обычной. Значки были
+  привязаны к двадцатой точке сверху, и те, которым добавили область
+  нажатия, уезжали выше середины строки; запись видео осталась 24 точки,
+  микрофон — 20. Разводим по местам и ставим по середине.
+*/
+@media (max-width: 800px) {
+  .attach-icon,
+  .group-ai-icon,
+  .group-rec-icon,
+  .mic-icon-container {
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    margin: 0 !important;
+  }
+
+  .attach-icon {
+    padding: 12px !important;
+  }
+
+  .group-rec-icon {
+    right: 60px !important;
+    padding: 8px !important;
+    box-sizing: content-box;
+  }
+
+  .group-ai-icon {
+    right: 108px !important;
+  }
+
+  .group-ai-icon:hover {
+    transform: translateY(-50%) scale(1.15) !important;
+  }
+
+  .mic-icon-container {
+    right: 8px !important;
+  }
+
+  .mic-icon {
+    padding: 12px;
+    margin: -12px;
+  }
+
+  /* Текст иначе заезжает под значки */
+  .input-message {
+    padding-right: 156px !important;
+  }
+}

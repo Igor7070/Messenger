@@ -306,3 +306,11 @@
     min-height: 44px;
   }
 }
+
+/* Пункты меню были 38 точек: соседние пункты идут вплотную, палец промахивается */
+@media (max-width: 800px) {
+  .up-list-menu button {
+    padding-top: 14px;
+    padding-bottom: 14px;
+  }
+}

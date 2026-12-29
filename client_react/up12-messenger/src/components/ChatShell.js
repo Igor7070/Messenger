@@ -80,6 +80,9 @@ const ChatShell = () => {
   const peopleRoute = location.pathname === '/contacts';
   const callsRoute = location.pathname === '/calls';
   const profileRoute = /^\/user\/[^/]+$/.test(location.pathname);
+  // Во время разговора экран занят своими кнопками, и наша круглая стрелка
+  // в углу легла бы поверх них, а нажатие увело бы со звонка.
+  const звонокИдёт = /^\/(voice-call|video-call|group-call|voice-call-translate)/.test(location.pathname);
 
   useEffect(() => {
     if (peopleRoute) setPeopleOpen(true);
@@ -122,7 +125,7 @@ const ChatShell = () => {
           можно было только стрелкой браузера — а её нет, если сайт открыт с
           рабочего стола как приложение.
         */}
-        {chatOpen && (
+        {chatOpen && !звонокИдёт && (
           <button
             type="button"
             className="up-shell-back"

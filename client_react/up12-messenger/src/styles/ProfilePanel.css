@@ -486,3 +486,16 @@ button.up-profile-count:hover {
     width: auto;
   }
 }
+
+/* Значки в углу карточки были 30 точек, нижняя кнопка — 30 в высоту */
+@media (max-width: 800px) {
+  .up-profile-icon {
+    width: 44px;
+    height: 44px;
+  }
+
+  .up-profile-done {
+    min-height: 44px;
+    padding: 10px 16px;
+  }
+}

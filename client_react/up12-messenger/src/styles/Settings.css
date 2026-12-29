@@ -142,3 +142,18 @@
   opacity: 0.65;
   cursor: default;
 }
+
+/*
+  Кнопка возврата каркаса висит в левом верхнем углу поверх страницы и
+  наезжала на заголовок «Settings»: буквы оказывались под стрелкой.
+*/
+@media (max-width: 800px) {
+  .up-settings > h2:first-child {
+    padding-left: 52px;
+  }
+
+  /* Кнопка была 36 точек в высоту */
+  .up-settings-button {
+    min-height: 44px;
+  }
+}

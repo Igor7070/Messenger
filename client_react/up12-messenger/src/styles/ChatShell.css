@@ -831,8 +831,10 @@ body.up-no-scroll {
     letter-spacing: 0.02em;
   }
 
-  .up-shell-content .chat-status-line > * + *::before {
-    content: '· ';
+  /* Точку ставим в конце предыдущей метки, а не перед следующей: при
+     переносе строки она остаётся в конце строки, а не болтается в начале */
+  .up-shell-content .chat-status-line > *:not(:last-child)::after {
+    content: ' ·';
     color: #64748b;
   }
 }
@@ -865,5 +867,40 @@ body.up-no-scroll {
   .up-shell-content .audio-play-pause {
     width: 44px !important;
     height: 44px !important;
+  }
+}
+
+@media (max-width: 800px) {
+  /*
+    Правило «.строка-ленты > .private-message { max-width: none }» снимало
+    любой предел ширины, и строка с полем справа вылезала за ленту: та ездила
+    вбок. Возвращаем предел по месту в ленте.
+  */
+  .up-shell-content .строка-ленты > .private-message,
+  .up-shell-content .строка-ленты > .secret-message,
+  .up-shell-content .строка-ленты > .message {
+    max-width: 100% !important;
+  }
+
+  /* Значки перевода и озвучки у сообщения были 22 точки и жались к краю */
+  .up-shell-content .private-message-translate-button,
+  .up-shell-content .private-message-tts-button,
+  .up-shell-content .private-message-tts-translation-button,
+  .up-shell-content .message-translate-button,
+  .up-shell-content .message-tts-button,
+  .up-shell-content .message-tts-translated-button,
+  .up-shell-content .message-transcription-button,
+  .up-shell-content .secret-message-translate-button,
+  .up-shell-content .secret-message-tts-button {
+    width: 32px !important;
+    height: 32px !important;
+  }
+}
+
+/* Пункты меню переписки были 38 точек и идут вплотную друг к другу */
+@media (max-width: 800px) {
+  .chat-header-menu button {
+    padding-top: 13px;
+    padding-bottom: 13px;
   }
 }
