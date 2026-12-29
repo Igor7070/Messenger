@@ -260,6 +260,25 @@ body.up-no-scroll {
   object-fit: cover;
 }
 
+/*
+  На телефоне 320 точек — это шире, чем остаётся под пузырь: строка сообщения
+  держит справа поле в 36 точек, и карточка выпирала, отчего у ленты сообщений
+  появлялась прокрутка вбок.
+*/
+@media (max-width: 800px) {
+  .up-shell-content .link-preview-card,
+  .up-shell-content .link-preview,
+  .up-shell-content .message-link-preview {
+    max-width: 100%;
+  }
+
+  .up-shell-content .link-preview-card img,
+  .up-shell-content .link-preview img,
+  .up-shell-content .message-link-preview img {
+    width: 100%;
+  }
+}
+
 /* Плавающий кружок ассистента внутри переписки не нужен: он есть строкой в списке */
 .up-shell-content .assistant-icon,
 .up-shell-content .assistant-icon-wrapper,
@@ -760,5 +779,91 @@ body.up-no-scroll {
   .chat-header-button {
     min-width: 44px;
     min-height: 44px;
+  }
+}
+
+/*
+  Шапка переписки на телефоне ехала в два яруса: имя с метками режимов, под
+  ними кнопки звонков — 123 точки из 699. В приложении на Андроиде всё это
+  стоит одной строкой: слева аватар и имя, под именем режимы мелкой строкой
+  через точку, справа кнопки. Повторяем здесь.
+*/
+@media (max-width: 800px) {
+  .up-shell-content .private-chat-name,
+  .up-shell-content .secret-chat-name,
+  .up-shell-content .chat-header-group {
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 8px !important;
+    padding: 6px 10px 6px 16px !important;
+  }
+
+  .up-shell-content .header-content {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .up-shell-content .chat-header-actions {
+    flex: 0 0 auto;
+    margin-left: auto;
+  }
+
+  /* Имя длиннее своего места не рвёт строку, а подрезается многоточием */
+  .up-shell-content .partner-name,
+  .up-shell-content .group-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Метки режимов — без плашек, мелкой строкой через точку, как в приложении */
+  .up-shell-content .chat-status-line {
+    flex-wrap: wrap;
+    column-gap: 5px;
+    row-gap: 0;
+  }
+
+  .up-shell-content .chat-mode-chip {
+    background: none !important;
+    border: none !important;
+    padding: 0 !important;
+    font-size: 11px !important;
+    letter-spacing: 0.02em;
+  }
+
+  .up-shell-content .chat-status-line > * + *::before {
+    content: '· ';
+    color: #64748b;
+  }
+}
+
+@media (max-width: 800px) {
+  /*
+    Кнопка возврата висит поверх шапки, и в одну строку шапка начала лезть
+    под неё: аватар стоял на 24-й точке, кнопка занимает до 52-й.
+  */
+  .up-shell-content .private-chat-name,
+  .up-shell-content .secret-chat-name,
+  .up-shell-content .chat-header-group {
+    padding-left: 60px !important;
+  }
+
+  /*
+    Строка сообщения держит справа поле в 36 точек поверх своей ширины —
+    лента от этого ездила вбок. Считаем поле внутрь.
+  */
+  .up-shell-content .private-message,
+  .up-shell-content .secret-message,
+  .up-shell-content .message {
+    box-sizing: border-box;
+    max-width: 100%;
+  }
+
+  /* Кнопка «играть» у голосового была 34 точки — меньше подушечки пальца */
+  .up-shell-content .private-audio-play-pause,
+  .up-shell-content .secret-audio-play-pause,
+  .up-shell-content .audio-play-pause {
+    width: 44px !important;
+    height: 44px !important;
   }
 }

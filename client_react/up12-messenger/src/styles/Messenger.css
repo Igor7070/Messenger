@@ -1554,7 +1554,7 @@
         flex-direction: column !important;
         align-items: center !important;
         padding: 2px 16px 16px 16px !important;
-        gap: 16px !important;
+        gap: 8px !important;   /* шапка занимала 123 точки из 699 — лишний воздух между строкой имени и кнопками */
         position: relative !important;
         background-color: #1e2937 !important;
         border-radius: 8px !important;

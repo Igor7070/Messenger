@@ -36,6 +36,27 @@ import { loadCachedMessages, cacheMessages } from '../utils/messageCache';
 import AttachmentCard from './AttachmentCard';
 import { disableWebPush } from '../webPush';
 
+/*
+  Сокет после открытия страницы поднимается не мгновенно, а на телефоне,
+  когда экран гас или вкладка была в стороне, связь успевает оборваться и
+  поднимается заново через пять секунд. Первое отправленное сообщение в это
+  окно падало с «no connection», а со второго раза уходило. Теперь ждём связь
+  до шести секунд и только потом говорим, что не вышло.
+*/
+const дождатьсяСвязи = async (связь, мс = 6000) => {
+  if (!связь) return false;
+  if (связь.connected) return true;
+  if (!связь.active) {
+    try { связь.activate(); } catch (е) { console.warn('не удалось поднять сокет:', е); }
+  }
+  const предел = Date.now() + мс;
+  while (Date.now() < предел) {
+    await new Promise((готово) => setTimeout(готово, 150));
+    if (связь.connected) return true;
+  }
+  return false;
+};
+
 const getChatName = async (chatId) => {
     const response = await fetch(`https://unlimitedpossibilities12.org/api/chats/${chatId}`);
     if (!response.ok) {
@@ -1227,7 +1248,7 @@ const Messenger = () => {
 
             console.log('Sending message:', message);
 
-            if (client && client.connected) {
+            if (await дождатьсяСвязи(client)) {
                 if (editingMessageId) {
                     const existingMessage = messages.find((msg) => msg.id === editingMessageId);
                     if (existingMessage && existingMessage.sender.id === userId) {
@@ -1284,7 +1305,7 @@ const Messenger = () => {
 
         console.log('Sending audio message:', message);
 
-        if (client && client.connected) {
+        if (await дождатьсяСвязи(client)) {
             client.publish({ destination: `/app/sendMessage/chat/${chatId}`, body: JSON.stringify(message) });
             sendNotification(message, '');
             setAudioBlob(null);
@@ -1333,7 +1354,7 @@ const Messenger = () => {
                 contentType: тип,
             };
 
-            if (client && client.connected) {
+            if (await дождатьсяСвязи(client)) {
                 своёОтправлено.current = true;
                 client.publish({ destination: `/app/sendMessage/chat/${chatId}`, body: JSON.stringify(сообщение) });
                 sendNotification(сообщение, '');
@@ -2201,7 +2222,7 @@ const Messenger = () => {
         setOpenAiDialog(true);
     };
 
-    const sendDirectFromAI = (text) => {
+    const sendDirectFromAI = async (text) => {
         const trimmed = text.trim();
         if (!trimmed) {
             toast.warn('Cannot send empty message');
@@ -2221,7 +2242,7 @@ const Messenger = () => {
             contentType: null,
         };
 
-        if (client && client.connected) {
+        if (await дождатьсяСвязи(client)) {
             client.publish({
             destination: `/app/sendMessage/chat/${chatId}`,
             body: JSON.stringify(message),

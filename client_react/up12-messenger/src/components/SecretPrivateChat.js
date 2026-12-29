@@ -30,6 +30,27 @@ import * as sodium from 'libsodium-wrappers';
 import AssistantIcon from './AssistantIcon';
 import AttachmentCard from './AttachmentCard';
 
+/*
+  Сокет после открытия страницы поднимается не мгновенно, а на телефоне,
+  когда экран гас или вкладка была в стороне, связь успевает оборваться и
+  поднимается заново через пять секунд. Первое отправленное сообщение в это
+  окно падало с «no connection», а со второго раза уходило. Теперь ждём связь
+  до шести секунд и только потом говорим, что не вышло.
+*/
+const дождатьсяСвязи = async (связь, мс = 6000) => {
+  if (!связь) return false;
+  if (связь.connected) return true;
+  if (!связь.active) {
+    try { связь.activate(); } catch (е) { console.warn('не удалось поднять сокет:', е); }
+  }
+  const предел = Date.now() + мс;
+  while (Date.now() < предел) {
+    await new Promise((готово) => setTimeout(готово, 150));
+    if (связь.connected) return true;
+  }
+  return false;
+};
+
 const saveOwnMessageContent = (chatId, userId, clientMessageId, content) => {
   try {
     const key = `ownMessageContent_${chatId}_${userId}`;
@@ -2556,7 +2577,7 @@ const SecretPrivateChat = () => {
           ));
 
           // ← ФИКС: WS PUBLISH ДЛЯ FILE (с реальными статусами)
-          if (client && client.connected) {
+          if (await дождатьсяСвязи(client)) {
             const wsPayload = {
               ...messageData,
               id: savedMessage.id,
@@ -2655,7 +2676,7 @@ const SecretPrivateChat = () => {
         }
 
         // === ОТПРАВКА ЧЕРЕЗ WebSocket (ТОЛЬКО ПОСЛЕ СОХРАНЕНИЯ) ===
-        if (client && client.connected && savedMessage) {
+        if ((await дождатьсяСвязи(client)) && savedMessage) {
           const websocketMessage = {
             ...messageData,
             id: savedMessage.id,
@@ -2791,7 +2812,7 @@ const SecretPrivateChat = () => {
         });
       }
 
-      if (client && client.connected) {
+      if (await дождатьсяСвязи(client)) {
         client.publish({
           destination: `/app/sendMessage/chat/${chatId}`,
           body: JSON.stringify({
@@ -3017,7 +3038,7 @@ const SecretPrivateChat = () => {
       }));
 
       // ← 4. ОТПРАВЛЯЕМ ЧЕРЕЗ WS
-      if (client && client.connected) {
+      if (await дождатьсяСвязи(client)) {
         const wsPayload = {
           id: savedMessage.id,
           messageType: 'audio',
