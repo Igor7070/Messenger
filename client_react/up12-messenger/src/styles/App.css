@@ -17,7 +17,10 @@ body {
      уезжал за экран, карточка упиралась в край, а заголовок вставал не по
      центру — он центрируется внутри коробки, а коробка была смещена. */
   box-sizing: border-box;
-  max-width: 1000px;
+  /* 1040, а не 1000: с border-box отступы считаются внутрь, и рамка на
+     большом экране стала бы на 42 точки уже прежней. Ширина та же, что и
+     была, — поправка касается только телефона. */
+  max-width: 1040px;
   margin: 20px auto;
   padding: 20px;
   background: linear-gradient(135deg, rgba(30, 136, 229, 0.15), rgba(13, 71, 161, 0.15)) !important;
@@ -154,13 +157,17 @@ body {
     }
 
     /* === ЗАГОЛОВОК + КОНТЕЙНЕР === */
+    /* Ссылка и стрелка стоят поверх (absolute), и прежде шапка об их высоте не
+       знала: они свисали ниже её края на 26 точек, а отступы ниже считались от
+       края шапки — оттого ряд почти касался заголовка, а до карточки зияла
+       пустота. Нижний отступ здесь держит для них место. */
     .header-container {
         position: relative !important;
         text-align: center !important;
         margin-top: 3px !important;
-        margin-bottom: 23px !important;
-        padding-bottom: 12px !important;
-        padding-top: 12px !important;
+        margin-bottom: 8px !important;
+        padding-bottom: 52px !important;
+        padding-top: 10px !important;
         z-index: 10 !important;
     }
 
@@ -188,7 +195,7 @@ body {
         transition: all 0.3s ease !important;
         box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25) !important;
         position: absolute !important;
-        top: 46px !important;
+        top: 61px !important;
         transform: none !important;
         z-index: 9 !important;
     }
@@ -410,15 +417,19 @@ body {
       padding: 0 10px 6px;
     }
 
+    /* Прежде стрелка висела по центру под заголовком — справа от «To Main»
+       зияла пустота, а по высоте они не совпадали на три точки. Теперь это
+       один ряд: ссылка у левого края, стрелка у правого. */
     .refresh-icon {
       display: flex !important;
       position: absolute !important;
-      left: 50% !important;
-      top: 37px !important;
-      transform: translateX(-50%) !important;
-      width: 58px !important;
-      height: 48px !important;
-      font-size: 2.3rem !important;
+      left: auto !important;
+      right: 12px !important;
+      top: 61px !important;
+      transform: none !important;
+      width: 48px !important;
+      height: 36px !important;
+      font-size: 2rem !important;
       color: #e2e8f0 !important;           /* светлый комфортный цвет */
       cursor: pointer !important;
       align-items: center !important;
@@ -431,7 +442,7 @@ body {
     .refresh-icon:hover,
     .refresh-icon:active {
       color: #ffffff !important;           /* ещё ярче при наведении */
-      transform: translateX(-50%) rotate(360deg) scale(1.15) !important;
+      transform: rotate(360deg) scale(1.15) !important;
       transition: transform 0.5s ease !important;
     }
 

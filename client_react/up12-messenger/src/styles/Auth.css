@@ -207,6 +207,30 @@
   .auth-wrap {
     flex: 1 1 auto;
     min-height: 0;
-    padding: 8px 16px 16px;
+    /* Карточка стоит под шапкой, а не плавает посреди экрана: при центровке
+       по высоте между рядом со ссылкой и карточкой оставалось под сотню
+       точек пустоты. */
+    align-items: flex-start;
+    padding: 24px 16px 16px;
+  }
+
+  /* Пальцем, а не мышью: вкладки были 38 точек в высоту, «глазок» у пароля
+     28×29 — в такое попасть трудно. Вид тот же, растёт только область
+     нажатия. */
+  .auth-tab {
+    padding: 14px 0;
+  }
+
+  .auth-password-toggle {
+    top: 50%;
+    transform: translateY(-50%);
+    right: 4px;
+    padding: 12px 13px;
+    font-size: 18px;
+    line-height: 1;
+  }
+
+  .auth-switch {
+    padding: 12px 6px;
   }
 }

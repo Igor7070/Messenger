@@ -68,7 +68,22 @@ const InviteAccept = () => {
   }, [token, navigate]);
 
   if (!card) {
-    return <div className="invite-card-wrap"><p className="invite-status">{status}</p></div>;
+    // Просроченная ссылка упиралась в одну серую строку поверх обоев: ни
+    // карточки, ни выхода — человеку с телефона оставалась только кнопка
+    // «назад» в браузере.
+    const ждём = status === 'Loading…';
+    return (
+      <div className="invite-card-wrap">
+        <div className="invite-card">
+          <p className="invite-status">{status}</p>
+          {!ждём && (
+            <div className="invite-actions">
+              <button className="invite-join" onClick={() => navigate('/')}>Open Messenger</button>
+            </div>
+          )}
+        </div>
+      </div>
+    );
   }
 
   const avatarUrl = card.avatar ? `https://unlimitedpossibilities12.org${card.avatar}` : null;
