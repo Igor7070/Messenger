@@ -2572,7 +2572,16 @@ const PrivateChat = () => {
       <div className="private-chat-name">
         {/* Новый блок с аватаром и именем — над всем остальным */}
         <div className="header-content">
-          <div className="partner-avatar-container">
+          {/*
+            Зелёная точка у аватара — как в приложении на Андроиде: там
+            «в сети» показывает именно она, а строка под именем занята
+            только метками режимов.
+          */}
+          <div
+            className={`partner-avatar-container${
+              partnerId && usersStatus[partnerId]?.online ? ' partner-online' : ''
+            }`}
+          >
             {partnerAvatar && !brokenAvatars.partner ? (
               <img
                 src={`https://unlimitedpossibilities12.org${partnerAvatar}`}

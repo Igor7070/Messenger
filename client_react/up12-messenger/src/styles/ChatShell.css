@@ -854,8 +854,21 @@ body.up-no-scroll {
     content: none;
   }
 
+  /*
+    В приложении у этой строки singleLine и ellipsize: она всегда одна
+    и подрезается многоточием. Иначе набор из четырёх режимов в любом
+    случае не поместится и шапка снова станет двухэтажной.
+  */
   .up-shell-content .chat-status-line {
-    column-gap: 9px;
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .up-shell-content .chat-status-line > * {
+    display: inline;
+    margin-right: 7px;
   }
 }
 
@@ -867,7 +880,33 @@ body.up-no-scroll {
   .up-shell-content .private-chat-name,
   .up-shell-content .secret-chat-name,
   .up-shell-content .chat-header-group {
-    padding-left: 60px !important;
+    padding-left: 52px !important;
+  }
+
+  /*
+    Кнопка возврата висит на экране, а не в шапке, и стояла по верхнему
+    краю: её середина была на 34-й точке при середине шапки на 43-й.
+    Опускаем на место и придвигаем к краю — между стрелкой и аватаром
+    было тридцать пять точек пустоты.
+  */
+  .up-shell-back {
+    top: 21px !important;
+    left: 6px !important;
+  }
+
+  /*
+    Кнопки звонков: коробка 44 точки при значке в 20 давала между
+    значками двадцать шесть точек воздуха. Сужаем коробку до сорока —
+    высота остаётся, палец не страдает, — а сам значок делаем крупнее.
+  */
+  .up-shell-content .chat-header-button {
+    min-width: 40px !important;
+    width: 40px !important;
+  }
+
+  .up-shell-content .chat-header-button svg {
+    width: 22px;
+    height: 22px;
   }
 
   /*
@@ -905,6 +944,8 @@ body.up-no-scroll {
   /* Значки перевода и озвучки у сообщения были 22 точки и жались к краю */
   .up-shell-content .private-message-translate-button,
   .up-shell-content .private-message-tts-button,
+  .up-shell-content .private-message-tts-translated-button,
+  .up-shell-content .private-message-transcription-button,
   .up-shell-content .private-message-tts-translation-button,
   .up-shell-content .message-translate-button,
   .up-shell-content .message-tts-button,
@@ -922,5 +963,34 @@ body.up-no-scroll {
   .chat-header-menu button {
     padding-top: 13px;
     padding-bottom: 13px;
+  }
+}
+
+/*
+  Состояние собеседника на телефоне — как в приложении на Андроиде:
+  зелёная точка у аватара, а строка под именем занята только метками
+  режимов. Слово «online/offline» занимало 44 точки из 139 доступных,
+  и метки из-за него переносились на вторую строку.
+*/
+@media (max-width: 800px) {
+  .up-shell-content .chat-status-line .chat-status-text {
+    display: none;
+  }
+
+  .up-shell-content .partner-avatar-container {
+    position: relative;
+  }
+
+  .up-shell-content .partner-avatar-container.partner-online::after {
+    content: '';
+    position: absolute;
+    right: -1px;
+    bottom: -1px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #22c55e;
+    border: 2px solid var(--up-panel, #111827);
+    box-sizing: content-box;
   }
 }
