@@ -314,7 +314,7 @@ body {
         border-radius: 8px !important;
         box-shadow: none !important;
         gap: 8px;
-        margin-bottom: 8px !important;
+        margin-bottom: 0 !important;   /* полоса прижата к низу, поле даёт сама переписка — как в приложении */
         background-color: rgba(15, 23, 42, 0.98) !important;
     }
 
