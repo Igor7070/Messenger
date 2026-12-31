@@ -2112,7 +2112,10 @@
         background-color: #0f172a !important;
         height: auto !important;
         border: 1px solid rgba(148, 163, 184, 0.15) !important;   /* ← обводка как на ПК */
-        gap: 8px;
+        /* Просвет держит сама строка: 2 у череды одного, 10 при смене
+           отправителя — как в приложении. Общий зазор ленты прибавлялся
+           к нему и растягивал оба до 10 и 18. */
+        gap: 0;
   }
 
   .private-input-container {
