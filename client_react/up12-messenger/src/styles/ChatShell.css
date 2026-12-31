@@ -962,7 +962,13 @@ body.up-no-scroll {
     max-width: 100% !important;
   }
 
-  /* Значки перевода и озвучки у сообщения были 22 точки и жались к краю */
+  /*
+    Значки перевода и озвучки стоят колонкой слева от пузыря с шагом в
+    шестнадцать точек. Я поднял их до 32 — и они стали расти вправо-вниз
+    от своей ячейки: середина глобуса осталась на 296, а динамиков уехала
+    на 305, да ещё соседи наложились друг на друга по высоте. Держим общий
+    размер по шагу колонки и растим от середины.
+  */
   .up-shell-content .private-message-translate-button,
   .up-shell-content .private-message-tts-button,
   .up-shell-content .private-message-tts-translated-button,
@@ -974,8 +980,12 @@ body.up-no-scroll {
   .up-shell-content .message-transcription-button,
   .up-shell-content .secret-message-translate-button,
   .up-shell-content .secret-message-tts-button {
-    width: 32px !important;
-    height: 32px !important;
+    width: 16px !important;
+    height: 16px !important;
+    margin: -1px !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
 }
 
