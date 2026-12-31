@@ -1004,7 +1004,12 @@ body.up-no-scroll {
   и метки из-за него переносились на вторую строку.
 */
 @media (max-width: 800px) {
-  .up-shell-content .chat-status-line .chat-status-text {
+  /*
+    Прячем только «online/offline» — его заменяет зелёная точка у аватара.
+    В групповой в этой же строке стоит число участников, его не трогаем.
+  */
+  .up-shell-content .private-chat-name .chat-status-text,
+  .up-shell-content .secret-chat-name .chat-status-text {
     display: none;
   }
 

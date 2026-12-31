@@ -2743,3 +2743,47 @@
     padding-right: 156px !important;
   }
 }
+
+/*
+  Строка ввода в групповой — по тем же числам, что вымеряны в обычной
+  переписке против приложения: значки шагом как там, просветы между ними
+  около 13 точек, поля до краёв 28 и 22.
+*/
+@media (max-width: 800px) {
+  .attach-icon {
+    left: -1px !important;
+    right: auto !important;
+    padding: 8px !important;
+    margin: 0 !important;
+  }
+
+  .group-ai-icon {
+    right: 57px !important;
+    width: 26px !important;
+  }
+
+  .group-ai-icon svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .group-rec-icon {
+    right: 27px !important;
+    padding: 1px !important;
+    margin: 0 !important;
+  }
+
+  .mic-icon-container {
+    right: 2px !important;
+  }
+
+  .mic-icon {
+    padding: 3px;
+    margin: -3px;
+  }
+
+  .input-message {
+    padding-right: 92px !important;
+    padding-left: 34px !important;
+  }
+}
