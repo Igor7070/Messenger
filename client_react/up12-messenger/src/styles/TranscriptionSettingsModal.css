@@ -176,9 +176,24 @@
 }
 /* То же, что и в окне перевода: строки выбора были меньше подушечки пальца */
 @media (max-width: 800px) {
+  /*
+    Строка выбора нажимается целиком — это подпись-ярлык, а не кружок,
+    поэтому гнать её до 44 точек незачем: на ПК она 17, и окно на
+    телефоне от такой высоты разъезжалось втрое против привычного вида.
+    Держим 32 — пальцу хватает, пропорции как на большом экране.
+  */
+  .transcription-mode-selection {
+    row-gap: 12px;
+  }
+
+  /* Просвет складывался дважды: 12 у группы плюс по 4 у каждой строки */
+  .transcription-mode-selection label {
+    margin: 0;
+  }
+
   .modal-content > label,
   .transcription-mode-selection label {
-    min-height: 44px;
+    min-height: 28px;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -186,9 +201,14 @@
 
   .transcription-mode-selection input[type='radio'],
   .modal-content > label input[type='checkbox'] {
-    width: 20px;
-    height: 20px;
+    width: 16px;
+    height: 16px;
     flex: 0 0 auto;
+  }
+
+  /* Заголовок на узком окне был как на широком — 26 точек */
+  .modal-content h2 {
+    font-size: 22px;
   }
 
   .modal-buttons button {
