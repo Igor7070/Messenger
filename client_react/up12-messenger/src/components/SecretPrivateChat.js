@@ -4090,6 +4090,22 @@ const SecretPrivateChat = () => {
       {/* Большая фиксированная иконка ассистента — только на ПК */}
       <AssistantIcon size="large" className="fixed-app-bottom-right" />
       <div className="secret-chat-name">
+        {/*
+          Кнопка возврата стоит в самой шапке, а не висит поверх экрана:
+          так она сама встаёт по середине строки при любой её высоте и
+          держит от левого края такой же отступ, как «⋮» от правого.
+        */}
+        <button
+          type="button"
+          className="chat-back-button"
+          onClick={() => navigate('/')}
+          aria-label="Back to chats"
+        >
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"
+               strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M15 5l-7 7 7 7" />
+          </svg>
+        </button>
         <div className="secret-header-content">
           {/* Маленькая иконка ассистента — ТОЛЬКО на мобильных, слева от замка */}
           <AssistantIcon size="small" className="mobile-assistant-icon secret-mobile-assistant-left" />

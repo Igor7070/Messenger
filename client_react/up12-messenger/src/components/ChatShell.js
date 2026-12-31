@@ -83,6 +83,9 @@ const ChatShell = () => {
   // Во время разговора экран занят своими кнопками, и наша круглая стрелка
   // в углу легла бы поверх них, а нажатие увело бы со звонка.
   const звонокИдёт = /^\/(voice-call|video-call|group-call|voice-call-translate)/.test(location.pathname);
+  // У переписки своя кнопка возврата внутри шапки: она там сама встаёт
+  // по середине строки. Плавающую оставляем остальным страницам.
+  const этоПереписка = /^\/(private-chat|chat|secret-chat)\//.test(location.pathname);
 
   useEffect(() => {
     if (peopleRoute) setPeopleOpen(true);
@@ -125,7 +128,7 @@ const ChatShell = () => {
           можно было только стрелкой браузера — а её нет, если сайт открыт с
           рабочего стола как приложение.
         */}
-        {chatOpen && !звонокИдёт && (
+        {chatOpen && !звонокИдёт && !этоПереписка && (
           <button
             type="button"
             className="up-shell-back"

@@ -2570,6 +2570,22 @@ const PrivateChat = () => {
       {/* Большая фиксированная иконка ассистента — только в PrivateChat на ПК */}
       <AssistantIcon size="large" className="fixed-app-bottom-right" />
       <div className="private-chat-name">
+        {/*
+          Кнопка возврата стоит в самой шапке, а не висит поверх экрана:
+          так она сама встаёт по середине строки при любой её высоте и
+          держит от левого края такой же отступ, как «⋮» от правого.
+        */}
+        <button
+          type="button"
+          className="chat-back-button"
+          onClick={() => navigate('/')}
+          aria-label="Back to chats"
+        >
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"
+               strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M15 5l-7 7 7 7" />
+          </svg>
+        </button>
         {/* Новый блок с аватаром и именем — над всем остальным */}
         <div className="header-content">
           {/*
