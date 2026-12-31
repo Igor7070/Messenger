@@ -1121,3 +1121,47 @@ body.up-no-scroll {
   height: 16px !important;
   flex: 0 0 auto !important;
 }
+
+/*
+  Столбик значков был привязан к верху пузыря. У текста пузырь низкий, и
+  значки оказывались рядом со строкой; у фотографии пузырь высокий — и они
+  уезжали к верхней кромке снимка, а при прокрутке и вовсе за край ленты:
+  наводишь на фото, а появляться нечему. Привязываем к низу пузыря, где
+  подпись и время.
+*/
+.up-shell-content .private-message.private-message .private-message-content-container .private-message-actions-container,
+.up-shell-content .message.message .message-content-container .message-actions-container,
+.up-shell-content .secret-message.secret-message .secret-message-content-container .secret-message-actions-container {
+  top: auto !important;
+  bottom: 2px !important;
+}
+
+/*
+  У пузыря со снимком стоит обрезка по краям — ею скругляли углы
+  фотографии, которую вытягивают на всю ширину отрицательными полями.
+  Но столбик значков лежит за левым краем пузыря, и обрезка срезала его
+  целиком: при наведении на фото появляться было нечему, хотя по
+  координатам всё стояло на месте. Обрезку снимаем, а скругление отдаём
+  самому снимку — вид прежний, значки больше не срезаются.
+*/
+.up-shell-content .private-message-content-container.with-photo,
+.up-shell-content .message-content-container.with-photo,
+.up-shell-content .secret-message-content-container.with-photo {
+  overflow: visible !important;
+}
+
+.up-shell-content .private-message-content-container.with-photo .image-preview-container,
+.up-shell-content .message-content-container.with-photo .image-preview-container,
+.up-shell-content .secret-message-content-container.with-photo .image-preview-container {
+  /* Ровно по кромке пузыря: его поля по десять точек с каждой стороны */
+  max-width: calc(100% + 20px);
+  overflow: hidden;
+  border-radius: 12px 12px 0 0;
+}
+
+/* У своих сообщений верхний правый угол пузыря прямой — и у снимка тоже */
+.up-shell-content .private-message.private-current-user .private-message-content-container.with-photo .image-preview-container,
+.up-shell-content .message.current-user .message-content-container.with-photo .image-preview-container,
+.up-shell-content .secret-message.secret-current-user .secret-message-content-container.with-photo .image-preview-container {
+  border-radius: 12px 0 0 0;
+}
