@@ -2871,21 +2871,27 @@
   /* Просветы между значками делаем одинаковыми, по десять точек:
      микрофон 355…399, камера 305…345, помощник 255…295. */
   .private-rec-icon {
-    right: 38px;
+    right: 27px;
     top: 50%;
     transform: translateY(-50%);
-    padding: 8px;
+    padding: 1px;
     margin: 0;
   }
 
   .private-ai-icon {
-    right: 83px;
+    right: 57px;
+    width: 26px;
+  }
+
+  .private-ai-icon svg {
+    width: 20px;
+    height: 20px;
   }
 
   /* Правый отступ в поле был 44 точки, а значки уходят влево до 136-й:
      набранный текст заезжал под них. */
   .private-input-message {
-    padding-right: 124px !important;
+    padding-right: 92px !important;
     /* Текст начинался с 60-й точки, а область нажатия скрепки доходит
        до 68-й: первые буквы лежали под ней. */
     padding-left: 34px !important;
@@ -2911,12 +2917,12 @@
      поэтому коробку держим в десяти от края поля — чернила встают ровно
      туда же, где скрепка слева. */
   .private-mic-icon-container {
-    right: 8px !important;
+    right: 2px !important;
   }
 
   .private-mic-icon {
-    padding: 8px;
-    margin: -8px;
+    padding: 3px 3px;
+    margin: -3px;
   }
 
   /* Полоса ввода в приложении прижата к низу с полем 8dp; у нас к её
