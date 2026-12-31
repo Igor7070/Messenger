@@ -1155,18 +1155,66 @@ body.up-no-scroll {
   overflow: visible !important;
 }
 
+/*
+  Снимок должен повторять углы своего пузыря, иначе из-под него видна
+  полоска фона. Углы у пузырей разные: на большом экране двенадцать,
+  на телефоне десять, и прямой угол стоит в разных местах. Держим две
+  величины и собираем из них скругление снимка.
+
+  Схемы расходятся, поэтому экраны разведены по отдельным правилам:
+  на большом экране у секретной переписки углы как в групповой — у
+  чужого всегда прямой верхний левый, у своего всегда верхний правый;
+  на телефоне она повторяет личную — прямой угол только у сообщения
+  с кружком и у первого своего в череде.
+*/
+@media (min-width: 801px) {
+  .up-shell-content .private-message-content-container.with-photo,
+  .up-shell-content .message-content-container.with-photo,
+  .up-shell-content .secret-message-content-container.with-photo {
+    --угол-слева: 12px;
+    --угол-справа: 12px;
+  }
+
+  .up-shell-content .private-message.private-other-user .private-message-content-container.with-photo:not(.no-avatar),
+  .up-shell-content .secret-message.secret-other-user .secret-message-content-container.with-photo,
+  .up-shell-content .message.other-user .message-content-container.with-photo {
+    --угол-слева: 0px;
+  }
+
+  .up-shell-content .private-message.private-current-user.first-message .private-message-content-container.with-photo,
+  .up-shell-content .secret-message.secret-current-user .secret-message-content-container.with-photo,
+  .up-shell-content .message.current-user .message-content-container.with-photo {
+    --угол-справа: 0px;
+  }
+}
+
+@media (max-width: 800px) {
+  .up-shell-content .private-message-content-container.with-photo,
+  .up-shell-content .message-content-container.with-photo,
+  .up-shell-content .secret-message-content-container.with-photo {
+    --угол-слева: 10px;
+    --угол-справа: 10px;
+  }
+
+  .up-shell-content .private-message.private-other-user .private-message-content-container.with-photo:not(.no-avatar),
+  .up-shell-content .secret-message.secret-other-user .secret-message-content-container.with-photo:not(.no-avatar),
+  .up-shell-content .message.other-user .message-content-container.with-photo {
+    --угол-слева: 0px;
+  }
+
+  .up-shell-content .private-message.private-current-user.first-message .private-message-content-container.with-photo,
+  .up-shell-content .secret-message.secret-current-user.first-message .secret-message-content-container.with-photo,
+  .up-shell-content .message.current-user .message-content-container.with-photo {
+    --угол-справа: 0px;
+  }
+}
+
 .up-shell-content .private-message-content-container.with-photo .image-preview-container,
 .up-shell-content .message-content-container.with-photo .image-preview-container,
 .up-shell-content .secret-message-content-container.with-photo .image-preview-container {
   /* Ровно по кромке пузыря: его поля по десять точек с каждой стороны */
   max-width: calc(100% + 20px);
   overflow: hidden;
-  border-radius: 12px 12px 0 0;
-}
-
-/* У своих сообщений верхний правый угол пузыря прямой — и у снимка тоже */
-.up-shell-content .private-message.private-current-user .private-message-content-container.with-photo .image-preview-container,
-.up-shell-content .message.current-user .message-content-container.with-photo .image-preview-container,
-.up-shell-content .secret-message.secret-current-user .secret-message-content-container.with-photo .image-preview-container {
-  border-radius: 12px 0 0 0;
+  /* Низ прямой: под снимком всегда идут подпись и время */
+  border-radius: var(--угол-слева) var(--угол-справа) 0 0;
 }
