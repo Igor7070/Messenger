@@ -1043,3 +1043,81 @@ body.up-no-scroll {
     margin-left: -7px;
   }
 }
+
+/*
+  Значки действий у сообщения — глобус, динамик и озвучка перевода —
+  рисуются по-разному: первые два эмодзи, третий картинкой. Размеры у них
+  задавались порознь, и выходило 11, 14.5 и 10.7 точки ширины: синий
+  динамик вылезал за край соседей с обеих сторон, и колонка читалась как
+  сбитая, хотя середины совпадали. Приводим к одной ширине — и на телефоне,
+  и на большом экране. Вес селектора выше прежних: те помечены !important
+  и перебивали запись покороче.
+*/
+.up-shell-content .private-message.private-message .private-message-content-container .private-message-translate-container .private-message-translate-button,
+.up-shell-content .message.message .message-content-container .message-translate-container .message-translate-button,
+.up-shell-content .secret-message.secret-message .secret-message-content-container .secret-message-translate-container .secret-message-translate-button {
+  font-size: 11px !important;
+  width: 16px !important;
+  height: 16px !important;
+  line-height: 1 !important;
+}
+
+.up-shell-content .private-message.private-message .private-message-content-container .private-message-tts-container .private-message-tts-button,
+.up-shell-content .message.message .message-content-container .message-tts-container .message-tts-button,
+.up-shell-content .secret-message.secret-message .secret-message-content-container .secret-message-tts-container .secret-message-tts-button {
+  font-size: 12px !important;
+  width: 16px !important;
+  height: 16px !important;
+  line-height: 1 !important;
+}
+
+.up-shell-content .private-message.private-message .private-message-content-container .private-message-tts-translated-container .private-message-tts-translated-button,
+.up-shell-content .message.message .message-content-container .message-tts-translated-container .message-tts-translated-button,
+.up-shell-content .secret-message.secret-message .secret-message-content-container .secret-message-tts-translated-container .secret-message-tts-translated-button {
+  width: 16px !important;
+  height: 16px !important;
+}
+
+.up-shell-content .private-message-tts-translated-button svg,
+.up-shell-content .message-tts-translated-button svg,
+.up-shell-content .secret-message-tts-translated-button svg {
+  width: 16px !important;
+  height: 16px !important;
+}
+
+/* Картинка внутри кнопки «озвучить перевод» рисовалась 14 точек — равняем
+   к остальным; вес селектора выше прежних записей. */
+.up-shell-content .private-message.private-message .private-message-tts-translated-container .private-message-tts-translated-button svg,
+.up-shell-content .message.message .message-tts-translated-container .message-tts-translated-button svg,
+.up-shell-content .secret-message.secret-message .secret-message-tts-translated-container .secret-message-tts-translated-button svg {
+  width: 16px !important;
+  height: 16px !important;
+  /* Кнопка — гибкая строка, и картинка в ней ужималась до свободных 14
+     точек, сколько ей ни задай. Запрещаем ужиматься. */
+  flex: 0 0 auto !important;
+}
+
+.up-shell-content .private-message.private-message .private-message-tts-translated-container .private-message-tts-translated-button,
+.up-shell-content .message.message .message-tts-translated-container .message-tts-translated-button,
+.up-shell-content .secret-message.secret-message .secret-message-tts-translated-container .secret-message-tts-translated-button {
+  padding: 0 !important;
+}
+
+/* Расшифровка стояла 22 точки при остальных 16 и торчала вправо */
+.up-shell-content .private-message.private-message .private-message-transcription-container .private-message-transcription-button,
+.up-shell-content .message.message .message-transcription-container .message-transcription-button,
+.up-shell-content .secret-message.secret-message .secret-message-transcription-container .secret-message-transcription-button {
+  font-size: 12px !important;
+  width: 16px !important;
+  height: 16px !important;
+  line-height: 1 !important;
+  padding: 0 !important;
+}
+
+.up-shell-content .private-message.private-message .private-message-transcription-container .private-message-transcription-button svg,
+.up-shell-content .message.message .message-transcription-container .message-transcription-button svg,
+.up-shell-content .secret-message.secret-message .secret-message-transcription-container .secret-message-transcription-button svg {
+  width: 16px !important;
+  height: 16px !important;
+  flex: 0 0 auto !important;
+}
