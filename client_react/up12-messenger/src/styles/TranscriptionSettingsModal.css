@@ -177,10 +177,20 @@
 /* То же, что и в окне перевода: строки выбора были меньше подушечки пальца */
 @media (max-width: 800px) {
   /*
+    Окно растягивалось во всю ширину экрана: ширина 90% плюс поля по 28
+    считались наружу, и на телефоне выходило больше 411 — скруглённые углы
+    уходили за край. Поля считаем внутрь и оставляем просвет по бокам.
+  */
+  .transcription-modal-overlay .transcription-modal-content {
+    box-sizing: border-box;
+    width: calc(100% - 24px);
+    max-width: 420px;
+  }
+
+  /*
     Строка выбора нажимается целиком — это подпись-ярлык, а не кружок,
     поэтому гнать её до 44 точек незачем: на ПК она 17, и окно на
     телефоне от такой высоты разъезжалось втрое против привычного вида.
-    Держим 32 — пальцу хватает, пропорции как на большом экране.
   */
   .transcription-mode-selection {
     row-gap: 12px;
@@ -191,7 +201,7 @@
     margin: 0;
   }
 
-  .modal-content > label,
+  .transcription-modal-content > label,
   .transcription-mode-selection label {
     min-height: 28px;
     display: flex;
@@ -200,18 +210,18 @@
   }
 
   .transcription-mode-selection input[type='radio'],
-  .modal-content > label input[type='checkbox'] {
+  .transcription-modal-content > label input[type='checkbox'] {
     width: 16px;
     height: 16px;
     flex: 0 0 auto;
   }
 
   /* Заголовок на узком окне был как на широком — 26 точек */
-  .modal-content h2 {
+  .transcription-modal-content h2 {
     font-size: 22px;
   }
 
-  .modal-buttons button {
+  .transcription-modal-buttons button {
     min-height: 44px;
     padding: 10px 18px;
   }

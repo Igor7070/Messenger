@@ -352,38 +352,38 @@
     Строка выбора нажимается целиком — это подпись-ярлык, а не кружок,
     поэтому гнать её до 44 точек незачем: на ПК она 17, и окно на
     телефоне от такой высоты разъезжалось втрое против привычного вида.
-    Держим 32 — пальцу хватает, пропорции как на большом экране.
+    Держим 28 — пальцу хватает, пропорции как на большом экране.
   */
-  .translation-mode-selection {
+  .modal-overlay .translation-mode-selection {
     row-gap: 12px;
   }
 
   /* Просвет складывался дважды: 12 у группы плюс по 4 у каждой строки */
-  .translation-mode-selection label {
+  .modal-overlay .translation-mode-selection label {
     margin: 0;
   }
 
-  .modal-content > label,
-  .translation-mode-selection label {
+  .modal-overlay .modal-content > label,
+  .modal-overlay .translation-mode-selection label {
     min-height: 28px;
     display: flex;
     align-items: center;
     gap: 10px;
   }
 
-  .translation-mode-selection input[type='radio'],
-  .modal-content > label input[type='checkbox'] {
+  .modal-overlay .translation-mode-selection input[type='radio'],
+  .modal-overlay .modal-content > label input[type='checkbox'] {
     width: 16px;
     height: 16px;
     flex: 0 0 auto;
   }
 
   /* Заголовок на узком окне был как на широком — 26 точек */
-  .modal-content h2 {
+  .modal-overlay .modal-content h2 {
     font-size: 22px;
   }
 
-  .modal-buttons button {
+  .modal-overlay .modal-buttons button {
     min-height: 44px;
     padding: 10px 18px;
   }
