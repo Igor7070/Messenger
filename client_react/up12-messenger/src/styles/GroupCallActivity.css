@@ -883,16 +883,23 @@
     box-sizing: border-box;
   }
 
-  /* Имя — на плитке по нижнему краю, как в приложении */
+  /*
+    Имя — на плитке по нижнему краю, как в приложении.
+
+    Отступ в 2 точки по бокам и понизу — ровно толщина голубой рамки
+    плитки. Имя прижато к коробке плитки, а рамка нарисована по её краю:
+    затемнение под именем ложилось поверх рамки, и понизу голубой полосы
+    не было видно вовсе — с трёх сторон плитка в рамке, с четвёртой нет.
+  */
   .group-call-container.video-mode .group-call-participant-name {
     position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
+    left: 2px;
+    right: 2px;
+    bottom: 2px;
     z-index: 2;
     margin: 0;
     padding: 16px 10px 8px;
-    border-radius: 0 0 12px 12px;
+    border-radius: 0 0 10px 10px;
     background: linear-gradient(to top, rgba(2, 6, 23, 0.85), rgba(2, 6, 23, 0));
     color: #f1f5f9;
     font-size: 13px;
@@ -939,13 +946,43 @@
     overflow: hidden;
   }
 
-  /* 242 = полоса с названием, время, строка формы, ряд кнопок и поля */
-  .group-call-container.video-mode.has-expanded .group-call-video-wrapper {
-    width: auto;
-    height: auto;
+  /*
+    Развёрнутый кадр: высоту задаём, ширину берём по кадру.
+
+    Прежде у коробки стояла только верхняя граница высоты, а сама высота
+    шла по содержимому. Картинка при этом считалась от ширины: стоячий
+    кадр 480×640 при ширине 371,6 просился на 495,5 в высоту, упирался в
+    границу 457 — и нижние 40 точек просто срезались. Теперь высота
+    коробки задана, картинка считается от неё, а ширина подбирается под
+    картинку: снизу ничего не теряется и полей по бокам не остаётся.
+
+    242 = полоса с названием, время, строка формы, ряд кнопок и поля.
+  */
+  /* Имя этой записи длиннее нужного нарочно: правило выше, которое
+     растягивает плитку на всю строку, записано пятью классами, и более
+     коротким именем его не перебить. */
+  .group-call-container.video-mode.has-expanded
+  .group-call-video-grid.is-one .group-call-video-container {
+    flex: 0 0 auto;
+    width: -moz-fit-content;
+    width: fit-content;
     max-width: 100%;
-    max-height: calc(100dvh - 242px);
     margin: 0 auto;
+  }
+
+  .group-call-container.video-mode.has-expanded .group-call-video-wrapper {
+    width: -moz-fit-content;
+    width: fit-content;
+    height: calc(100dvh - 242px);
+    max-width: 100%;
+    max-height: none;
+    margin: 0 auto;
+  }
+
+  .group-call-container.video-mode.has-expanded .group-call-video {
+    width: auto;
+    height: 100%;
+    max-width: 100%;
   }
 }
 
