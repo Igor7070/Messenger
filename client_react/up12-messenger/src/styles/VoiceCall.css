@@ -345,61 +345,6 @@
   margin: 0;
 }
 
-/* =====================================================================
-   Разговор вдвоём на телефоне — во весь экран, как в приложении.
-
-   Прежде окно считало себя карточкой: ширина «сто долей ширины экрана
-   минус двадцать», но при `content-box` к ней прибавлялись поля по
-   шестнадцать и рамка — выходило 425 точек в экране шириной 411, и
-   карточка торчала за оба края по 6,8. Высоту она мерила в vh, а vh на
-   телефоне считает экран без панелей браузера: сверху и снизу
-   оставалось по 78 точек пустоты, а ряд кнопок висел в 104,8 от низа
-   вместо 56, как в приложении.
-
-   Числа ниже — из activity_voice_call.xml: кружок 140, имя 26, состояние
-   16, время 18, отступы 20 / 6 / 2 / 14, ряд кнопок в 56 от низа.
-   Кружки кнопок — 64, как в групповом звонке: у нас их четыре, а не
-   шесть, и места хватает.
-   ===================================================================== */
-@media (max-width: 800px) {
-  .voice-call-window {
-    top: 0;
-    left: 0;
-    transform: none;
-    margin: 0;
-    width: 100%;
-    max-width: none;
-    height: 100dvh;
-    max-height: 100dvh;
-    box-sizing: border-box;
-    border: none;
-    border-radius: 0;
-    box-shadow: none;
-    padding: 56px 16px 56px;
-  }
-
-  .voice-call-window .voice-call-bar { border-radius: 0; }
-
-  /* Отступы здесь не общие, а свои у каждой строки — ровно как в
-     приложении, где у них разные поля сверху. */
-  .voice-call-window .voice-call-person { margin-top: 0; gap: 0; }
-  .voice-call-window .voice-call-avatar { width: 140px; height: 140px; font-size: 54px; }
-  .voice-call-window .voice-call-name { font-size: 26px; margin-top: 20px; }
-  .voice-call-window .voice-call-state { font-size: 16px; margin-top: 6px; }
-  .voice-call-window .call-duration { font-size: 18px; margin-top: 2px; }
-  .voice-call-window .call-security { margin-top: 14px; }
-
-  .voice-call-window .voice-call-controls {
-    width: 100%;
-    gap: 0;
-    justify-content: space-between;
-  }
-
-  .voice-call-window .voice-call-round { width: 64px; height: 64px; }
-  .voice-call-window .voice-call-round svg { width: 24px; height: 24px; }
-  .voice-call-window .voice-call-round.is-end svg { width: 26px; height: 26px; }
-}
-
 
 /* Шапка окна: код для сверки слева, имя посреди, свернуть и завершить */
 .voice-call-bar {
@@ -897,8 +842,6 @@ body.has-call-strip #root > .app > * { max-height: calc(100vh - 42px); }
 .voice-call-window:has(.voice-call-stage) { padding-left: 0; padding-right: 0; }
 
 
-
-
 /* ─────────── Разговор с переводом: речь сторон двумя карточками ───────────
    Прежде это была страница с графиком «Voice Activity», двумя полями
    «Your Voice» и «Friend's Voice» и россыпью настроек под ними —
@@ -1112,4 +1055,60 @@ body.has-call-strip #root > .app > * { max-height: calc(100vh - 42px); }
   .voice-call-window:has(.voice-call-stage) .voice-call-round svg { width: 24px; height: 24px; }
   .voice-call-window:has(.voice-call-stage) .voice-call-round.is-end svg { width: 26px; height: 26px; }
   .voice-call-window:has(.voice-call-stage) .voice-call-round small { font-size: 11px; }
+}
+
+
+/* =====================================================================
+   Разговор вдвоём на телефоне — во весь экран, как в приложении.
+
+   Прежде окно считало себя карточкой: ширина «сто долей ширины экрана
+   минус двадцать», но при `content-box` к ней прибавлялись поля по
+   шестнадцать и рамка — выходило 425 точек в экране шириной 411, и
+   карточка торчала за оба края по 6,8. Высоту она мерила в vh, а vh на
+   телефоне считает экран без панелей браузера: сверху и снизу
+   оставалось по 78 точек пустоты, а ряд кнопок висел в 104,8 от низа
+   вместо 56, как в приложении.
+
+   Числа ниже — из activity_voice_call.xml: кружок 140, имя 26, состояние
+   16, время 18, отступы 20 / 6 / 2 / 14, ряд кнопок в 56 от низа.
+   Кружки кнопок — 64, как в групповом звонке: у нас их четыре, а не
+   шесть, и места хватает.
+   ===================================================================== */
+@media (max-width: 800px) {
+  .voice-call-window {
+    top: 0;
+    left: 0;
+    transform: none;
+    margin: 0;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: 100dvh;
+    box-sizing: border-box;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 56px 16px 56px;
+  }
+
+  .voice-call-window .voice-call-bar { border-radius: 0; }
+
+  /* Отступы здесь не общие, а свои у каждой строки — ровно как в
+     приложении, где у них разные поля сверху. */
+  .voice-call-window .voice-call-person { margin-top: 0; gap: 0; }
+  .voice-call-window .voice-call-avatar { width: 140px; height: 140px; font-size: 54px; }
+  .voice-call-window .voice-call-name { font-size: 26px; margin-top: 20px; }
+  .voice-call-window .voice-call-state { font-size: 16px; margin-top: 6px; }
+  .voice-call-window .call-duration { font-size: 18px; margin-top: 2px; }
+  .voice-call-window .call-security { margin-top: 14px; }
+
+  .voice-call-window .voice-call-controls {
+    width: 100%;
+    gap: 0;
+    justify-content: space-between;
+  }
+
+  .voice-call-window .voice-call-round { width: 64px; height: 64px; }
+  .voice-call-window .voice-call-round svg { width: 24px; height: 24px; }
+  .voice-call-window .voice-call-round.is-end svg { width: 26px; height: 26px; }
 }
