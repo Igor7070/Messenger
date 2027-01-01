@@ -811,3 +811,84 @@
     height: 26px;
   }
 }
+
+/* =====================================================================
+   Видеорежим группового звонка на телефоне.
+
+   Плитки делились строкой: сколько участников — столько колонок. Втроём
+   на экране в 411 точек это давало колонку в 107,8, а кадр в ней держал
+   свою форму и садился до 104×58,5 — почтовая марка. Имя при этом стояло
+   не на плитке, а над сеткой, и кадр уезжал от своего имени на 180 точек
+   вниз: подписи шли строкой поверху, плитки — вразнобой посередине, с
+   разной высотой и разным верхом (62,3 / 62,3 / 142,5).
+
+   Снимок вместо выключенной камеры был 92 точки в плитке высотой 58,5 —
+   лицо срезало сверху и снизу.
+
+   Окно в видеорежиме к тому же мерило себя в vh, а на телефоне vh считает
+   высоту без панелей браузера: при видимых 699 точках выходило 648,8, и
+   справа и снизу оставались полосы подложки.
+
+   В приложении (item_video_participant.xml, GroupCallActivity) сетка в две
+   колонки, плитка 140 высотой во всю ширину колонки, имя лежит на плитке
+   по нижнему краю на затемнении, снимок при выключенной камере — 64.
+   ===================================================================== */
+@media (max-width: 800px) {
+  .group-call-container.video-mode {
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: 100dvh;
+  }
+
+  .group-call-container.video-mode .group-call-video-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-auto-flow: row;
+    grid-auto-rows: auto;
+    gap: 8px;
+    height: auto;
+    max-height: 100%;
+    align-content: start;
+    overflow-y: auto;
+  }
+
+  .group-call-container.video-mode .group-call-video-container {
+    flex: none;
+    display: block;
+    position: relative;
+    height: auto;
+  }
+
+  .group-call-container.video-mode .group-call-video-wrapper {
+    width: 100%;
+    height: 140px;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    box-sizing: border-box;
+  }
+
+  /* Имя — на плитке по нижнему краю, как в приложении */
+  .group-call-container.video-mode .group-call-participant-name {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 2;
+    margin: 0;
+    padding: 16px 10px 8px;
+    border-radius: 0 0 12px 12px;
+    background: linear-gradient(to top, rgba(2, 6, 23, 0.85), rgba(2, 6, 23, 0));
+    color: #f1f5f9;
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .group-call-container.video-mode .group-call-video-placeholder img {
+    width: 64px;
+    height: 64px;
+  }
+}
