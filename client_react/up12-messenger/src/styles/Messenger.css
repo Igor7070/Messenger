@@ -2765,7 +2765,7 @@
   }
 
   .group-ai-icon {
-    right: 57px !important;
+    right: 65px !important;
     width: 26px !important;
   }
 
@@ -2775,13 +2775,13 @@
   }
 
   .group-rec-icon {
-    right: 27px !important;
+    right: 35px !important;
     padding: 1px !important;
     margin: 0 !important;
   }
 
   .mic-icon-container {
-    right: 2px !important;
+    right: 10px !important;
   }
 
   .mic-icon {

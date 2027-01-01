@@ -2871,7 +2871,7 @@
   /* Просветы между значками делаем одинаковыми, по десять точек:
      микрофон 355…399, камера 305…345, помощник 255…295. */
   .private-rec-icon {
-    right: 27px;
+    right: 35px;
     top: 50%;
     transform: translateY(-50%);
     padding: 1px;
@@ -2879,7 +2879,7 @@
   }
 
   .private-ai-icon {
-    right: 57px;
+    right: 65px;
     width: 26px;
   }
 
@@ -2917,7 +2917,7 @@
      поэтому коробку держим в десяти от края поля — чернила встают ровно
      туда же, где скрепка слева. */
   .private-mic-icon-container {
-    right: 2px !important;
+    right: 10px !important;
   }
 
   .private-mic-icon {
