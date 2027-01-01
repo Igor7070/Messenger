@@ -11,7 +11,8 @@ import { ПРЕДЕЛ_СЕКРЕТНЫЙ, обложкаСтрокой } from '.
 import SecretTranslationDialog from '../localTranslation/SecretTranslationDialog';
 import LocalTranslatedLine, { clearLocalTranslationCache } from '../localTranslation/LocalTranslatedLine';
 import { prepareOutgoingText, parseSecretText, isEnabled as isLocalTranslationEnabled, targetLanguage as localTargetLanguage } from '../localTranslation/localTranslator';
-import React, { useEffect, useState, useRef, useMemo } from 'react';
+import React, { useLayoutEffect, useEffect, useState, useRef, useMemo } from 'react';
+import { местоМеню, вписатьМеню } from '../контекстноеМеню';
 import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
 import { getMessages } from '../api/messages';
@@ -242,13 +243,6 @@ const ЗначокВыбора = () => (
   </svg>
 );
 
-const местоМеню = (событие) => {
-  const ширина = 150, высота = 92, поле = 8;
-  const x = Math.max(поле, Math.min(событие.clientX, window.innerWidth - ширина - поле));
-  let y = событие.clientY + 4;
-  if (y + высота > window.innerHeight - поле) y = Math.max(поле, событие.clientY - высота - 4);
-  return { x, y };
-};
 
 const startsNewDay = (messages, index) => {
   const current = dayKey(messages[index]?.timestamp);
@@ -294,6 +288,11 @@ const SecretPrivateChat = () => {
   const [editingMessageId, setEditingMessageId] = useState(null);
   const [contextMenu, setContextMenu] = useState({ visible: false, x: 0, y: 0, message: null });
   const contextMenuRef = useRef(null);
+
+  /* Меню поправляем по настоящему размеру: до показа он неизвестен. */
+  useLayoutEffect(() => {
+    if (contextMenu.visible) вписатьМеню(contextMenuRef.current);
+  }, [contextMenu.visible, contextMenu.x, contextMenu.y, contextMenu.message]);
   const [isRecording, setIsRecording] = useState(false);
   const [audioBlob, setAudioBlob] = useState(null);
   const [micIconState, setMicIconState] = useState('mic');

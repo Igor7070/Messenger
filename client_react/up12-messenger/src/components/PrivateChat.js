@@ -4,7 +4,8 @@ import { pageHidden } from '../desktopNotifications';
 import { nameOf } from '../api/names';
 import { findPartner, partnerNameFromChat } from '../api/participants';
 import { stompAuthHeaders } from '../authToken';
-import React, { useEffect, useState, useRef, useMemo } from 'react';
+import React, { useLayoutEffect, useEffect, useState, useRef, useMemo } from 'react';
+import { местоМеню, вписатьМеню } from '../контекстноеМеню';
 import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
 import { getMessages } from '../api/messages';
@@ -152,13 +153,6 @@ const ЗначокВыбора = () => (
   </svg>
 );
 
-const местоМеню = (событие) => {
-  const ширина = 150, высота = 92, поле = 8;
-  const x = Math.max(поле, Math.min(событие.clientX, window.innerWidth - ширина - поле));
-  let y = событие.clientY + 4;
-  if (y + высота > window.innerHeight - поле) y = Math.max(поле, событие.clientY - высота - 4);
-  return { x, y };
-};
 
 const startsNewDay = (messages, index) => {
   const current = dayKey(messages[index]?.timestamp);
@@ -211,6 +205,11 @@ const PrivateChat = () => {
   const fileInputRef = useRef(null);
   const mediaRecorderRef = useRef(null); // ДОБАВЛЕНО: Референция для MediaRecorder
   const contextMenuRef = useRef(null);
+
+  /* Меню поправляем по настоящему размеру: до показа он неизвестен. */
+  useLayoutEffect(() => {
+    if (contextMenu.visible) вписатьМеню(contextMenuRef.current);
+  }, [contextMenu.visible, contextMenu.x, contextMenu.y, contextMenu.message]);
   const { chatId: chatIdParam } = useParams();
   const navigate = useNavigate();
   const { userInteracted, handleInteraction } = useUserInteraction();

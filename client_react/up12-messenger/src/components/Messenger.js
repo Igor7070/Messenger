@@ -1,4 +1,5 @@
-import React, { useEffect, useState, useRef, useMemo } from 'react';
+import React, { useLayoutEffect, useEffect, useState, useRef, useMemo } from 'react';
+import { местоМеню, вписатьМеню } from '../контекстноеМеню';
 import { stompAuthHeaders } from '../authToken';
 import { pageHidden } from '../desktopNotifications';
 import VideoRecorder from './VideoRecorder';
@@ -202,13 +203,6 @@ const ЗначокВыбора = () => (
   </svg>
 );
 
-const местоМеню = (событие) => {
-  const ширина = 150, высота = 92, поле = 8;
-  const x = Math.max(поле, Math.min(событие.clientX, window.innerWidth - ширина - поле));
-  let y = событие.clientY + 4;
-  if (y + высота > window.innerHeight - поле) y = Math.max(поле, событие.clientY - высота - 4);
-  return { x, y };
-};
 
 const startsNewDay = (messages, index) => {
   const current = dayKey(messages[index]?.timestamp);
@@ -261,6 +255,11 @@ const Messenger = () => {
     const fileInputRef = useRef(null);
     const mediaRecorderRef = useRef(null);
     const contextMenuRef = useRef(null);
+
+  /* Меню поправляем по настоящему размеру: до показа он неизвестен. */
+  useLayoutEffect(() => {
+    if (contextMenu.visible) вписатьМеню(contextMenuRef.current);
+  }, [contextMenu.visible, contextMenu.x, contextMenu.y, contextMenu.message]);
     const { chatId } = useParams();
     const navigate = useNavigate();
     const { userInteracted, handleInteraction } = useUserInteraction();
