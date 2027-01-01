@@ -719,3 +719,95 @@
   flex: 0 1 auto;
   align-self: center;
 }
+
+/* =====================================================================
+   Групповой звонок на телефоне.
+
+   Окно звонка писалось как окно поверх переписки: ширина min(760, 100vw-32),
+   отступы 20 и середина экрана. На телефоне это давало сразу несколько
+   поломок, и все меряются:
+
+   • коробка не считала свои отступы (box-sizing по умолчанию), и при окне
+     в 411 точек окно звонка выходило 420,9 — шире экрана;
+   • стояло оно серединой по высоте: сверху 132,8 точки пустоты, снизу 92,8,
+     а список участников при этом не помещался и резал третьего — содержимое
+     на 55 точек выше своей коробки, при пустом экране вокруг;
+   • ряд кнопок — пять кружков по 74 с зазорами 28, это 482 точки в окне на
+     411: «Video» уезжал за левый край, «End» за правый, под ними висела
+     полоса прокрутки вбок.
+
+   В приложении (activity_group_call.xml) этот экран занимает всё окно,
+   кнопки делят ширину поровну (layout_weight="1" у каждой), кружок 56,
+   а ряд стоит в 36 от низа. Здесь то же: окно во весь экран, кнопки по
+   краям и между ними поровну, ряд в 36 от низа. Кружок 64, а не 56:
+   подпись у нас внутри кружка, а не под ним, как в приложении.
+   ===================================================================== */
+@media (max-width: 800px) {
+  .group-call-container {
+    top: 0;
+    left: 0;
+    transform: none;
+    margin: 0;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: 100dvh;
+    box-sizing: border-box;
+    border: none;
+    border-radius: 0;
+    overflow: hidden;
+    padding: 56px 16px 18px;
+  }
+
+  .group-call-container .voice-call-bar {
+    border-radius: 0;
+  }
+
+  /* Список участников растягивается по свободной высоте, но сам держится
+     по содержимому: рамка вокруг трёх человек не должна быть во весь экран */
+  .group-call-container .group-call-participants {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    width: 100%;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .group-call-container .group-call-participant-list {
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: none;
+    width: 100%;
+    box-sizing: border-box;
+    overflow-y: auto;
+  }
+
+  /* Полоска голоса — над кнопками, а не под списком */
+  .group-call-container .voice-call-levels {
+    flex: 0 0 auto;
+    margin-top: auto;
+  }
+
+  .group-call-container .voice-call-controls {
+    width: 100%;
+    gap: 0;
+    justify-content: space-between;
+  }
+
+  .group-call-container .voice-call-round {
+    width: 64px;
+    height: 64px;
+  }
+
+  .group-call-container .voice-call-round svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  .group-call-container .voice-call-round.is-end svg {
+    width: 26px;
+    height: 26px;
+  }
+}
