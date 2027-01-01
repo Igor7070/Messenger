@@ -1218,3 +1218,23 @@ body.up-no-scroll {
   /* Низ прямой: под снимком всегда идут подпись и время */
   border-radius: var(--угол-слева) var(--угол-справа) 0 0;
 }
+
+/*
+  В групповой переписке над чужим снимком стоит имя отправителя. Снимок
+  гасит верхнее поле пузыря отрицательным полем — и при имени начинался
+  на две точки выше, чем имя кончалось, то есть лежал на буквах.
+
+  В приложении этот случай разобран так (PhotoBubble.flushToEdges и
+  SQUARE_TOP): верхнее поле пузыря остаётся, имя отодвинуто от снимка на
+  шесть точек, а оба верхних угла снимка прямые — он лежит уже не у
+  кромки пузыря, и скругление посреди пузыря смотрелось бы случайно.
+  Повторяем те же три вещи.
+*/
+.up-shell-content .message-content-container.with-photo .sender-name + .message-content-wrapper > .image-preview-container {
+  margin-top: 0;
+  border-radius: 0;
+}
+
+.up-shell-content .message-content-container.with-photo .sender-name {
+  margin-bottom: 6px;
+}
