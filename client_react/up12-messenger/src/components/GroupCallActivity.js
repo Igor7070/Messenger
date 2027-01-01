@@ -152,6 +152,11 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
   const [securityByUser, setSecurityByUser] = useState({});
   const localAudioRef = useRef(null);
   const remoteAudioRefs = useRef(new Map());
+
+  /* Кого не слышно: связь с этими людьми не встаёт который раз подряд.
+     Список пополняется проверкой связи, см. ниже. */
+  const [потерянные, setПотерянные] = useState([]);
+  const неудачиПодряд = useRef(new Map());
   const pendingCandidates = useRef(new Map());
   const [callParticipants, setCallParticipants] = useState(participants);
   /* Живой список участников.
@@ -607,11 +612,16 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
   useEffect(() => {
     if (!isCallStarted || isCallEnded || !isMounted) return;
 
-    let checkCount = 0; // Счётчик для первых трёх проверок
-    let intervalId = setInterval(() => {
-        console.log(`Periodic connection check triggered, checkCount=${checkCount}`);
+    /*
+     * Одна проверка связи — одна запись, а не две почти одинаковых.
+     * Прежде тело проверки было написано дважды: для частых первых
+     * проверок и для редких последующих.
+     */
+    const проверитьСвязь = (повод) => {
+        console.log(`Periodic connection check triggered${повод}`);
         let hasFailedConnections = false;
         const checkedUsers = new Set();
+        const неотвечают = new Set();
 
         // Проверяем существующие peerConnections
         peerConnections.current.forEach((pc, userId) => {
@@ -625,6 +635,7 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
                 pc.connectionState === 'failed'
             ) {
                 hasFailedConnections = true;
+                неотвечают.add(String(userId));
                 console.log(`Connection with user ${userId} not established, iceConnectionState: ${pc.iceConnectionState}, connectionState: ${pc.connectionState}`);
             } else {
                 console.log(`Connection with user ${userId} established, iceConnectionState: ${pc.iceConnectionState}, connectionState: ${pc.connectionState}`);
@@ -635,9 +646,30 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
         callParticipants.forEach((user) => {
             if (user.id !== Number(currentUserId) && !checkedUsers.has(String(user.id))) {
                 hasFailedConnections = true;
+                неотвечают.add(String(user.id));
                 console.log(`No peerConnection for user ${user.id}, marking as failed`);
             }
         });
+
+        /*
+         * Кого не слышно — показываем на экране, но не сразу.
+         *
+         * Короткая заминка не повод тревожить: линия то и дело
+         * пересобирается и чинится сама, и в приложении такие случаи
+         * нарочно уходят в журнал — прежде о каждой выскакивала
+         * всплывашка, будто разговор не удался. А вот когда связь не
+         * встаёт третью проверку подряд, молчание затянулось, и человек
+         * должен это видеть: прежде окно показывало идущее время и
+         * спокойные плитки, хотя с той стороны давно никого.
+         */
+        const счёт = неудачиПодряд.current;
+        callParticipants.forEach((user) => {
+            const кто = String(user.id);
+            if (кто === String(currentUserId)) return;
+            счёт.set(кто, неотвечают.has(кто) ? (счёт.get(кто) || 0) + 1 : 0);
+        });
+        const молчат = [...счёт.entries()].filter(([, раз]) => раз >= 3).map(([кто]) => кто);
+        setПотерянные((было) => (было.join() === молчат.join() ? было : молчат));
 
         if (hasFailedConnections) {
             console.log('Initiating retry for failed or missing connections');
@@ -645,47 +677,17 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
         } else {
             console.log('All connections established, no retry needed');
         }
+    };
+
+    let checkCount = 0; // Счётчик для первых трёх проверок
+    let intervalId = setInterval(() => {
+        проверитьСвязь(`, checkCount=${checkCount}`);
 
         // Увеличиваем счётчик и определяем следующий интервал
         checkCount++;
         if (checkCount >= 3) {
             clearInterval(intervalId);
-            intervalId = setInterval(() => {
-                console.log('Periodic connection check triggered (long interval)');
-                let hasFailedConnections = false;
-                const checkedUsers = new Set();
-
-                peerConnections.current.forEach((pc, userId) => {
-                    checkedUsers.add(userId);
-                    if (
-                        pc.iceConnectionState !== 'connected' &&
-                        pc.iceConnectionState !== 'completed' &&
-                        pc.iceConnectionState !== 'closed' ||
-                        pc.connectionState === 'new' ||
-                        pc.connectionState === 'connecting' ||
-                        pc.connectionState === 'failed'
-                    ) {
-                        hasFailedConnections = true;
-                        console.log(`Connection with user ${userId} not established, iceConnectionState: ${pc.iceConnectionState}, connectionState: ${pc.connectionState}`);
-                    } else {
-                        console.log(`Connection with user ${userId} established, iceConnectionState: ${pc.iceConnectionState}, connectionState: ${pc.connectionState}`);
-                    }
-                });
-
-                callParticipants.forEach((user) => {
-                    if (user.id !== Number(currentUserId) && !checkedUsers.has(String(user.id))) {
-                        hasFailedConnections = true;
-                        console.log(`No peerConnection for user ${user.id}, marking as failed`);
-                    }
-                });
-
-                if (hasFailedConnections) {
-                    console.log('Initiating retry for failed or missing connections');
-                    retryFailedConnections();
-                } else {
-                    console.log('All connections established, no retry needed');
-                }
-            }, 10000); // Проверка каждые 10 секунд
+            intervalId = setInterval(() => проверитьСвязь(' (long interval)'), 10000); // Проверка каждые 10 секунд
         }
     }, 4000); // Первые три проверки каждые 4 секунды
 
@@ -694,7 +696,6 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
         console.log('Cleared connection check interval');
     };
   }, [isCallStarted, isCallEnded, callParticipants]);
-
   // Обработка очереди сигналов
   useEffect(() => {
     if (localAudioRef.current && localAudioRef.current.srcObject && signalQueue.current.size > 0) {
@@ -1975,6 +1976,9 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
               {user.username}
               {String(user.id) === String(currentUserId) && ' (you)'}
             </div>
+            {потерянные.includes(String(user.id)) && (
+              <span className="group-call-lost group-call-lost-tile">Reconnecting…</span>
+            )}
             <div
               className="group-call-video-wrapper"
               style={развёрнутый ? undefined : { aspectRatio: getTileAspect(user.id) }}
@@ -2496,6 +2500,9 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
                     >
                       🔒 {securityWord(securityByUser[String(user.id)])}
                     </button>
+                  )}
+                  {потерянные.includes(String(user.id)) && (
+                    <span className="group-call-lost">Reconnecting…</span>
                   )}
                 </li>
               ))}
