@@ -2949,7 +2949,7 @@ const Messenger = () => {
             />
             <span
                 onClick={handleOpenAiDialog}
-                className={`group-ai-icon ${content.length > 0 || selectedFile ? 'hidden' : ''}`}
+                className={`group-ai-icon ${content.length > 0 || selectedFile || isRecording ? 'hidden' : ''}`}
                 role="button"
                 aria-label="Generate message with AI"
                 >

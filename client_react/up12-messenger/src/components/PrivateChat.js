@@ -3335,7 +3335,7 @@ const PrivateChat = () => {
               {/* Иконка AI-ассистента */}
               <span
                 onClick={handleOpenAiDialog}
-                className={`private-ai-icon ${content.length > 0 || selectedFile ? 'hidden' : ''}`}
+                className={`private-ai-icon ${content.length > 0 || selectedFile || isRecording ? 'hidden' : ''}`}
                 role="button"
                 aria-label="Draft a message with AI"
               >
