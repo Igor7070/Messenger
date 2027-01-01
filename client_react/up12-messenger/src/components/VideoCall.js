@@ -126,6 +126,10 @@ const VideoCall = ({ recipientId, call = {}, minimized = false, onMinimize, onCl
     const [ш, в] = remoteAspect.split('/').map((часть) => Number(часть.trim()));
     const форма = ш / в;
     const посчитать = () => {
+      /* На телефоне размер сцене не задаём: счёт ниже про настольный вид,
+         где рядом стоит список переписок, и «минус 420» на экране в 411
+         точек уходит в минус. Подробнее — в VoiceCall.js. */
+      if (window.innerWidth <= 800) { setStageSize(null); return; }
       const свободно = {
         ширина: Math.min(760, Math.max(300, window.innerWidth - 420)),
         высота: Math.min(640, Math.max(240, window.innerHeight - 230)),
