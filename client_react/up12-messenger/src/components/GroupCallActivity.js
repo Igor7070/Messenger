@@ -868,6 +868,25 @@ const GroupCallActivity = ({ call = {}, minimized = false, onMinimize, onClose }
           // [ИЗМЕНЕНО]: Обработка аудиотреков
           const audioTracks = stream.getAudioTracks();
           if (audioTracks.length > 0) {
+            /*
+             * Прежний звуковой узел этого человека убираем.
+             *
+             * Соединение пересобирается при каждой неудачной проверке связи,
+             * то есть раз в пять секунд, пока собеседник не отвечает. Каждая
+             * пересборка заводила новый <audio> и клала его в body, а ссылка
+             * в remoteAudioRefs перезаписывалась — прежний узел оставался в
+             * странице навсегда. За четыре минуты неудачного звонка их
+             * набралось полсотни, все с оборванной дорожкой. Уборка в конце
+             * разговора идёт по этой же карте и до них не дотягивалась.
+             */
+            const прежнийЗвук = remoteAudioRefs.current.get(userId);
+            if (прежнийЗвук) {
+              if (прежнийЗвук.srcObject) {
+                прежнийЗвук.srcObject.getTracks().forEach((дорожка) => дорожка.stop());
+                прежнийЗвук.srcObject = null;
+              }
+              прежнийЗвук.remove();
+            }
             const audioElement = document.createElement('audio');
             audioElement.id = `remote-audio-${userId}`;
             audioElement.srcObject = new MediaStream([audioTracks[0]]);
