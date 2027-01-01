@@ -1037,3 +1037,79 @@ body.has-call-strip #root > .app > * { max-height: calc(100vh - 42px); }
     height: auto;
     aspect-ratio: 1 / 1;
 }
+
+/* =====================================================================
+   Разговор с картинкой на телефоне — тоже во весь экран.
+
+   На большом экране окно нарочно принимает форму кадра: `width:
+   fit-content`, высота по картинке. На телефоне это правило оказывалось
+   сильнее общего и съёживало окно до 300×432 в левом верхнем углу —
+   маленькая коробка посреди пустого экрана, а ряд кнопок висел в 284,5
+   от низа.
+
+   Сцену тут не растянуть ни `left`, ни `right`: при `width: auto` она
+   всё равно садилась по содержимому. Поэтому высоту ей не считаем и не
+   задаём — её даёт раскладка: окно и так столбец, сцена растягивается на
+   весь остаток между полосой и кнопками. Под обрез не уйдёт ничего, а
+   подгонять числа, когда полосы поменяются, не придётся.
+
+   Числа — из activity_voice_call.xml: картинка собеседника от верха до
+   ряда кнопок, своя — 110×170 в правом верхнем углу с полем 16.
+   ===================================================================== */
+@media (max-width: 800px) {
+  .voice-call-window:has(.voice-call-stage) {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    height: 100dvh;
+    max-height: 100dvh;
+    padding: 45px 0 0;
+    justify-content: flex-start;
+  }
+
+  .voice-call-window:has(.voice-call-stage) .voice-call-stage {
+    position: relative;
+    inset: auto;
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    max-width: none;
+    height: auto;
+    aspect-ratio: auto;
+    margin: 0;
+    align-self: stretch;
+  }
+
+  /* Кадр целиком, без обрезки: что видит камера собеседника, то видим и мы */
+  .voice-call-window:has(.voice-call-stage) .voice-call-stage-video {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  /* Своя картинка уголком — 110×170 с полем 16, как в приложении */
+  .voice-call-window:has(.voice-call-stage) .voice-call-self {
+    top: 16px;
+    right: 16px;
+    bottom: auto;
+    box-sizing: border-box;
+    width: 110px;
+    height: 170px;
+    aspect-ratio: auto;
+  }
+
+  .voice-call-window:has(.voice-call-stage) .voice-call-controls {
+    position: static;
+    flex: 0 0 auto;
+    width: auto;
+    align-self: stretch;
+    margin: 0 16px 56px;
+    gap: 0;
+    justify-content: space-between;
+  }
+
+  .voice-call-window:has(.voice-call-stage) .voice-call-round { width: 64px; height: 64px; }
+  .voice-call-window:has(.voice-call-stage) .voice-call-round svg { width: 24px; height: 24px; }
+  .voice-call-window:has(.voice-call-stage) .voice-call-round.is-end svg { width: 26px; height: 26px; }
+  .voice-call-window:has(.voice-call-stage) .voice-call-round small { font-size: 11px; }
+}
