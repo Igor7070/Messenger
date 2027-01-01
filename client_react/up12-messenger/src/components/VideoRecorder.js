@@ -29,6 +29,40 @@ const VideoRecorder = ({ приОтправке, приЗакрытии, пре�
      предлагать запись с неё бессмысленно. */
   const [камера, setКамера] = useState(null);
 
+  /*
+    Соотношение сторон кадра.
+
+    Рамка предпросмотра держала жёсткие 16:9, а телефонная камера отдаёт
+    кадр стоймя (480×640) — снятое сжималось в узкую полосу посреди
+    широких чёрных полей. Берём соотношение у самого кадра, как только
+    браузер его узнает; до тех пор рамка остаётся 16:9 из стилей.
+  */
+  const [соотношение, setСоотношение] = useState(null);
+
+  const померитьКадр = (событие) => {
+    const в = событие.currentTarget;
+    if (в && в.videoWidth > 0 && в.videoHeight > 0) {
+      setСоотношение({ текст: `${в.videoWidth} / ${в.videoHeight}`, число: в.videoWidth / в.videoHeight });
+    }
+  };
+
+  /*
+    Высоту рамки ограничиваем через ширину, а не через max-height: у блока
+    с заданным соотношением ширину диктует родитель, и предел высоты её не
+    сужает — кадр бы снова лёг в поля. Предел в 52vh оставляет место
+    заголовку, подписи и кнопкам: у кадра стоймя рамка иначе выталкивала
+    «Stop» за нижний край.
+  */
+  const рамкаКадра = соотношение
+    ? {
+      aspectRatio: соотношение.текст,
+      maxWidth: `calc(52vh * ${соотношение.число.toFixed(4)})`,
+      marginLeft: 'auto',
+      marginRight: 'auto',
+      width: '100%',
+    }
+    : undefined;
+
   const рукоять = useRef(null);
   const живое = useRef(null);
   const снятое = useRef(null);
@@ -205,9 +239,15 @@ const VideoRecorder = ({ приОтправке, приЗакрытии, пре�
             </button>
           </div>
         ) : (
-          <div className="up-rec-screen">
+          <div className="up-rec-screen" style={рамкаКадра}>
             {состояние === 'запись' ? (
-              <video ref={живое} muted playsInline className="up-rec-video" />
+              <video
+                ref={живое}
+                muted
+                playsInline
+                className="up-rec-video"
+                onLoadedMetadata={померитьКадр}
+              />
             ) : (
               <video
                 ref={снятое}
@@ -217,6 +257,7 @@ const VideoRecorder = ({ приОтправке, приЗакрытии, пре�
                 playsInline
                 preload="auto"
                 className="up-rec-video"
+                onLoadedMetadata={померитьКадр}
               />
             )}
           </div>
