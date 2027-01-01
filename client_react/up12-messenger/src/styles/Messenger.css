@@ -1954,8 +1954,15 @@
         top: -6px;
     }
 
+    /*
+      Обёртка плеера считает ширину по содержимому (content-box) и держит
+      сто процентов пузыря. Поле слева прибавлялось к этим ста процентам,
+      и дорожка вылезала за правый край пузыря на те же двадцать точек.
+      В личной переписке это уже убрано — убираем и здесь; подпись под
+      дорожкой свой отступ держит сама.
+    */
     .message-content-container:has(.message-transcription-container) .audio-player-wrapper {
-        padding-left: 20px;
+        padding-left: 0;
     }
 
     .message.audio-message .message-content-container:has(.message-transcription-container) {
