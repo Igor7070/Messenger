@@ -8,6 +8,7 @@ import { useNotification } from '../context/NotificationContext';
 import '../styles/VideoCall.css';
 import '../styles/VoiceCall.css';
 import { createCallGuard, CallSecurity } from '../utils/callGuard';
+import { можноПоказатьЭкран } from '../utils/показЭкрана';
 
 // Подпись под замком на экране звонка
 const securityLabel = (state) => {
@@ -1010,7 +1011,9 @@ const VideoCall = ({ recipientId, call = {}, minimized = false, onMinimize, onCl
           </svg>
           <small>{isCameraOn ? 'Video off' : 'Video'}</small>
         </button>
-        <button
+        {/* Нет способа — нет кнопки: на телефоне в браузере показать экран
+            нельзя, и предлагать то, что молча не сработает, незачем. */}
+        {можноПоказатьЭкран && <button
           type="button"
           className={`voice-call-round${isScreenOn ? ' is-on' : ''}`}
           onClick={toggleScreen}
@@ -1023,7 +1026,7 @@ const VideoCall = ({ recipientId, call = {}, minimized = false, onMinimize, onCl
             {isScreenOn && <path d="M9 11h6" fill="none" strokeWidth="2" strokeLinecap="round" />}
           </svg>
           <small>{isScreenOn ? 'Stop' : 'Screen'}</small>
-        </button>
+        </button>}
         <button
           type="button"
           className={`voice-call-round${muted ? ' is-on' : ''}`}

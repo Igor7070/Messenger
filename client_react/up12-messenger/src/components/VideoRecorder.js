@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { toast } from 'react-toastify';
 import { начатьЗапись, обложка, обложкаСтрокой, часики, этоMp4, камераЕсть, перепаковать, ПРЕДЕЛ } from '../videoMessages';
 import '../styles/VideoRecorder.css';
+import { можноПоказатьЭкран } from '../utils/показЭкрана';
 
 /**
  * Окно записи: сперва выбор, потом запись, потом просмотр того, что вышло.
@@ -230,13 +231,15 @@ const VideoRecorder = ({ приОтправке, приЗакрытии, пре�
               <b>Camera</b>
               <small>{камера === false ? 'No camera on this computer' : `Up to ${пределы.камера} seconds`}</small>
             </button>
-            <button type="button" className="up-rec-pick" onClick={() => запустить('экран')}>
+            {/* На телефоне в браузере снять экран нельзя — такого способа у
+                Chrome на Андроиде и Safari на iPhone нет вовсе. */}
+            {можноПоказатьЭкран && <button type="button" className="up-rec-pick" onClick={() => запустить('экран')}>
               <svg width="30" height="30" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M3 4h18a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-7v2h3v2H7v-2h3v-2H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm1 2v9h16V6H4z" fill="currentColor"/>
               </svg>
               <b>Screen</b>
               <small>With your voice, up to {пределы.экран >= 60 ? `${Math.round(пределы.экран / 60 * 10) / 10} minutes` : `${пределы.экран} seconds`}</small>
-            </button>
+            </button>}
           </div>
         ) : (
           <div className="up-rec-screen" style={рамкаКадра}>

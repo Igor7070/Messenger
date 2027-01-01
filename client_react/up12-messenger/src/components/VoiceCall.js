@@ -10,6 +10,7 @@ import { createCallGuard, CallSecurity } from '../utils/callGuard';
 import { Chart, registerables } from 'chart.js';
 import { useNotification } from '../context/NotificationContext';
 import '../styles/VoiceCall.css';
+import { можноПоказатьЭкран } from '../utils/показЭкрана';
 
 Chart.register(...registerables);
 
@@ -1451,7 +1452,9 @@ const VoiceCall = ({ recipientId, call = {}, minimized = false, onMinimize, onCl
           </svg>
           <small>{isCameraOn ? 'Video off' : 'Video'}</small>
         </button>
-        <button
+        {/* Нет способа — нет кнопки: на телефоне в браузере показать экран
+            нельзя, и предлагать то, что молча не сработает, незачем. */}
+        {можноПоказатьЭкран && <button
           type="button"
           className={`voice-call-round${isScreenOn ? ' is-on' : ''}`}
           onClick={toggleScreen}
@@ -1464,7 +1467,7 @@ const VoiceCall = ({ recipientId, call = {}, minimized = false, onMinimize, onCl
             {isScreenOn && <path d="M9 11h6" fill="none" strokeWidth="2" strokeLinecap="round" />}
           </svg>
           <small>{isScreenOn ? 'Stop' : 'Screen'}</small>
-        </button>
+        </button>}
         <button
           type="button"
           className={`voice-call-round${muted ? ' is-on' : ''}`}
