@@ -2,6 +2,6 @@
 // отличить свежую страницу от той, что браузер взял из своего кэша.
 //
 // Пишется сама при сборке — scripts/stamp-build.js. Руками не правим.
-const BUILD_STAMP = '2027-01-01 21:47';
+const BUILD_STAMP = '2027-01-01 22:00';
 
 export default BUILD_STAMP;
